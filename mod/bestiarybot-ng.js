@@ -845,7 +845,7 @@
     while (Date.now() - begin < limit && !(quick && best[0]?.points >= 1000)) {
       // No começo sorteia mais; depois refina os melhores.
       const wild = !best.length || Math.random() < (Date.now() - begin < limit / 5 ? 0.6 : 0.08);
-      const team = wild ? Array.from({ length: place.maxTeam }, (_, i) => (must && !i ? { ...fresh(), m: must } : fresh())) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
+      const team = wild ? Array.from({ length: Math.min(place.maxTeam, creatures.length) }, (_, i) => (must && !i ? { ...fresh(), m: must } : fresh())) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
       await consider(team);
       if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
       onProgress(Math.min(99, Math.round((Date.now() - begin) / limit * 100)), fights);
