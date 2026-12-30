@@ -47,8 +47,9 @@ if (o.resumo) {
   sim.forEach((s) => console.log(linha(s)));
 } else for (const s of sim) {
   console.log(`## ${s.mapa.nome} (${s.mapa.regiao})\n\nInimigos: ${s.mapa.inimigos.map((e) => `${e.criatura} nv ${e.nivel}`).join(', ')}. Time máximo: ${s.mapa.maxTime}. Stamina: ${s.mapa.stamina}.${s.mapa.formacoes > 1 ? ` Só o 1º de ${s.mapa.formacoes} andares.` : ''}\n`);
-  console.log('| Time (frente → trás) | Cenários vencidos | Rank no pior caso | Ticks estimados | Folga (níveis) |\n|---|---|---|---|---|');
-  for (const { time, r } of s.sugestoes) console.log(`| ${formatar(time)} | ${pct(r)} | ${r.rankPior} de ${s.mapa.maxRank} | ${r.ticksMelhor} a ${r.ticksPior} | ${folga(r)} |`);
+  console.log(`| Time (frente → trás) | Cenários vencidos | Rank no pior caso | Ticks estimados | Folga (níveis) |${s.sugestoes[0].posicao ? ' Casas sugeridas |' : ''}\n|---|---|---|---|---|${s.sugestoes[0].posicao ? '---|' : ''}`);
+  for (const { time, r, posicao } of s.sugestoes) console.log(`| ${formatar(time)} | ${pct(r)} | ${r.rankPior} de ${s.mapa.maxRank} | ${r.ticksMelhor} a ${r.ticksPior} | ${folga(r)} |${posicao ? ` ${posicao.casas.join(', ')} |` : ''}`);
+  if (s.sugestoes.some((x) => x.posicao?.presas)) console.log('\n**Corredor:** nem todas as criaturas corpo a corpo cabem encostadas no inimigo. O cálculo supõe que todas batem juntas, então este resultado é otimista.');
   if (s.cegos.habilidades.length) console.log(`\nHabilidades inimigas ignoradas: ${s.cegos.habilidades.join(', ')}.`);
   if (s.cegos.itens.length) console.log(`\nItens inimigos ignorados: ${s.cegos.itens.join(', ')}.`);
   if (s.mapa.dicaWiki) console.log(`\nTime inicial recomendado pela [wiki](${s.mapa.fonte}): ${s.mapa.dicaWiki}.`);

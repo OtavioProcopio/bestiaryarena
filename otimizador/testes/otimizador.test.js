@@ -5,6 +5,7 @@ import { carregarBase } from '../src/dados.js';
 import { criarOtimizador, elencoPadrao } from '../src/otimizador.js';
 import { criarCombatente, simular, CENARIOS } from '../src/simulador.js';
 import { readFileSync } from 'node:fs';
+import { posicionar, vizinhas } from '../src/posicoes.js';
 import { lerDeck, aplicarMapas } from '../src/deck.js';
 const base = carregarBase();
 
@@ -106,4 +107,20 @@ test('mapas do jogo substituem os da wiki só quando vêm completos', () => {
   for (const n of ['Goblin Bridge', 'The Behemoth Quest', 'Wheat Field']) assert.equal(r.base.mapas[n], base.mapas[n]);
   assert.equal(base.mapas.Sewers.maxTime, 1);
   assert.equal(criarOtimizador(r.base).sugerir('Sewers', { elenco: elencoPadrao(base.criaturas) }).avaliavel, true);
+});
+
+test('casas: válidas, sem repetição e com a frente mais perto do alvo', () => {
+  const hitboxes = Array(165).fill(false); for (let c = 0; c < 15; c++) hitboxes[5 * 15 + c] = c !== 7; // parede com uma porta
+  const mapa = { hitboxes, inimigos: [{ casa: 7 }] };
+  const { casas, presas } = posicionar(mapa, [{}, {}, { distancia: true }]);
+  assert.equal(presas, 0);
+  const corredor = Array(165).fill(true).map((_, i) => i % 15 !== 7);
+  assert.deepEqual(posicionar({ hitboxes: corredor, inimigos: [{ casa: 7 }] }, [{}, {}]), { casas: [22, 37], alvo: 7, contato: 1, presas: 1 });
+  assert.equal(new Set(casas).size, 3);
+  assert.ok(casas.every((x) => !hitboxes[x] && x !== 7));
+  assert.ok(casas.slice(0, 2).every((x) => vizinhas(7).includes(x)));
+  assert.ok(!vizinhas(7).includes(casas[2]));
+  assert.ok(!vizinhas(14).includes(15) && !vizinhas(15).includes(14)); // não dá a volta na borda
+  assert.equal(posicionar({ hitboxes: null, inimigos: [{ casa: 7 }] }, [{}]), null);
+  assert.equal(posicionar({ hitboxes: hitboxes.map((_, i) => i !== 7), inimigos: [{ casa: 7 }] }, [{}]), null);
 });

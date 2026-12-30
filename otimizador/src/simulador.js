@@ -21,7 +21,7 @@ export function criarCombatente(criaturas, { criatura, nivel, genes = 20, equipa
   if (equipamento) at[equipamento.atributo] += BONUS_TIER[equipamento.tier][equipamento.atributo] * (efeito?.dobraBonusSeVenenosa && c.venenosa ? 2 : 1); // S6
   if (efeito?.multAD) at.ad = Math.floor(at.ad * efeito.multAD);
   return {
-    nome: criatura, nivel, ...at, efeito,
+    nome: criatura, nivel, ...at, efeito, distancia: c.distancia,
     adAuto: usaAuto(c.escalaAD) ? at.ad : 0,
     apAuto: usaAuto(c.escalaAP) ? at.ap : 0, // S2: só soma ao golpe nos cenários com apNoGolpe
     intervalo: Math.max(efeito?.intervaloMin ?? 3, Math.round(TICKS_POR_SEGUNDO / c.ataquesPorSegundo)), // S3 (3 = teto de 5,33/s)
