@@ -15,15 +15,61 @@ const SCREEN_SEEDS = 3;
 const RACE_SEEDS = 12; // quem vence todas as primeiras é posto à prova em mais batalhas, para não ser só sorte
 export const TEAMS_KEY = STORE_KEY + '-times'; // melhores times já achados, por mapa
 export const loadTeams = () => { try { return JSON.parse(localStorage.getItem(TEAMS_KEY)) || {}; } catch (_) { return {}; } };
+// O que o bot já sabe de cada mapa: { v: % de vitória, t: ticks, em: quando, falta: [linhas da análise] }
+const MAPS_KEY = STORE_KEY + '-mapas';
+export const loadMaps = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)) || {}; } catch (_) { return {}; } };
+export function noteMap(roomId, info) {
+  try { localStorage.setItem(MAPS_KEY, JSON.stringify({ ...loadMaps(), [roomId]: { ...info, em: Date.now() } })); } catch (_) { /* sem espaço: só não lembra */ }
+}
 export const FINAL_SEEDS = 20;
 export const randomSeed = () => Math.floor(Math.random() * 2147483647);
 
+// Resumo de um time depois das batalhas, no formato que as janelas e o tabuleiro usam.
+function summary(team, all) {
+  const won = all.filter((f) => f.won);
+  return {
+    pecas: team, vitoria: won.length / all.length, rank: won.length ? Math.min(...won.map((f) => f.rank)) : 0,
+    ticks: won.length ? Math.round(won.reduce((sum, f) => sum + f.ticks, 0) / won.length) : null,
+    sobra: all.reduce((sum, f) => sum + f.foesLeft, 0) / all.length, casas: team.map((x) => x.tile), presas: 0,
+    criaturas: team.map(({ m, e }) => ({
+      id: m.id, nome: speciesName(m), nivel: globalThis.state.utils.expToCurrentLevel(m.exp), genes: genesOf(m),
+      item: e ? { id: e.id, nome: globalThis.state.utils.getEquipment(e.gameId).metadata.name, tier: e.tier, atributo: e.stat } : null
+    }))
+  };
+}
+
+// Luta em memória com um time pronto. team: [{ m, e, tile }]
+export async function rateTeam(roomId, team, mine, fights = FINAL_SEEDS) {
+  const sim = engine();
+  const place = sim.arena(roomId);
+  const all = [];
+  for (let i = 0; i < fights; i++) { if (i % 2 === 0) { await pause(); checkEpoch(mine); } all.push(sim.fight(place, team, randomSeed())); }
+  return summary(team, all);
+}
+
+// Times guardados deste mapa que ainda dão para montar, com as criaturas como elas estão hoje.
+function savedTeams(roomId, p) {
+  const inDaycare = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
+  const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+  return (loadTeams()[roomId] || [])
+    .map((setup) => setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) : null, tile: b.tileIndex })))
+    .filter((team) => team.length && team.every((x) => x.m && x.e !== undefined && !inDaycare.has(String(x.m.id))));
+}
+// O melhor time guardado, posto à prova de novo. null = nenhum serve mais.
+export async function bestSaved(roomId, mine) {
+  const teams = [];
+  for (const team of savedTeams(roomId, player())) teams.push(await rateTeam(roomId, team, mine));
+  teams.sort((a, b) => b.vitoria - a.vitoria || (a.ticks ?? Infinity) - (b.ticks ?? Infinity));
+  return teams[0] ?? null;
+}
+
 // Procura o melhor time lutando de verdade no motor do jogo: muda criatura, item e casa e guarda o que melhora.
 // learners: ids das que precisam de XP; aí vale o time que vence levando o máximo delas.
+// deck: { monsters, equips } imaginados, para saber o que mudaria o resultado; nada disso é guardado.
 // must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem.
-export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null } = {}) {
+export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null } = {}) {
   const sim = engine();
-  const p = player();
+  const p = deck ? { ...player(), ...deck } : player();
   const place = sim.arena(roomId);
   const inDaycare = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
   // O jogo não aceita a mesma espécie duas vezes; de cada uma vai só a mais forte.
@@ -122,25 +168,17 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   const checked = [];
   for (const { team } of best.slice(0, 6)) checked.push({ team, ...(await score(team, finalSeeds)) });
   checked.sort((a, b) => b.points - a.points);
-  if (!must && !learners) try {
+  if (!must && !learners && !deck) try {
     const teams = checked.slice(0, 3).map(({ team }) => team.map((x) => ({ monsterId: x.m.id, equipId: x.e?.id ?? null, tileIndex: x.tile })));
     localStorage.setItem(TEAMS_KEY, JSON.stringify({ ...loadTeams(), [roomId]: teams }));
   } catch (_) { /* sem espaço: só não lembra */ }
-  return {
-    fights, maxRank: 2 * place.maxTeam - 1,
-    teams: checked.slice(0, 3).map(({ team, all }) => {
-      const won = all.filter((f) => f.won);
-      return {
-        vitoria: won.length / all.length, rank: won.length ? Math.min(...won.map((f) => f.rank)) : 0,
-        ticks: won.length ? Math.round(won.reduce((sum, f) => sum + f.ticks, 0) / won.length) : null,
-        casas: team.map((x) => x.tile), presas: 0,
-        criaturas: team.map(({ m, e }) => ({
-          id: m.id, nome: speciesName(m), nivel: globalThis.state.utils.expToCurrentLevel(m.exp), genes: genesOf(m),
-          item: e ? { id: e.id, nome: globalThis.state.utils.getEquipment(e.gameId).metadata.name, tier: e.tier, atributo: e.stat } : null
-        }))
-      };
-    })
-  };
+  const teams = checked.slice(0, 3).map(({ team, all }) => summary(team, all));
+  if (!must && !learners && !deck && teams.length) {
+    const v = percentOf(teams[0]);
+    const before = loadMaps()[roomId];
+    noteMap(roomId, { v, t: teams[0].ticks, ...(v < cfg.clearChance && before?.falta && { falta: before.falta }) });
+  }
+  return { fights, maxRank: 2 * place.maxTeam - 1, teams };
 }
 
 // Refaz uma batalha do sandbox no motor. false = o motor não bate com o jogo; null = não deu para comparar.
