@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.9.2';
+  const VERSION = '0.10.0';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -44,10 +44,13 @@
     ],
     scroll: [
       ['scrollTier', 'Tipo do pergaminho', 1, 1, 5],
-      ['scrollCount', 'Quantos usar', 5, 1, 500]
+      ['scrollCount', 'Quantos usar', 5, 1, 500],
+      ['openTier', 'Abrir sozinho a partir do tipo', 5, 1, 5],
+      ['openMax', 'Máximo aberto por ativação', 30, 1, 1000]
     ],
     sell: [
       ['sellBelow', 'Vender com genes abaixo de (%)', 50, 1, 100],
+      ['sellMastered', 'Vender as novas de espécie já no tier 4', 1, 0, 1],
       ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
       ['sellLimit', 'Máximo de vendas por ativação', 50, 1, 1000],
       ['protectGenes', 'Nunca vender nem consumir com genes a partir de (%)', 90, 50, 101]
@@ -83,7 +86,7 @@
     ]
   };
   // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-  const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, diceCopyTier: DICE_NAMES };
+  const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
   const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80 };
   for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
@@ -365,9 +368,9 @@
   // Cada uma confere de novo as criaturas antes de pedir ao jogo, e os pedidos continuam um por vez.
   let quick = false;
   async function runQuick(name, fn) {
-    if (quick) { log('Aguarde a ação anterior terminar.', 'warn'); return false; }
-    quick = true;
     const mine = epoch;
+    while (quick) { await sleep(200); if (mine !== epoch) return false; } // uma por vez, na ordem dos cliques
+    quick = true;
     try {
       if (!player()) throw new Halt('Estado do jogo indisponível.');
       await fn(mine);
@@ -381,6 +384,16 @@
       refresh();
     }
   }
+
+  // Dentro de uma tarefa longa: espera a vez para não mexer nas criaturas junto com um automático.
+  async function exclusive(mine, fn) {
+    while (quick) { await sleep(200); checkEpoch(mine); }
+    quick = true;
+    try { return await fn(); } finally { quick = false; }
+  }
+  // Entre procurar o time e começar a luta, os automáticos não mexem nas criaturas. Com a batalha rodando, o time
+  // já está no mapa e fica protegido, então o resto do inventário pode ser cuidado.
+  const herdFree = () => !busy || run.phase !== 'idle';
 
   async function runTask(name, fn) {
     if (busy) { log('Aguarde: ' + (doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
@@ -1032,10 +1045,10 @@
   // ---------- automáticos ----------
 
   // Sempre começam desligados: recarregar a página nunca religa nada.
-  const auto = { potion: false, fuse: false, sell: false, care: false };
-  const autoStart = { potion: 0, sell: 0 };
+  const auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false };
+  const autoStart = { potion: 0, sell: 0, dice: 0, open: 0 };
   let knownIds = new Set(); // criaturas que já existiam ao ligar a venda automática
-  const AUTO_NAMES = { potion: 'Poção automática', fuse: 'Juntar pergaminhos', sell: 'Venda automática', care: 'Creche automática' };
+  const AUTO_NAMES = { potion: 'Poção automática', fuse: 'Juntar pergaminhos', sell: 'Venda automática', care: 'Creche automática', evolve: 'Evolução automática', open: 'Abrir pergaminhos' };
 
   function setAuto(key, on, reason) {
     if (auto[key] === on) return;
@@ -1049,6 +1062,8 @@
       } catch (error) { return log(AUTO_NAMES[key] + ': ' + error.message, 'bad'); }
       if (key === 'potion') autoStart.potion = count.potion;
       if (key === 'sell') autoStart.sell = count.sold;
+      if (key === 'open') autoStart.open = count.scrolls;
+      if (key === 'evolve') { autoStart.dice = count.dice; evolveWait.clear(); }
     }
     auto[key] = on;
     log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn');
@@ -1056,23 +1071,93 @@
   }
 
   async function autoTask(key, fn) {
-    if (!(await runTask(AUTO_NAMES[key], fn))) setAuto(key, false); // qualquer erro desliga
+    if (!(await runQuick(AUTO_NAMES[key], fn))) setAuto(key, false); // qualquer erro desliga
   }
 
   function runAutos(s) {
-    if (busy || !s || !player() || Date.now() < nextCallAt) return;
-    if (auto.potion && s.mode !== 'sandbox' && s.session !== 'refilling' && s.stamina !== null && s.stamina < Math.max(cfg.potionBelow, s.cost || 0)) {
+    if (quick || !s || !player() || Date.now() < nextCallAt) return;
+    // Numa tarefa longa, quem bebe poção é a própria tarefa, na hora em que falta stamina.
+    if (auto.potion && !busy && s.mode !== 'sandbox' && s.session !== 'refilling' && s.stamina !== null && s.stamina < Math.max(cfg.potionBelow, s.cost || 0)) {
       if (count.potion - autoStart.potion >= cfg.potionLimit) return setAuto('potion', false, 'Limite de poções atingido.');
       return autoTask('potion', drinkPotion);
     }
     if (auto.fuse && planFusions().length) return autoTask('fuse', fuseScrolls);
+    if (!herdFree()) return;
+    if (auto.evolve && Date.now() >= evolveAt) {
+      evolveAt = Date.now() + 5000;
+      let next = null;
+      try { next = evolveNext(); } catch (error) { return setAuto('evolve', false, error instanceof Halt ? error.message : 'Não consegui ler as criaturas.'); }
+      if (next) return autoTask('evolve', (mine) => evolveOne(next, mine));
+    }
+    if (auto.open) {
+      const tier = [5, 4, 3, 2, 1].find((t) => t >= cfg.openTier && stock('summonScroll' + t));
+      if (tier && count.scrolls - autoStart.open >= cfg.openMax) return setAuto('open', false, 'Limite de pergaminhos atingido.');
+      // Com o bestiário cheio, só espera abrir vaga.
+      if (tier && !bestiary()?.full) return autoTask('open', (mine) => summon(tier, 'Pergaminho ' + SCROLL_NAMES[tier], mine));
+    }
     if (auto.sell) {
       const left = cfg.sellLimit - (count.sold - autoStart.sell);
       if (left <= 0) return setAuto('sell', false, 'Limite de vendas atingido.');
       const fresh = new Set(player().monsters.map((m) => String(m.id)).filter((id) => !knownIds.has(id)));
-      const ids = sellable(fresh).map((m) => String(m.id));
+      const { keep, mastered } = herdNeeds();
+      const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
+      // Espécie que já chegou ao tier 4 não precisa mais de cópias: as novas saem com qualquer gene, até o protegido.
+      if (!ids.length && cfg.sellMastered && mastered.size) {
+        const extra = sellable(fresh, 101).filter((m) => mastered.has(m.gameId)).map((m) => String(m.id));
+        if (extra.length) return autoTask('sell', (mine) => sellCreatures(extra, left, mine, 101));
+      }
       if (ids.length) return autoTask('sell', (mine) => sellCreatures(ids, left, mine));
     }
+  }
+
+  // ---------- evolução automática ----------
+
+  // Quem está no nível máximo do tier sobe assim que tiver as cópias. Se faltam, os dados completam com as repetidas.
+  let evolveAt = 0;
+  const evolveWait = new Map(); // criatura -> quando tentar de novo, se os dados não resolveram
+  const diceLeftAuto = () => cfg.diceMax - (count.dice - autoStart.dice);
+
+  // Só vale rolar se as repetidas bastam para fechar o tier e a conta média de dados cabe no que resta do limite.
+  function diceWorth(plan) {
+    const spare = rollable(plan);
+    if (spare.length < plan.missing) return false;
+    const roll = bestRoll(spare[0], RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers());
+    return !!roll && plan.missing / roll.chance <= Math.min(diceLeftAuto(), roll.have);
+  }
+
+  function evolveNext() {
+    const plans = masteryList().filter((x) => x.tier < 4 && !x.expLeft);
+    return plans.find((x) => x.ready) ||
+      plans.find((x) => copyTiers().length && diceWorth(x) && !(Date.now() < evolveWait.get(x.m.id))) || null;
+  }
+
+  async function evolveOne({ m }, mine) {
+    if (planOf(m.id)?.missing) await rollCopies(m.id, diceLeftAuto(), mine);
+    checkEpoch(mine);
+    const plan = planOf(m.id);
+    if (plan?.ready) await upgradeTier(m.id, plan.copies.map((x) => x.id), mine);
+    else evolveWait.set(m.id, Date.now() + 600000);
+  }
+
+  // Cópias que a venda automática deixa quietas: as que já têm cor útil e, para quem
+  // só espera cópias, as que os dados ainda podem acertar (se sobrar espaço no bestiário).
+  function herdNeeds() {
+    const keep = new Set();
+    const mastered = new Set();
+    for (const m of player().monsters) if ((m.tier ?? 0) >= 4) mastered.add(m.gameId);
+    const room = bestiary();
+    const roomy = !room || room.size - room.have > 5;
+    let plans;
+    try { plans = masteryList(); } catch (_) { // sem o motor do jogo: guarda tudo que tem cor útil
+      for (const m of player().monsters) if (!mastered.has(m.gameId) && genesOf(m) >= 50) keep.add(String(m.id));
+      return { keep, mastered };
+    }
+    for (const plan of plans) {
+      if (plan.tier >= 4) continue;
+      for (const c of plan.copies) keep.add(String(c.id));
+      if (roomy && !plan.expLeft && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
+    }
+    return { keep, mastered };
   }
 
   // ---------- creche ----------
@@ -1093,7 +1178,7 @@
 
   // Quem entra na vaga: a mais perto do nível máximo que não faz falta (fora do mapa, dos times salvos e dos que o bot usa).
   function careNext() {
-    if (busy) return null; // com uma tarefa rodando, não tira do deck alguém que ela pode usar
+    if (!herdFree()) return null; // não tira do deck alguém que a procura de time pode escolher
     const p = player();
     const inUse = inUseIds(p);
     for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) inUse.add(String(x.monsterId));
@@ -1331,11 +1416,11 @@
   const SECTIONS = [
     ['potion', 'stamina3', 'Poções', 'Usa primeiro as menores.', null, 'potion'],
     ['fuse', 'summonscroll3', 'Juntar pergaminhos', 'Quem quer shiny não deve juntar: cada pergaminho tem 1% de chance, seja qual for o tipo.', null, 'fuse'],
-    ['scroll', 'summonscroll1', 'Usar pergaminhos', null, ['scrollWanted', 'Parar se sair']],
-    ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada.', ['sellNever', 'Nunca vender'], 'sell'],
+    ['scroll', 'summonscroll1', 'Usar pergaminhos', 'Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.', ['scrollWanted', 'Parar se sair'], 'open'],
+    ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada e guarda as cópias úteis de quem ainda não está no tier 4.', ['sellNever', 'Nunca vender'], 'sell'],
     ['battle', 'autoplay', 'Batalha', null],
     ['clear', 'map', 'Zerar fases', null],
-    ['master', 'star-tier-4', 'Masterizar', null],
+    ['master', 'star-tier-4', 'Masterizar', 'A evolução automática sobe o tier de quem já está no nível máximo e usa dados nas repetidas, mesmo com batalha rodando. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.', null, 'evolve'],
     ['dice', 'mini-dicemanipulator', 'Dados', 'Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal.'],
     ['care', 'daycare', 'Creche', 'Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.', null, 'care'],
     ['shiny', 'shiny-star', 'Caça a shiny', 'Gasta do menor para o maior e para no primeiro shiny.'],
@@ -1448,7 +1533,7 @@
       'Confira a lista. Só estas serão vendidas.' + (daycareKnown() ? '' : ' ATENÇÃO: não consegui conferir quais estão na creche.'),
       found.map((m) => creatureLine(m, speciesName(m) + ' - ' + genesOf(m) + '% de genes')),
       'Vender ' + ids.length,
-      () => runTask('Venda', (mine) => sellCreatures(ids, ids.length, mine))
+      () => runQuick('Venda', (mine) => sellCreatures(ids, ids.length, mine))
     );
   }
 
@@ -1460,7 +1545,7 @@
     const pace = hasGenie() ? '' : ' São ' + total + ' fusões, uma por vez: cerca de ' + (seconds < 60 ? seconds + ' segundos.' : Math.ceil(seconds / 60) + ' minutos.');
     confirmAction('Juntar pergaminhos', 'A fusão não pode ser desfeita.' + pace,
       plan.map((f) => f.uses + ' ' + SCROLL_NAMES[f.tier] + ' viram ' + f.amount + ' ' + SCROLL_NAMES[f.tier + 1]),
-      'Juntar', () => runTask('Fusão', fuseScrolls));
+      'Juntar', () => runQuick('Fusão', fuseScrolls));
   }
 
   function askScrolls() {
@@ -1468,7 +1553,7 @@
     if (!amount) return log('Você não tem pergaminhos ' + SCROLL_NAMES[cfg.scrollTier] + '.', 'warn');
     confirmAction('Usar pergaminhos',
       'Usar até ' + amount + ' ' + SCROLL_NAMES[cfg.scrollTier] + '? Para antes se sair um shiny' + (splitNames(cfg.scrollWanted).length ? ' ou uma criatura procurada' : '') + '.',
-      [], 'Usar', () => runTask('Pergaminhos', useScrolls));
+      [], 'Usar', () => runQuick('Pergaminhos', useScrolls));
   }
 
   function goToBoosted() {
@@ -1948,13 +2033,13 @@
       const name = speciesName(plan.m);
       if (plan.done) return log(name + ' MASTERIZADA: nível ' + plan.level + ', tier ' + plan.tier + '!', 'good');
       if (plan.ready) {
-        await upgradeTier(plan.m.id, plan.copies.map((x) => x.id), mine);
+        await exclusive(mine, async () => { const x = planOf(plan.m.id); if (x?.ready) await upgradeTier(x.m.id, x.copies.map((c) => c.id), mine); });
         spot = null;
         continue;
       }
       // Antes de gastar stamina, os dados transformam as repetidas que já existem nas cópias que faltam.
       if (plan.missing && diceLeft > 0 && rollable(plan).length && copyTiers().length) {
-        const spent = await rollCopies(plan.m.id, diceLeft, mine);
+        const spent = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
         diceLeft -= spent;
         if (spent) continue;
       }
@@ -2023,12 +2108,14 @@
       for (;;) {
         const left = cfg.masterBattles - battles;
         if (left <= 0) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido.');
+        // Sobe quem já pode antes de escolher o time: com o tier novo, volta a ganhar XP.
+        if (auto.evolve) await exclusive(mine, async () => { for (let next; (next = evolveNext());) await evolveOne(next, mine); });
         const spot = await findGroup(status, mine);
         const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
         while (missing() === spot.ids.length && battles < cfg.masterBattles) {
           await ensureStamina(spot.room.staminaCost, mine, true);
-          const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id));
-          if (gone) { log('Uma criatura do time não existe mais. Vou procurar outro time.', 'warn'); break; }
+          const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
+          if (gone) { log('Uma criatura do time saiu do deck. Vou procurar outro time.', 'warn'); break; }
           gotoRoom(spot.room.id);
           placeTeam(spot.team, 'autoplay');
           const names = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + ' ' + c.nivel).join(', ');
@@ -2102,7 +2189,7 @@
     let sliceEnd = 0;
     for (const [i, { roomId, team }] of jobs.entries()) {
       status('Testando os itens em ' + roomName(roomId) + ' (' + (i + 1) + ' de ' + jobs.length + ')...');
-      doing = 'itens: testando em ' + roomName(roomId);
+      if (!busy) doing = 'itens: testando em ' + roomName(roomId);
       const place = sim.arena(roomId);
       const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
       const test = async (list) => {
@@ -2251,8 +2338,8 @@
         if (ranked.length) pick(ranked[0]); else box.append(make('div', 'off', 'Seus times não usam itens que ainda possam subir.'));
       };
       up.disabled = farm.disabled = true;
-      const go = button('btn calc', 'graph', 'Analisar', async () => {
-        const ok = await runTask('Analisar itens', async (mine) => { ranked = await rankItems(say, mine); });
+      const go = button('btn', 'graph', 'Analisar', async () => {
+        const ok = await runQuick('Analisar itens', async (mine) => { ranked = await rankItems(say, mine); });
         say(ok ? 'Pronto. Escolha um item para ver o que falta.' : 'Parou. Veja o log.');
         if (ok) show();
       });
@@ -2501,7 +2588,7 @@
         const ids = list.map((c) => String(c.id));
         confirmAction('Vender sobras', 'Estas ' + speciesName(x.m) + ' não servem mais para subir o tier da principal:',
           list.map((c) => creatureLine(c, speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes')), 'Vender ' + ids.length,
-          () => runTask('Venda', (mine) => sellCreatures(ids, ids.length, mine, 101)).then(() => openMastery(x.m.id)));
+          () => runQuick('Venda', (mine) => sellCreatures(ids, ids.length, mine, 101)).then(() => openMastery(x.m.id)));
       });
       const current = () => plans.find((x) => x.m.id === pick.value);
       const show = () => {
@@ -2724,7 +2811,7 @@
     if (!total) return log('Você não tem pergaminhos até o tipo ' + SCROLL_NAMES[cfg.shinyTier] + '.', 'warn');
     const room = bestiary();
     confirmAction('Caça a shiny', 'Usar até ' + total + ' pergaminhos, do menor para o maior, parando no primeiro shiny? A chance total é de ' + pct(1 - (1 - SHINY.scroll) ** total) + '. Pergaminho usado não volta.' +
-      (room && room.size - room.have < total ? ' Só há ' + (room.size - room.have) + ' vagas no bestiário; paro quando encher.' : ''), lines, 'Usar', () => runTask('Caça a shiny', huntShiny));
+      (room && room.size - room.have < total ? ' Só há ' + (room.size - room.have) + ' vagas no bestiário; paro quando encher.' : ''), lines, 'Usar', () => runQuick('Caça a shiny', huntShiny));
   }
 
   function showStatus() {
@@ -2760,8 +2847,10 @@
     Options: () => [
       ['Poção automática', () => setAuto('potion', !auto.potion), auto.potion, 'stamina3'],
       ['Juntar pergaminhos', () => setAuto('fuse', !auto.fuse), auto.fuse, 'summonscroll3'],
+      ['Abrir pergaminhos (' + SCROLL_NAMES[cfg.openTier] + (cfg.openTier < 5 ? ' ou melhor)' : ')'), () => setAuto('open', !auto.open), auto.open, 'summonscroll5'],
       ['Venda automática', () => setAuto('sell', !auto.sell), auto.sell, 'goldpile'],
       ['Creche automática', () => setAuto('care', !auto.care), auto.care, 'daycare'],
+      ['Evolução automática', () => setAuto('evolve', !auto.evolve), auto.evolve, 'up'],
       null,
       ['Configurar', SECTIONS.map(([key, icon, name]) => [name + '...', () => openSettings(key), undefined, icon])]
     ],
@@ -2775,7 +2864,7 @@
       null,
       ['Iniciar batalha', () => startBattle(), undefined, 'fight'],
       null,
-      ['Beber uma poção', () => runTask('Poção', drinkPotion), undefined, 'stamina1'],
+      ['Beber uma poção', () => runQuick('Poção', drinkPotion), undefined, 'stamina1'],
       ['Juntar pergaminhos...', askFuse, undefined, 'summonscroll3'],
       ['Usar pergaminhos...', askScrolls, undefined, 'summonscroll1'],
       ['Vender criaturas...', askSell, undefined, 'goldpile']
@@ -2856,7 +2945,7 @@
     };
     const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + ' (liga e desliga)', () => setAuto(key, !auto[key]), key);
     tools.append(
-      toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), make('hr'),
+      toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), make('hr'),
       tool('autosetup', 'Melhor time', () => openTeams()), tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), make('hr'),
       tool('star-tier-4', 'Masterizar criatura', () => openMastery()), tool('creature', 'Treinar em grupo', openGroup), tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice()), tool('equips', 'Melhorar itens', openItems), tool('shiny-star', 'Caça a shiny', openShiny), tool('graph', 'Dados', () => openData()), make('hr'),
       tool('upgrades', 'Configurações', () => openSettings())
@@ -2873,7 +2962,7 @@
     const box = make('div', 'list log');
     box.style.cssText = 'margin:0;border-width:1px 0 0;height:84px';
     box.setAttribute('role', 'log');
-    win.style.width = '392px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
+    win.style.width = '448px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
     win.append(menu, tools, gauges, strip, box);
     place(win, cfg.left, cfg.top);
   }
@@ -2881,7 +2970,7 @@
   function refresh() {
     const line = windows.main?.querySelector('.strip div');
     if (!line) return;
-    const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.sell && 'venda', auto.care && 'creche', run.phase !== 'idle' && 'batalha', testing ? 'teste no sandbox' : busy && doing, worker && 'calculando'].filter(Boolean);
+    const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.open && 'abrir', auto.sell && 'venda', auto.care && 'creche', auto.evolve && 'evolução', run.phase !== 'idle' && 'batalha', testing ? 'teste no sandbox' : busy && doing, worker && 'calculando'].filter(Boolean);
     line.textContent = active.length ? 'Ativo: ' + active.join(', ') : 'Parado';
     line.className = active.length ? 'on' : 'off';
     for (const node of windows.main.querySelectorAll('[data-auto]')) node.setAttribute('aria-pressed', String(auto[node.dataset.auto]));

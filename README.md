@@ -12,11 +12,11 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 | Menu | Função |
 | --- | --- |
 | **Main** | Dados, status, exportar deck, limpar log, restaurar padrões, sair |
-| **Options** | Liga e desliga poção automática, junção de pergaminhos, venda e creche automáticas; configurações |
+| **Options** | Liga e desliga poção automática, junção de pergaminhos, venda, creche, evolução e abertura de pergaminhos automáticas; configurações |
 | **Tools** | Melhor time, masterizar criatura, treinar em grupo, rodar stats (dados), melhorar itens, caça a shiny, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
 | **Map** | Ir para o mapa boosted do dia; farmar o boosted com o melhor time; zerar fases |
 
-A barra de ícones embaixo do menu tem as mesmas funções a um clique; os quatro primeiros são os automáticos e ficam verdes quando ligados. O último abre as **Configurações**, com uma aba para cada parte.
+A barra de ícones embaixo do menu tem as mesmas funções a um clique; os seis primeiros são os automáticos e ficam verdes quando ligados. O último abre as **Configurações**, com uma aba para cada parte.
 
 **STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
@@ -93,7 +93,13 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 **Tools > Melhorar itens** repete suas batalhas em memória com cada item um tier acima e ordena pelo que mais ajuda. Mostra o par que falta, a poeira e onde o item cai. Juntar pede confirmação.
 
-Subir tier, juntar itens e rodar dados funcionam na hora, mesmo com um treino rodando.
+**Options > Evolução automática** cuida do inventário enquanto o autoplay roda: quem chegou ao nível máximo do tier sobe sozinho assim que tiver as cópias, e os dados completam as que faltam com as repetidas, só quando elas bastam para fechar o tier e a conta média cabe no limite de dados. Consome cópias sem perguntar, então vem desligada. 
+
+**Options > Abrir pergaminhos** abre sozinho os Exceptional (amarelos; o tipo mínimo é ajustável). Com Juntar pergaminhos ligado, os menores viram amarelos e são abertos. Se o bestiário encher, espera vaga.
+
+A **venda automática** guarda as cópias úteis de quem ainda não está no tier 4 e vende as novas de quem já está (dá para desligar em Venda).
+
+Subir tier, juntar itens, rodar dados, vender e usar pergaminhos funcionam na hora, mesmo com um treino rodando. Os automáticos também, menos entre escolher o time e começar a luta.
 
 ## Dados e shiny
 

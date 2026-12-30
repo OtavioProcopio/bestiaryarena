@@ -428,10 +428,29 @@ test('stats: se a repetida cair numa cor de tier mais alto, guarda e segue com a
   assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.page.locator('.log').innerText()).includes('mudou'));
 });
 test('grupo: subir tier funciona na hora, com o treino ainda procurando time', {}, async (h) => {
-  await useEngine(h); await herd(h); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); await h.page.getByText(/^Testando /).waitFor();
+  await useEngine(h); await herd(h); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar');
   await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Subir tier'); await h.click('Consumir 2'); await h.says('subiu para o tier 4', 5000);
   assert.equal((await h.calls()).length, 1); assert(!(await h.page.locator('.log').innerText()).includes('Aguarde')); await h.click('STOP');
 }, { teamSeconds: 60 });
+test('evolução: sobe o tier sozinha com o autoplay rodando, e a venda não leva as cópias', { board: { mode: 'autoplay' } }, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; }); await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.menu('Options', 'Evolução automática'); await h.menu('Options', 'Venda automática'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
+  await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('am2', 1, 16.6, { exp: 5 })] }; }); await h.says('subiu para o tier 4', 9000);
+  assert.deepEqual(await h.calls(), [['inventory.upgradeMonsterTier', { upgradingMonsterId: 'slime', sacrificingMonsterIds: ['am1', 'am2'] }]]); assert.equal((await h.game()).session, 'running');
+}, { battleMax: 50, sellBelow: 85, protectGenes: 90 });
+test('evolução: completa as cópias com dados e nunca mexe em trancada nem em protegida', { player: { inventory: { stamina1: 0, diceManipulator1: 900 } } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 45, tier: 3 }), mon('a', 1, 16.2, { exp: 5, tier: 0 }), mon('b', 1, 8, { exp: 5, tier: 0 }), mon('presa', 1, 8, { exp: 5, tier: 0, locked: true }), mon('alta', 1, 18.4, { exp: 5, tier: 0 })]; p.monsters[4].exp = 1; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; const f = Math.random; Math.random = () => 0.8 + f() * 0.04; });
+  await h.menu('Options', 'Evolução automática'); await h.says('subiu para o tier 4', 20000); const calls = await h.calls();
+  assert.deepEqual([...new Set(calls.filter((c) => c[0] === 'inventory.diceManipulator').map((c) => c[1].monsterId))], ['b']); assert.deepEqual(calls.at(-1)[1].sacrificingMonsterIds.sort(), ['a', 'b']);
+}, { protectGenes: 90 });
+test('venda automática: espécie no tier 4 vende as novas; nas outras, guarda a cópia útil', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('velha', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 15, { exp: 10, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.menu('Options', 'Venda automática'); await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('ratNovo', 1, 14, { exp: 5, tier: 0 }), mon('ratAlto', 1, 18.4, { exp: 5, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })] }; });
+  await h.page.waitForFunction(() => game.calls.length >= 2, null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['ratNovo', 'ursoCinza']);
+}, { sellBelow: 60, protectGenes: 90 });
+test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: { summonScroll4: 1, summonScroll5: 2 } } }, async (h) => {
+  await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 39) m.push(mon('x' + m.length, 2, 10)); });
+  await h.menu('Options', 'Abrir pergaminhos (Exceptional)'); await h.says('Pergaminho Exceptional: Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);
+});
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
   await h.menu('Tools', 'Melhorar itens...'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);
