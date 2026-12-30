@@ -14,6 +14,14 @@
 
 O tamanho máximo do time é deduzido: a maior pontuação possível é `2 × time − 1`, então `time = (pontuação máxima + 1) / 2`.
 
+## Conferido com a exportação do jogo (30/12/2026)
+
+- Os atributos-base batem com a wiki em todas as criaturas comparadas.
+- Os inimigos e níveis de 98 dos 101 mapas comparados batem. A wiki está desatualizada em Ab'Dendriel Hive (Wasp nível 55, e não 50) e A Secluded Herb (Giant Spider nível 255, e não 250), e incompleta em Orshabaal Raid.
+- O tamanho do time deduzido da pontuação bate em todos os mapas em que foi deduzido, e a stamina bate em todos.
+- `hitboxes: true` parece significar casa bloqueada: nenhum dos 410 inimigos está numa delas.
+- O jogo não informa os genes dos inimigos por essa via, então S7 continua.
+
 ## Suposições do modelo
 
 | Código | Suposição | Como conferir no jogo |
