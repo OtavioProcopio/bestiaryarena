@@ -1,0 +1,53 @@
+// Testa o mod contra uma página e um servidor FALSOS. Não acessa o jogo real.
+// Uso: npm run test:mod              (todos)
+//      node test/rodar.js venda      (só os que têm "venda" no nome)
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { chromium } = require('playwright');
+const { fakeGame } = require('./ajuda/jogo-falso');
+
+const source = fs.readFileSync(path.join(__dirname, '../mod/bestiarybot-ng.js'), 'utf8');
+const filter = process.argv[2];
+const tests = [];
+const cases = path.join(__dirname, 'casos');
+for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name, opts, body, cfg) => tests.push({ name, opts, body, cfg }));
+
+(async () => {
+  const browser = await chromium.launch();
+  let failed = 0;
+  async function runOne({ name, opts, body, cfg }) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.setDefaultTimeout(9000);
+    try {
+      await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
+      await page.goto('https://jogo.exemplo/');
+      await page.evaluate(fakeGame, opts);
+      if (cfg) await page.evaluate((c) => localStorage.setItem('bestiarybot-ng', JSON.stringify(c)), cfg);
+      // Mesma forma de execução usada pelo SuperMod Loader: new Function + with(context).
+      const load = () => page.evaluate((src) => { new Function('context', 'with (context) {\n' + src + '\n}\nreturn context.exports;')({ exports: {} }); }, source);
+      await load();
+      const h = {
+        page, load,
+        click: (t) => page.locator('button.btn', { hasText: new RegExp('^' + t + '$') }).click(),
+        menu: async (m, ...items) => { await page.locator('.menu > button', { hasText: m }).click(); for (const i of items) await page.locator('.drop button').filter({ has: page.getByText(i, { exact: true }) }).last().click(); },
+        says: (t, timeout = 9000) => page.locator('.log', { hasText: t }).waitFor({ timeout }),
+        calls: () => page.evaluate(() => game.calls),
+        game: () => page.evaluate(() => ({ starts: game.starts, pauses: game.pauses, battles: game.battles, session: game.ctx.board.autoplay.state }))
+      };
+      await body(h).catch(async (e) => { throw new Error(e.message + '\n  log: ' + (await page.locator('.log').innerText().catch(() => '')) + ' ' + errors); });
+      assert.deepEqual(errors, []);
+      console.log('ok - ' + name);
+    } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(-700)); }
+    await context.close();
+  }
+  const queue = tests.filter((t) => !filter || t.name.includes(filter));
+  const total = queue.length;
+  await Promise.all(Array.from({ length: Math.max(4, Math.min(10, require("os").cpus().length * 2)) }, async () => { while (queue.length) await runOne(queue.shift()); }));
+  await browser.close();
+  console.log((total - failed) + ' de ' + total + ' testes passaram');
+  process.exit(failed ? 1 : 0);
+})();

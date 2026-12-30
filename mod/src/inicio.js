@@ -1,0 +1,67 @@
+// BestiaryBot NG - mod para o Bestiary Arena, com visual inspirado no antigo TibiaBot NG.
+// Aqui o bot liga, bate o relógio de 1 segundo e desliga. O resto está nas pastas; veja docs/arquitetura.md.
+import './nucleo/instancia-anterior.js'; // tem de vir primeiro
+import { runAutos, runCare, stopAll } from './automaticos.js';
+import { watchBattle } from './batalha/autoplay.js';
+import { recordBattle } from './historico/batalhas.js';
+import { closeMenu, closeWindow, host, make, place, root, windows } from './janelas/base.js';
+import { CSS } from './janelas/estilo.js';
+import { stopOptimizer } from './janelas/melhor-time.js';
+import { buildMain, refresh, renderLog } from './janelas/principal.js';
+import { listen } from './nucleo/avisos.js';
+import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
+import { auto, estado, run, testResults } from './nucleo/estado.js';
+import { findPause, humanCheckVisible, readState, sessionActive } from './nucleo/jogo.js';
+import { log } from './nucleo/registro.js';
+
+const onOutside = (e) => { if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('menu'))) closeMenu(); };
+// Se a janela do navegador encolher, nenhuma janela do bot pode ficar fora da tela.
+const onResize = () => { for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
+let timer = null;
+
+function tick() {
+  if ((Object.values(auto).some(Boolean) || estado.busy || run.phase === 'watching') && humanCheckVisible()) stopAll('Verificação humana na tela. Tudo desligado; resolva você mesmo.');
+  const s = readState();
+  try { recordBattle(); } catch (error) { estado.pending = null; console.error('[BestiaryBot NG]', error); }
+  watchBattle(s);
+  runCare();
+  runAutos(s);
+  refresh();
+}
+
+function cleanup() {
+  clearInterval(timer);
+  stopOptimizer();
+  estado.epoch++;
+  for (const key of Object.keys(auto)) auto[key] = false;
+  // Sair não pode deixar rodando um autoplay que o bot começou.
+  const s = readState();
+  if (['starting', 'watching'].includes(run.phase) && run.mode === 'autoplay' && s && sessionActive(s)) findPause()?.click();
+  if (run.control) window.AutoplayManager?.releaseControl?.(OWNER);
+  Object.assign(run, { phase: 'idle', control: false });
+  document.removeEventListener('pointerdown', onOutside, true);
+  removeEventListener('resize', onResize);
+  host.remove();
+  if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
+}
+
+listen('log', renderLog);
+listen('mudou', refresh);
+listen('sair', cleanup);
+listen('batalha', () => windows.data?.redraw?.());
+listen('parou', () => { stopOptimizer(); closeWindow('confirm'); });
+
+const handle = { cleanup, testes: testResults };
+window.__bestiaryBotNG = handle;
+const style = make('style', '', CSS);
+root.append(style);
+document.body.append(host);
+document.addEventListener('pointerdown', onOutside, true);
+addEventListener('resize', onResize);
+buildMain();
+log('BestiaryBot NG ' + VERSION + ' carregado. Tudo começa desligado.');
+timer = setInterval(tick, TICK_MS);
+refresh();
+// O mod loader chama cleanup() ao desativar; colado no console, "context" não existe.
+/* global context */
+if (typeof context !== 'undefined' && context) context.exports = { cleanup };

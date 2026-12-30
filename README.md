@@ -117,7 +117,13 @@ Detalhes da estimativa em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
 
 ## Desenvolvimento
 
-`mod/bestiarybot-ng.js` é gerado. Edite `mod/src/` ou `otimizador/src/` e rode `node ferramentas/empacotar.mjs`.
+O código fica em `mod/src/`, um arquivo por assunto. `mod/bestiarybot-ng.js` é gerado e nunca deve ser editado à mão. A organização e as regras estão em [docs/arquitetura.md](docs/arquitetura.md), e o que mudou em cada versão, em [CHANGELOG.md](CHANGELOG.md).
+
+```
+npm install     # uma vez
+npm run build   # gera mod/bestiarybot-ng.js
+npm test        # organização, arquivo gerado, otimizador e mod
+```
 
 ## Deck exportado
 
@@ -125,7 +131,7 @@ Detalhes da estimativa em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
 
 ## Testes
 
-Com Node e o pacote `playwright` instalados: `node test/simulado.test.js`
+`npm test` roda tudo, e o GitHub faz o mesmo a cada envio. `node test/rodar.js venda` roda só os testes com "venda" no nome. Eles usam uma página e um servidor falsos: não acessam o jogo real.
 
 ## Créditos
 

@@ -1,0 +1,126 @@
+// Peças de interface usadas por todas as janelas.
+import { estado } from '../nucleo/estado.js';
+import { cfg, saveConfig } from '../nucleo/config.js';
+import { HOST_ID } from '../nucleo/constantes.js';
+import { genesOf, rarityOf } from '../nucleo/jogo.js';
+
+export const host = document.createElement('div');
+host.id = HOST_ID;
+export const root = host.attachShadow({ mode: 'open' });
+// Digitar aqui não pode acionar os atalhos do jogo.
+for (const type of ['keydown', 'keyup', 'keypress']) host.addEventListener(type, (e) => e.stopPropagation());
+
+export function make(tag, className, text, onClick) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  if (onClick) node.addEventListener('click', onClick);
+  return node;
+}
+
+// Os ícones e retratos vêm do próprio jogo, já aberto na página. Se um sumir numa atualização, fica só o texto.
+function image(src, className, title) {
+  const img = make('img', className);
+  img.alt = '';
+  if (title) img.title = title;
+  img.addEventListener('error', () => img.remove());
+  img.src = src;
+  return img;
+}
+export const ico = (name) => image('/assets/icons/' + name + '.png', 'ico');
+export const face = (gameId, genes, shiny) => image('/assets/portraits/' + gameId + (shiny ? '-shiny' : '') + '.png', 'face r' + rarityOf(genes || 0));
+export function button(className, icon, text, onClick) {
+  const node = make('button', className, null, onClick);
+  if (icon) node.append(ico(icon));
+  node.append(text);
+  return node;
+}
+// Linha com o retrato da criatura, usada nas listas.
+export function creatureLine(m, text) {
+  const line = make('div', 'line');
+  line.append(face(m.gameId, genesOf(m), m.shiny), text);
+  return line;
+}
+export function tabs(options, onPick) {
+  const bar = make('div', 'tabs');
+  const pick = (key) => { for (const b of bar.children) b.setAttribute('aria-selected', String(b.dataset.key === key)); onPick(key); };
+  for (const [key, icon, label] of options) { const b = button('', icon, label, () => pick(key)); b.dataset.key = key; bar.append(b); }
+  return { bar, pick };
+}
+
+export const windows = {};
+export function place(node, left, top) {
+  node.style.left = Math.max(0, Math.min(left, innerWidth - node.offsetWidth)) + 'px';
+  node.style.top = Math.max(0, Math.min(top, innerHeight - node.offsetHeight)) + 'px';
+}
+export function closeMenu() {
+  root.querySelectorAll('.drop').forEach((d) => d.remove());
+  root.querySelectorAll('.menu .open').forEach((b) => b.classList.remove('open'));
+  estado.openMenu = null;
+}
+
+export function closeWindow(key) { windows[key]?.remove(); delete windows[key]; }
+
+export function openWindow(key, title, onClose = () => closeWindow(key)) {
+  closeWindow(key);
+  const win = make('div', 'win');
+  win.setAttribute('role', 'dialog');
+  win.setAttribute('aria-label', title);
+  const bar = make('div', 'bar');
+  const close = make('button', '', '×', onClose);
+  close.setAttribute('aria-label', 'Fechar');
+  bar.append(make('i'), make('b', '', title), close);
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.target === close) return;
+    const dx = e.clientX - win.offsetLeft;
+    const dy = e.clientY - win.offsetTop;
+    const move = (ev) => place(win, ev.clientX - dx, ev.clientY - dy);
+    const up = () => {
+      bar.removeEventListener('pointermove', move);
+      if (key === 'main') { cfg.left = win.offsetLeft; cfg.top = win.offsetTop; saveConfig(); }
+    };
+    bar.setPointerCapture(e.pointerId);
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('lostpointercapture', up, { once: true });
+    closeMenu();
+  });
+  win.appendChild(bar);
+  root.appendChild(win);
+  windows[key] = win;
+  return win;
+}
+
+// Abre uma janela secundária com um corpo e a posiciona ao lado da principal.
+export function openPanel(key, title, build, onClosed) {
+  const win = openWindow(key, title, () => { onClosed?.(); closeWindow(key); });
+  const body = make('div', 'body');
+  build(body);
+  win.appendChild(body);
+  beside(win);
+  return win;
+}
+
+export function beside(win) {
+  const main = windows.main;
+  const right = main.offsetLeft + main.offsetWidth + 10;
+  if (right + win.offsetWidth <= innerWidth) place(win, right, main.offsetTop);
+  else if (main.offsetLeft - win.offsetWidth - 10 >= 0) place(win, main.offsetLeft - win.offsetWidth - 10, main.offsetTop);
+  else place(win, main.offsetLeft + 16, main.offsetTop + main.offsetHeight + 10);
+}
+
+export function confirmAction(title, text, lines, action, onYes) {
+  openPanel('confirm', title, (body) => {
+    body.append(make('p', '', text));
+    if (lines.length) {
+      const list = make('div', 'list');
+      list.append(...lines.map((line) => (line instanceof Node ? line : make('div', '', line))));
+      body.append(list);
+    }
+    const end = make('div', 'end');
+    end.append(
+      make('button', 'btn', 'Cancelar', () => closeWindow('confirm')),
+      make('button', 'btn', action, () => { closeWindow('confirm'); onYes(); })
+    );
+    body.append(end);
+  });
+}

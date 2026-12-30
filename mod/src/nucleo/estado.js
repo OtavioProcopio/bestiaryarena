@@ -1,0 +1,21 @@
+// O que muda enquanto o bot roda e é usado por mais de um módulo.
+export const estado = {
+  pending: null, // batalha em curso: só entra nos dados depois de terminar
+  epoch: 0, // PARAR aumenta este número e invalida tudo o que está em andamento
+  nextCallAt: 0,
+  busy: false, // uma tarefa por vez
+  doing: '', // o que ela está fazendo agora, para mostrar na janela principal
+  quick: false, // uma ação curta por vez, junto com a tarefa
+  evolveAt: 0,
+  testing: false, // teste no sandbox em curso
+  openMenu: null // menu aberto na janela principal
+};
+
+export const count = { dice: 0, potion: 0, sold: 0, gold: 0, fused: 0, scrolls: 0 };
+
+export const run = { phase: 'idle', mode: null, control: false, fresh: false, last: null, until: null, runs: 0 }; // idle | starting | watching | stopping
+export const testResults = []; // o que cada batalha deu, para calibrar o otimizador
+
+// Sempre começam desligados: recarregar a página nunca religa nada.
+export const auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false };
+export const autoStart = { potion: 0, sell: 0, dice: 0, open: 0 };

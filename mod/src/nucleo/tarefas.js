@@ -1,0 +1,75 @@
+// Fila de tarefas: uma longa por vez, ações curtas junto, e STOP cancelando tudo.
+import { Halt } from './erros.js';
+import { notify } from './avisos.js';
+import { estado, run } from './estado.js';
+import { player } from './jogo.js';
+import { log } from './registro.js';
+
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export const checkEpoch = (mine) => { if (mine !== estado.epoch) throw new Halt('Parado.'); };
+
+// Ações curtas que você confirmou na janela não esperam o treino nem a procura de time: rodam junto.
+// Cada uma confere de novo as criaturas antes de pedir ao jogo, e os pedidos continuam um por vez.
+export async function runQuick(name, fn) {
+  const mine = estado.epoch;
+  while (estado.quick) { await sleep(200); if (mine !== estado.epoch) return false; } // uma por vez, na ordem dos cliques
+  estado.quick = true;
+  try {
+    if (!player()) throw new Halt('Estado do jogo indisponível.');
+    await fn(mine);
+    return true;
+  } catch (error) {
+    if (!(error instanceof Halt)) console.error('[BestiaryBot NG]', error);
+    if (mine === estado.epoch) log(name + ': ' + (error instanceof Halt ? error.message : 'erro inesperado, veja o console.'), 'bad');
+    return false;
+  } finally {
+    estado.quick = false;
+    notify('mudou');
+  }
+}
+
+// Dentro de uma tarefa longa: espera a vez para não mexer nas criaturas junto com um automático.
+export async function exclusive(mine, fn) {
+  while (estado.quick) { await sleep(200); checkEpoch(mine); }
+  estado.quick = true;
+  try { return await fn(); } finally { estado.quick = false; }
+}
+
+// Entre procurar o time e começar a luta, os automáticos não mexem nas criaturas. Com a batalha rodando, o time
+// já está no mapa e fica protegido, então o resto do inventário pode ser cuidado.
+export const herdFree = () => !estado.busy || run.phase !== 'idle';
+
+export async function runTask(name, fn) {
+  if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
+  estado.busy = true;
+  estado.doing = name;
+  const mine = estado.epoch;
+  try {
+    if (!player()) throw new Halt('Estado do jogo indisponível.');
+    await fn(mine);
+    return true;
+  } catch (error) {
+    if (!(error instanceof Halt)) console.error('[BestiaryBot NG]', error);
+    if (mine === estado.epoch) log(name + ': ' + (error instanceof Halt ? error.message : 'erro inesperado, veja o console.'), 'bad');
+    return false;
+  } finally {
+    estado.busy = false;
+    notify('mudou');
+  }
+}
+
+export const pause = () => new Promise((resolve) => {
+  const channel = new MessageChannel(); // não sofre o atraso dos timers quando a aba está escondida
+  channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+  channel.port2.postMessage(0);
+});
+
+export async function waitFor(test, ms, mine) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    checkEpoch(mine);
+    if (test()) return true;
+    await sleep(100);
+  }
+  return false;
+}

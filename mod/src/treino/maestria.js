@@ -1,0 +1,73 @@
+// O que falta para cada criatura evoluir, e a subida de tier.
+import { Halt } from '../nucleo/erros.js';
+import { engine } from '../batalha/motor.js';
+import { noteEvent } from '../historico/batalhas.js';
+import { cfg } from '../nucleo/config.js';
+import { MAX_SELL_EXP, RARITY_NAMES } from '../nucleo/constantes.js';
+import { shortExp } from '../nucleo/formato.js';
+import { genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { log } from '../nucleo/registro.js';
+import { api } from '../nucleo/servidor.js';
+
+const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia, só para ordenar as sugestões
+
+function mastery(m, inUse = inUseIds(player())) {
+  const sim = engine();
+  const tier = m.tier ?? 0;
+  if (tier > 4 || genesOf(m) === null) return null;
+  const utils = globalThis.state.utils;
+  const goalExp = utils.expAtLevel(sim.caps[tier]);
+  const expLeft = Math.max(0, goalExp - m.exp);
+  const plan = { m, tier, level: utils.expToCurrentLevel(m.exp), cap: sim.caps[tier], expLeft, rarity: 0, need: 0, copies: [] };
+  if (tier < 4) {
+    plan.rarity = tier + 2;
+    plan.need = 5 - tier;
+    plan.copies = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && sim.rarity(genesOf(x)) === plan.rarity &&
+      genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))
+      .sort((a, b) => genesOf(a) - genesOf(b)).slice(0, plan.need);
+  }
+  plan.missing = plan.need - plan.copies.length;
+  plan.done = tier === 4 && !expLeft;
+  plan.ready = tier < 4 && !expLeft && !plan.missing;
+  plan.effort = expLeft / 100000 + plan.missing * COPY_EFFORT[plan.rarity];
+  return plan;
+}
+
+// A melhor criatura de cada espécie, da mais perto de evoluir para a mais longe.
+export function masteryList() {
+  const p = player();
+  const inUse = inUseIds(p);
+  const main = new Map();
+  const rank = (m) => (m.tier ?? 0) * 1e10 + m.exp + genesOf(m);
+  for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
+  return [...main.values()].map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort);
+}
+export const title = (x) => speciesName(x.m) + ' nv ' + x.level + ' ★' + x.tier + ' (' + genesOf(x.m) + '%)';
+export function missingText(x) {
+  if (x.done) return 'já está no máximo antes de despertar';
+  if (x.ready) return 'PRONTA para o tier ' + (x.tier + 1);
+  const parts = [];
+  if (x.expLeft) parts.push(shortExp(x.expLeft) + ' de XP até o nível ' + x.cap);
+  if (x.missing) parts.push(x.missing + ' cópia(s) ' + RARITY_NAMES[x.rarity]);
+  return 'falta ' + parts.join(' e ');
+}
+
+export async function upgradeTier(id, ids, mine) {
+  // Confere tudo de novo: a lista mostrada tem de ser exatamente a que o jogo vai consumir.
+  const m = player().monsters.find((x) => x.id === id);
+  const plan = m && mastery(m);
+  if (!plan?.ready || plan.copies.map((x) => x.id).join() !== ids.join()) throw new Halt('Suas criaturas mudaram. Abra a janela de novo.');
+  const consumed = plan.copies;
+  const data = await api('inventory.upgradeMonsterTier', { upgradingMonsterId: id, sacrificingMonsterIds: ids }, mine);
+  if (!Array.isArray(data.sacrificedIds) || data.nextTier == null) throw new Halt('Resposta inesperada. Recarregue o jogo para conferir.');
+  updatePlayer((prev) => ({
+    ...prev,
+    gold: (prev.gold || 0) + Number(data.goldDiff || 0),
+    monsters: prev.monsters.filter((x) => !data.sacrificedIds.includes(x.id)).map((x) => (x.id === id ? { ...x, tier: data.nextTier } : x)),
+    questLog: { ...prev.questLog, ...data.questLogDiff }
+  }));
+  for (const x of consumed) if (data.sacrificedIds.includes(x.id)) noteEvent('consumo', x);
+  log(speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.', 'good');
+}
+
+export const planOf = (id) => { const m = player()?.monsters.find((x) => x.id === id); return m ? mastery(m) : null; };

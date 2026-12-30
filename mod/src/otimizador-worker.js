@@ -1,10 +1,16 @@
 // Roda num Web Worker, para não travar o jogo. Só calcula: não acessa a página nem a rede.
+import BASE from '../../otimizador/dados/base.json';
+import { aplicarMapas, lerDeck } from '../../otimizador/src/deck.js';
+import { criarOtimizador } from '../../otimizador/src/otimizador.js';
+
+for (const [nome, m] of Object.entries(BASE.mapas)) m.nome = nome;
+
 onmessage = ({ data: { deck, mapa, criterio } }) => {
   try {
-    const { elenco, inventario, avisos } = M.deck.lerDeck(deck, BASE.criaturas);
+    const { elenco, inventario, avisos } = lerDeck(deck, BASE.criaturas);
     if (!elenco.length) throw new Error('nenhuma criatura do seu deck está na base.');
-    const { base } = M.deck.aplicarMapas(BASE, deck);
-    const otimizador = M.otimizador.criarOtimizador(base);
+    const { base } = aplicarMapas(BASE, deck);
+    const otimizador = criarOtimizador(base);
     const nomes = mapa ? [mapa] : Object.keys(base.mapas);
     nomes.forEach((nome, i) => {
       let resultado;

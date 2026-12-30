@@ -1,0 +1,117 @@
+// Leitura do estado do jogo. SUPOSIÇÃO nos comentários = vem da comunidade, não confirmado por nós.
+import { Halt } from './erros.js';
+import { GENES, STAT_NAMES } from './constantes.js';
+import { estado, run } from './estado.js';
+
+export const contextOf = (name) => {
+  try { return globalThis.state?.[name]?.getSnapshot?.()?.context ?? null; } catch (_) { return null; }
+};
+export const player = () => contextOf('player');
+const visible = (el) => !!el && el.getClientRects().length > 0;
+
+// O cabeçalho é o valor que libera o Start; o cálculo serve de reserva.
+export function readStamina() {
+  const el = document.querySelector('[title="Stamina"]');
+  const text = el?.querySelector('span span')?.textContent?.trim();
+  if (/^\d+$/.test(text || '')) return Number(text);
+  const p = player();
+  const max = Number(/\/(\d+)/.exec(el?.textContent || '')?.[1]);
+  if (!p || p.staminaWillBeFullAt == null || !max) return null;
+  const missing = Math.ceil((p.staminaWillBeFullAt - Date.now()) / 60000);
+  return Math.floor(Math.min(max, Math.max(0, max - missing)) + Math.max(0, Number(p.staminaExcessMs) || 0) / 60000);
+}
+
+export function readState() {
+  const board = contextOf('board');
+  const p = player();
+  if (!board || !p) return null;
+  const room = board.selectedMap?.selectedRoom;
+  const cost = Number(room?.floorRules?.[board.floor ?? 0]?.staminaCost ?? room?.staminaCost);
+  return {
+    name: p.name ?? '?',
+    gold: p.gold ?? null,
+    stamina: readStamina(),
+    cost: cost > 0 ? cost : null,
+    map: globalThis.state.utils?.ROOM_NAME?.[room?.id] ?? room?.id ?? null,
+    mode: board.mode ?? null,
+    fighting: board.gameStarted === true,
+    allies: (board.boardConfig || []).filter((b) => b.type === 'player' || (b.type === 'custom' && !b.villain)).length,
+    session: board.autoplay?.state ?? 'initial',
+    runs: board.autoplay?.session?.completedRuns ?? 0,
+    // Nas batalhas de verdade o cronômetro volta a 'initial' no fim; o resultado fica na tela de recompensas.
+    rewards: board.openRewards === true && !!board.serverResults,
+    result: board.openRewards === true && board.serverResults ? (board.serverResults.rewardScreen?.victory ? 'victory' : 'defeat') : contextOf('gameTimer')?.state ?? null,
+    tick: contextOf('gameTimer')?.currentTick ?? 0
+  };
+}
+
+export const sessionActive = (s) => s.mode === 'autoplay' && ['running', 'refilling'].includes(s.session);
+export const stock = (key) => Number(player()?.inventory?.[key]) || 0;
+
+// Só detecta para parar. Nunca clica nem responde à verificação.
+export const humanCheckVisible = () =>
+  [...document.querySelectorAll('iframe[src*="challenges.cloudflare.com"], .cf-turnstile')].some(visible);
+
+const findButton = (test) =>
+  [...document.querySelectorAll('button')].find((b) => !b.disabled && visible(b) && test(b)) || null;
+export const findStart = () => findButton((b) => ['Start', 'Iniciar'].includes(b.textContent.trim()));
+export const findPause = () => findButton((b) => b.querySelector('svg.lucide-pause'));
+
+export function speciesName(monster) {
+  try { return globalThis.state.utils.getMonster(monster.gameId).metadata.name || '#' + monster.gameId; } catch (_) { return '#' + monster.gameId; }
+}
+export const genesOf = (m) => (GENES.every((g) => Number.isFinite(m[g])) ? GENES.reduce((sum, g) => sum + m[g], 0) : null);
+
+export const rarityOf = (genes) => (genes >= 80 ? 5 : genes >= 70 ? 4 : genes >= 60 ? 3 : genes >= 50 ? 2 : genes >= 40 ? 1 : 0);
+// Vagas do bestiário (conta do próprio jogo). null = não deu para saber.
+export function bestiary() {
+  const p = player();
+  const size = 40 + 10 * (p?.monsterContainerTierGold + p?.monsterContainerTierCoin);
+  return Array.isArray(p?.monsters) && Number.isFinite(size) ? { have: p.monsters.length, size, full: p.monsters.length >= size } : null;
+}
+
+export const updatePlayer = (fn) => globalThis.state.player.send({ type: 'setState', fn });
+
+export function applyInventory(prev, diff, questLogDiff) {
+  const inventory = { ...prev.inventory };
+  for (const [key, change] of Object.entries(diff || {})) inventory[key] = Math.max(0, (inventory[key] || 0) + Number(change || 0));
+  return { ...prev, inventory, ...(questLogDiff && { questLog: { ...prev.questLog, ...questLogDiff } }) };
+}
+
+export function hasFlag(name) {
+  try { return new globalThis.state.utils.Flags(player().flags).isSet(name) === true; } catch (_) { return false; }
+}
+
+// Criaturas no mapa, em times salvos ou na creche.
+export function inUseIds(p) {
+  const inUse = new Set();
+  for (const b of contextOf('board')?.boardConfig || []) for (const id of [b.databaseId, b.monsterId, b.id]) if (id != null) inUse.add(String(id));
+  for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.monsterId != null) inUse.add(String(b.monsterId));
+  for (const slot of p.daycareSlots || []) if (slot?.monsterId != null) inUse.add(String(slot.monsterId));
+  return inUse;
+}
+
+export const daycareKnown = () => Array.isArray(player()?.daycareSlots);
+
+export const updateBoard = (fn) => globalThis.state.board.send({ type: 'setState', fn });
+export const roomNow = () => contextOf('board')?.selectedMap?.selectedRoom;
+
+export const openRooms = () => (globalThis.state.utils.ROOMS || []).filter((room) => {
+  if (room.type !== 'single' || room.raid || !(room.staminaCost > 0)) return false;
+  try { return !room.hidden?.(player()) && room.isUnlocked(player()) === true; } catch (_) { return false; }
+});
+export const roomName = (id) => globalThis.state.utils.ROOM_NAME?.[id] ?? id;
+
+export function gotoRoom(roomId) {
+  const s = readState();
+  if (!s || s.fighting || sessionActive(s) || run.phase !== 'idle' || estado.testing) throw new Halt('Termine a batalha atual antes.');
+  if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: 'selectRoomById', roomId });
+  if (roomNow()?.id !== roomId) throw new Halt('O jogo não abriu o mapa ' + roomName(roomId) + '.');
+}
+export const inDaycareNow = (id) => (player()?.daycareSlots || []).some((d) => String(d?.monsterId) === String(id));
+
+export const itemName = (e) => {
+  let name = '#' + e.gameId;
+  try { name = globalThis.state.utils.getEquipment(e.gameId).metadata.name; } catch (_) { /* item desconhecido */ }
+  return name + ' T' + e.tier + (e.stat ? ' ' + (STAT_NAMES[e.stat] ?? e.stat) : '');
+};

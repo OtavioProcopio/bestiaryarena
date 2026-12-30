@@ -1,0 +1,57 @@
+// Melhor time, motor e sandbox.
+const assert = require('assert');
+const { useRealistic, boardNow, calcAndTry, useEngine, board } = require('../ajuda/cenarios');
+
+module.exports = (test) => {
+test('melhor time: calcula o mapa atual sem chamar o servidor', {}, async (h) => {
+  await useRealistic(h); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual');
+  await h.page.getByText('Pronto. Ordem').waitFor(); const t = await h.page.locator('.teams').textContent();
+  assert(t.startsWith('Sewers') && /1\. .+ nv \d+ \(\d+%\)/.test(t), t); assert.equal((await h.calls()).length, 0);
+});
+test('melhor time: todos os mapas mostra progresso e STOP cancela', {}, async (h) => {
+  await useRealistic(h); await h.menu('Tools', 'Melhor time...'); await h.click('Todos os mapas');
+  await h.page.getByText(/Calculando\.\.\. \d+ de \d+/).waitFor(); await h.click('STOP'); await h.says('PARADO');
+  const n = await h.page.locator('.teams div').count(); await h.page.waitForTimeout(1500); assert.equal(await h.page.locator('.teams div').count(), n);
+  await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor();
+});
+test('melhor time: avisa quando nenhuma criatura é conhecida', {}, async (h) => {
+  await h.page.evaluate(() => { state.utils.getMonster = () => ({ metadata: { name: 'Inexistente' } }); });
+  await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.says('nenhuma criatura');
+});
+test('sandbox: testa os times sem gastar nada e devolve o mapa', {}, async (h) => {
+  await calcAndTry(h); await h.page.getByText('Teste terminado').waitFor({ timeout: 25000 });
+  const b = await boardNow(h); const times = await h.page.locator('.teams .test').allTextContents();
+  assert(times.length && times.every((t) => t === 'Sandbox: venceu 3 de 3, rank 5, 200 ticks em média'), times.join('|'));
+  assert.equal(b.modes.length, times.length * 3); assert(b.modes.every((m) => m[0] === 'sandbox')); assert.equal(new Set(b.modes.map((m) => m[1])).size, b.modes.length);
+  assert.deepEqual([b.igual, b.fighting, b.stamina, b.starts, b.calls], [true, false, 100, 0, 0]);
+});
+test('sandbox: STOP interrompe a batalha e devolve o mapa', { slow: 60000 }, async (h) => {
+  await calcAndTry(h); await h.page.waitForFunction(() => game.modes?.length === 1); await h.menu('Tools', 'Iniciar batalha'); await h.says('Aguarde o fim do teste');
+  await h.click('STOP'); await h.page.getByText('Teste interrompido').waitFor();
+  const b = await boardNow(h); assert.deepEqual([b.igual, b.fighting, b.modes.length, b.stamina, b.starts], [true, false, 1, 100, 0]);
+});
+test('sandbox: para se você trocar de modo, e não mexe no que você escolheu', { slow: 60000 }, async (h) => {
+  await calcAndTry(h); await h.page.waitForFunction(() => game.modes?.length === 1);
+  await h.page.evaluate(() => { game.ctx.board = { ...game.ctx.board, mode: 'manual', gameStarted: false }; }); await h.says('modo de jogo mudou');
+  await h.page.waitForTimeout(1000); const b = await boardNow(h); assert.deepEqual([b.modes.length, b.stamina, b.starts, b.fighting], [1, 100, 0, false]);
+  assert.equal(await h.page.evaluate(() => game.ctx.board.mode), 'manual');
+});
+test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async (h) => {
+  await calcAndTry(h); await h.says('não tem o sandbox'); const b = await boardNow(h); assert.deepEqual([b.igual, b.modes.length], [true, 0]);
+});
+test('motor: acha o time e a casa certos, sem servidor, e só põe no mapa quando pedido', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Melhor time...'); await h.page.locator('select').selectOption('velocidade'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
+  const t = await h.page.locator('.teams').textContent(); assert(/vence em 100% das simulações, rank \d de 3, 5 ticks/.test(t) && t.includes('Rat') && t.includes('casa 3'), t);
+  assert.equal((await board(h)).allies[0].databaseId, 'mapa'); await h.click('Usar o 1º'); await h.says('Time colocado');
+  const b = await board(h); assert(b.allies.some((a) => a.tileIndex === 3)); assert(!b.allies.some((a) => a.databaseId === 'creche' || a.tileIndex < 3 || a.tileIndex === 10));
+  assert.deepEqual([b.mode, b.stamina, b.starts, (await h.calls()).length], ['manual', 100, 0, 0]);
+}, { teamSeconds: 2 });
+test('motor: STOP cancela a procura', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.page.getByText('Lutando em memória').waitFor(); await h.click('STOP');
+  await h.page.getByText('Cálculo interrompido').waitFor(); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(500); assert.equal(await h.page.evaluate(() => lutas), n);
+}, { teamSeconds: 60 });
+test('boosted: monta o melhor time e farma até o limite', {}, async (h) => {
+  await useEngine(h); await h.menu('Map', 'Farmar o boosted com o melhor time'); await h.says('Limite de 2', 20000); const b = await board(h);
+  assert.deepEqual([b.mode, b.room, b.starts], ['autoplay', 'boo', 1]); assert(b.allies.some((a) => a.tileIndex === 3));
+}, { teamSeconds: 1, battleMax: 2 });
+};

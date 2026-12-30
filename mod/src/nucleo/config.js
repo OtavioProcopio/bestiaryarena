@@ -1,0 +1,78 @@
+// Configurações: campos da janela, padrões e o que fica salvo no navegador.
+import { DICE_NAMES, POTION_NAMES, SCROLL_NAMES, STORE_KEY, YES_NO } from './constantes.js';
+
+// [chave, rótulo, padrão, mínimo, máximo]
+export const FIELDS = {
+  potion: [
+    ['potionBelow', 'Beber quando a stamina for menor que', 30, 1, 360],
+    ['potionMaxTier', 'Usar poções até o tipo', 3, 1, 5],
+    ['potionKeep', 'Guardar de cada tipo', 5, 0, 99999],
+    ['potionLimit', 'Máximo de poções por ativação', 10, 1, 1000]
+  ],
+  fuse: [
+    ['fuseMaxTier', 'Juntar até criar o tipo', 5, 2, 5],
+    ['fuseKeep', 'Guardar de cada tipo', 0, 0, 99999]
+  ],
+  scroll: [
+    ['scrollTier', 'Tipo do pergaminho', 1, 1, 5],
+    ['scrollCount', 'Quantos usar', 5, 1, 500],
+    ['openTier', 'Abrir sozinho a partir do tipo', 5, 1, 5],
+    ['openMax', 'Máximo aberto por ativação', 30, 1, 1000]
+  ],
+  sell: [
+    ['sellBelow', 'Vender com genes abaixo de (%)', 50, 1, 100],
+    ['sellMastered', 'Vender as novas de espécie já no tier 4', 1, 0, 1],
+    ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
+    ['sellLimit', 'Máximo de vendas por ativação', 50, 1, 1000],
+    ['protectGenes', 'Nunca vender nem consumir com genes a partir de (%)', 90, 50, 101]
+  ],
+  shiny: [
+    ['shinyTier', 'Gastar pergaminhos até o tier', 3, 1, 5],
+    ['shinyMax', 'Máximo de pergaminhos por ativação', 50, 1, 500]
+  ],
+  battle: [
+    ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
+    ['battleReserve', 'Reserva de stamina', 0, 0, 9999]
+  ],
+  clear: [
+    ['clearChance', 'Só tentar se vencer pelo menos (%)', 60, 10, 100],
+    ['clearTries', 'Tentativas por fase', 3, 1, 20],
+    ['clearBattles', 'Máximo de batalhas por ativação', 15, 1, 200]
+  ],
+  master: [
+    ['masterChance', 'Só treinar onde vence pelo menos (%)', 85, 10, 100],
+    ['copyChance', 'Para juntar cópias, aceitar a partir de (%)', 60, 10, 100],
+    ['masterBattles', 'Máximo de batalhas por ativação', 60, 1, 1000]
+  ],
+  dice: [
+    ['diceCopies', 'Usar dados nas cópias ao masterizar', 1, 0, 1],
+    ['diceCopyTier', 'Nas cópias, gastar dados até o tipo', 1, 1, 5],
+    ['diceMax', 'Máximo de dados por ativação', 100, 1, 5000]
+  ],
+  care: [
+    ['careSwap', 'Trocar por outra quando chegar ao máximo', 1, 0, 1]
+  ],
+  team: [
+    ['teamSeconds', 'Segundos procurando o melhor time', 40, 1, 600]
+  ]
+};
+// Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
+export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80 };
+for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
+
+function loadConfig() {
+  const cfg = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
+    for (const key of Object.keys(defaults)) if (typeof saved[key] === typeof defaults[key]) cfg[key] = saved[key];
+    for (const [key, , value, min, max] of Object.values(FIELDS).flat()) {
+      if (!Number.isInteger(cfg[key]) || cfg[key] < min || cfg[key] > max) cfg[key] = value;
+    }
+  } catch (_) { /* configuração ilegível: usa o padrão */ }
+  return cfg;
+}
+export const cfg = loadConfig();
+export const saveConfig = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (_) { /* sem espaço */ } };
+
+export const splitNames = (text) => text.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
