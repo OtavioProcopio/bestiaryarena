@@ -51,6 +51,9 @@ async function xmasQuest(call, flag, mine) {
   }));
 }
 
+// Recompensa -> quando tentar de novo. Acontece se ela já foi pega em outro aparelho e esta página ainda não sabe.
+const refused = new Map();
+
 // O que já pode ser pego agora.
 export function readyRewards() {
   const p = player();
@@ -66,7 +69,7 @@ export function readyRewards() {
   const task = taskState();
   if (task?.done) list.push({ name: 'Task de caça: ' + task.name, icon: 'quest', run: finishTask });
   if (task?.canStart) list.push({ name: 'Pegar nova task de caça', icon: 'quest', run: newTask });
-  return list;
+  return list.filter((r) => !(Date.now() < refused.get(r.name)));
 }
 
 export async function claimAll(mine) {
@@ -74,7 +77,13 @@ export async function claimAll(mine) {
   for (let i = 0; i < 30; i++) {
     const [next] = readyRewards();
     if (!next) return;
-    await next.run(mine);
-    log('Pegou: ' + next.name + '.', 'good');
+    try {
+      await next.run(mine);
+      log('Pegou: ' + next.name + '.', 'good');
+    } catch (error) {
+      if (!error.recusado) throw error;
+      refused.set(next.name, Date.now() + 3600000);
+      log(next.name + ': o jogo não liberou. ' + error.message, 'warn');
+    }
   }
 }

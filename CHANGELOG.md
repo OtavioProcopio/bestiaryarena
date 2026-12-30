@@ -1,5 +1,8 @@
 # Versões
 
+## 0.12.1
+- Uma recompensa recusada pelo jogo (já pega em outro aparelho) não trava as outras. Janela do roteiro maior.
+
 ## 0.12.0
 - **Roteiro**: analisa a conta e põe em ordem o que mais vale a pena fazer, com um botão em cada passo.
 - **Quests automáticas**: recompensas prontas (nível, concha diária, quests, tokens de Natal), entrega e troca da task de caça. A task também pode ser caçada pelo bot.

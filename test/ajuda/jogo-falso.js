@@ -46,6 +46,7 @@ function fakeGame(opts) {
     const json = JSON.parse(init.body)[0].json;
     g.calls.push([proc, json]); g.times.push(Date.now());
     if (opts.network) throw new TypeError('rede');
+    if (opts.recusa === proc) return { ok: false, status: 400, json: async () => [{ error: { json: { message: 'nope' } } }] };
     if (opts.status) return { ok: false, status: opts.status, json: async () => [{ error: { json: { message: 'nope' } } }] };
     let data;
     if (proc === 'inventory.staminaPotion') { g.stamina += 12; draw(); data = { inventoryDiff: { ['stamina' + json.rarity]: -1 }, pointsRestored: 12, staminaExcessMsDiff: 0 }; }

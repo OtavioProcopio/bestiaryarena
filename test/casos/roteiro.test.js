@@ -15,6 +15,10 @@ test('roteiro: pega o que é de graça e troca a task, sem gastar nada', { playe
 test('quests automáticas: pegam sozinhas o que ficou pronto', { player: { questLog: { seashell: { streak: 1, readyAt: 0 } } } }, async (h) => {
   await useEngine(h); await empty(h); await h.menu('Options', 'Quests automáticas'); await h.says('Pegou: Concha diária', 12000); assert.deepEqual((await h.calls()).map((c) => c[0]), ['quest.seashell']);
 });
+test('roteiro: recompensa recusada não trava as outras', { recusa: 'account.redeemPlayerLevelReward', player: { exp: 800, lastLevelReward: 2, questLog: { seashell: { streak: 1, readyAt: 0 } } } }, async (h) => {
+  await useEngine(h); await empty(h); await h.menu('Tools', 'Roteiro...'); await h.click('Pegar'); await h.says('Pegou: Concha diária'); await h.page.waitForTimeout(500);
+  assert.deepEqual((await h.calls()).map((c) => c[0]), ['account.redeemPlayerLevelReward', 'quest.seashell']); assert(!/Pegar/.test(await h.page.locator('.steps').innerText()));
+});
 test('loja: compra só com confirmação, desconta o gold e não oferece o que falta gold', { sem: ['monsterSoup'], player: { gold: 45000, flagsB: 0, questLog: {} } }, async (h) => {
   await useEngine(h); await empty(h); await h.menu('Tools', 'Loja de melhorias...'); const buy = h.page.locator('.step', { hasText: 'Caldeirão' }).locator('button');
   assert(await h.page.locator('.step', { hasText: 'Ankrahmun' }).locator('button').isDisabled()); await buy.click(); assert.equal((await h.calls()).length, 0);

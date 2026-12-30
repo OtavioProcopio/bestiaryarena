@@ -33,7 +33,7 @@ export async function api(procedure, json, mine, { vazio = false } = {}) {
   const data = body?.[0]?.result?.data?.json;
   if (!response.ok || body?.[0]?.error || (data == null && !(vazio && body?.[0]?.result))) {
     const why = body?.[0]?.error?.json?.message;
-    throw new Halt('O jogo recusou o pedido' + (why ? ': ' + String(why).slice(0, 80) : ' (' + response.status + ')') + '.');
+    throw Object.assign(new Halt('O jogo recusou o pedido' + (why ? ': ' + String(why).slice(0, 80) : ' (' + response.status + ')') + '.'), { recusado: true });
   }
   return data ?? {};
 }

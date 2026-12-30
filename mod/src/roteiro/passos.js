@@ -5,7 +5,6 @@ import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
 import { pendingRooms } from '../batalha/fases.js';
 import { loadTeams } from '../batalha/times.js';
 import { cfg } from '../nucleo/config.js';
-import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { big } from '../nucleo/formato.js';
 import { contextOf, genesOf, hasFlag, hasFlagB, itemName, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
 import { learnersNow } from '../treino/grupo.js';
@@ -51,7 +50,7 @@ export function nextSteps() {
 
   // Pedra do saber em quem só espera XP: evolui na hora e libera as vagas das cópias.
   const quick = plans.filter((x) => x.tier < 4 && x.expLeft && !bodiesMissing(x)).map((x) => ({ x, s: stonesFor(x.m.id) })).filter((y) => y.s?.full).sort((a, b) => b.x.need / b.s.amount - a.x.need / a.s.amount)[0];
-  if (quick) add(84, { id: 'pedras', icon: 'insightstone5', title: quick.s.amount + ' pedra(s) do saber em ' + speciesName(quick.x.m), why: 'Chega ao nível ' + quick.x.cap + ' na hora. As ' + quick.x.need + ' cópias ' + RARITY_NAMES[quick.x.rarity] + ' ' + (quick.x.missing ? 'saem com as repetidas e dados' : 'você já tem') + ', e subir o tier abre ' + quick.x.need + ' vagas.',
+  if (quick) add(84, { id: 'pedras', icon: 'insightstone5', title: quick.s.amount + ' pedra(s) do saber em ' + speciesName(quick.x.m), why: 'Chega ao nível ' + quick.x.cap + ' na hora. As ' + quick.x.need + ' cópias ' + ['', 'cinzas', 'verdes', 'azuis', 'roxas', 'amarelas'][quick.x.rarity] + ' ' + (quick.x.missing ? 'saem com as repetidas e dados' : 'você já tem') + ', e subir o tier abre ' + quick.x.need + ' vagas.',
     action: { label: 'Usar', text: 'As pedras são gastas. Não dá para desfazer.', lines: [title(quick.x) + ': ' + quick.s.amount + ' de ' + stock('insightStone' + quick.s.tier) + ' pedras'], run: (mine) => useStones(quick.x.m.id, mine) } });
 
   const task = taskState();
@@ -75,7 +74,7 @@ export function nextSteps() {
     const name = speciesName(next.m);
     const runes = usableRunes(next);
     const sealed = sealedFor(next.m.gameId).length;
-    const pending = [next.runesNeeded && next.runesNeeded + ' ponto(s) de gene', next.xp && big(next.xp) + ' de XP até o nível 50', next.tier < 4 && 'subir do tier ' + next.tier + ' ao 4', !sealed && 'uma ' + name + ' selada (cai do andar 11 para cima) ou um Gazer', !hasFlagB('mountainFortressB') && 'a melhoria Despertar'].filter(Boolean);
+    const pending = [next.runesNeeded && next.runesNeeded + ' ponto(s) de gene', next.xp && big(next.xp) + ' de XP até o nível 50', next.tier < 4 && 'subir do tier ' + next.tier + ' ao 4', !sealed && 'a criatura selada da mesma espécie (cai do andar 11 para cima) ou um Gazer', !hasFlagB('mountainFortressB') && 'a melhoria Despertar'].filter(Boolean);
     add(74, { id: 'despertar', icon: 'star-tier-awaken', title: 'Despertar: ' + name + ' é a mais perto', why: 'Está com ' + genesOf(next.m) + '%. Falta ' + pending.join(', ') + '.' + (next.path ? ' A trilha de quests do jogo pede justamente o Bear e devolve 50 mil de gold, runas, pedras e Gazers.' : ''), open: 'awaken' });
     if (runes.length && (next.path || next.tier >= 2) && next.runesMissing === 0) add(83, { id: 'runas', icon: 'rune-ar', title: 'Deixar ' + name + ' com 100% de genes', why: 'As runas que faltam você já tem: ' + runes.map((r) => r.amount + ' de ' + GENE_NAMES[r.gene]).join(' e ') + '.',
       action: { label: 'Usar runas', text: 'As runas são gastas nesta criatura. Não dá para desfazer.', lines: [title({ ...next, level: globalThis.state.utils.expToCurrentLevel(next.m.exp) }), ...runes.map((r) => r.amount + ' runa(s) de ' + GENE_NAMES[r.gene])], run: (mine) => useRunes(next.m.id, mine) } });

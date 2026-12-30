@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.12.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.12.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.12.0";
+      VERSION = "0.12.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -763,7 +763,7 @@
     const data2 = body?.[0]?.result?.data?.json;
     if (!response.ok || body?.[0]?.error || data2 == null && !(vazio && body?.[0]?.result)) {
       const why = body?.[0]?.error?.json?.message;
-      throw new Halt("O jogo recusou o pedido" + (why ? ": " + String(why).slice(0, 80) : " (" + response.status + ")") + ".");
+      throw Object.assign(new Halt("O jogo recusou o pedido" + (why ? ": " + String(why).slice(0, 80) : " (" + response.status + ")") + "."), { recusado: true });
     }
     return data2 ?? {};
   }
@@ -2178,17 +2178,23 @@
     const task = taskState();
     if (task?.done) list.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
     if (task?.canStart) list.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
-    return list;
+    return list.filter((r) => !(Date.now() < refused.get(r.name)));
   }
   async function claimAll(mine) {
     for (let i = 0; i < 30; i++) {
       const [next] = readyRewards();
       if (!next) return;
-      await next.run(mine);
-      log("Pegou: " + next.name + ".", "good");
+      try {
+        await next.run(mine);
+        log("Pegou: " + next.name + ".", "good");
+      } catch (error) {
+        if (!error.recusado) throw error;
+        refused.set(next.name, Date.now() + 36e5);
+        log(next.name + ": o jogo não liberou. " + error.message, "warn");
+      }
     }
   }
-  var playerLevel, XMAS;
+  var playerLevel, XMAS, refused;
   var init_recompensas = __esm({
     "mod/src/roteiro/recompensas.js"() {
       init_erros();
@@ -2203,6 +2209,7 @@
         ["xmasQuestD", "gotD", "Cashback do Ruprecht", (x) => x.tokensSpent >= 25e3],
         ["xmasQuestI", "gotI", "Regicida", (x) => x.defeatedReigns?.count >= 10]
       ];
+      refused = /* @__PURE__ */ new Map();
     }
   });
 
@@ -2507,7 +2514,7 @@
   table { width: 100%; border-collapse: collapse; } th { position: sticky; top: -4px; padding: 3px 4px; font-weight: bold; text-align: right; background: #e2dfd9; } td { padding: 2px 4px; text-align: right; border-bottom: 1px solid #eee; } th:first-child, td:first-child { text-align: left; }
   .list.wide { width: 420px; height: 190px; } .hero { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; } .hero .face { width: 40px; height: 40px; } .hero p { margin: 0; }
   .meter { height: 7px; margin: 3px 0; background: #c9c6be; border: 1px solid #7f8bab; } .meter i { display: block; height: 100%; background: linear-gradient(#8ad07a, #3f9130); }
-  .steps { width: 430px; height: 330px; } .step { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #ddd; } .step > div { flex: 1; } .step b { font-weight: bold; } .step p { margin: 2px 0 0; color: #444; line-height: 1.35; } .step > .ico { width: 18px; height: 18px; } .step .btn { flex: none; }
+  .list.steps { width: 430px; height: 330px; } .step { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #ddd; } .step > div { flex: 1; } .step b { font-weight: bold; } .step p { margin: 2px 0 0; color: #444; line-height: 1.35; } .step > .ico { width: 18px; height: 18px; } .step .btn { flex: none; }
   .line { display: flex; align-items: center; gap: 6px; } .bars div { display: grid; grid-template-columns: 62px 1fr 150px; align-items: center; gap: 6px; }
   .menu > button { border: 0; background: none; padding: 4px 7px; color: #000; }
   .menu > button::first-letter { text-decoration: underline; }
@@ -3961,29 +3968,29 @@
       quest = (name) => ({ have: () => !!quests()[name], gain: (next) => next });
       UPGRADES = [
         { id: "mountainFortress", name: "Forte da Montanha", price: 1500, call: "buyMountainFortress", why: "subir o tier das criaturas", ...flag("mountainFortress") },
-        { id: "daycare", name: "Creche", price: 1500, call: "buyDaycareSlot", why: "XP de graça, o dia todo", have: () => player().daycareSlots?.length >= 1, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
-        { id: "daycare2", name: "2ª vaga da creche", price: 2e3, call: "buyDaycareSlot", why: "o dobro de XP de graça", needs: () => player().daycareSlots?.length >= 1, have: () => player().daycareSlots?.length >= 2, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
-        { id: "npcTask", name: "Tasks de caça (Grizzly Adams)", price: 3e3, call: "buyNpcTask", why: "uma recompensa a cada 6 horas", ...quest("task") },
-        { id: "containerSlot", name: "Mais 10 vagas no bestiário", price: 4e3, call: "buyBestiaryContainerSlots", input: { currency: "gold" }, why: "para não perder criaturas", have: () => hasFlag("storeBestiaryContainer"), gain: (next, r) => ({ ...next, flags: withFlag(next.flags, "storeBestiaryContainer"), monsterContainerTierGold: next.monsterContainerTierGold + (Number(r.monsterContainerTierGoldDiff) || 0) }) },
+        { id: "daycare", name: "Creche", price: 1500, call: "buyDaycareSlot", why: "ganhar XP o dia todo sem gastar stamina", have: () => player().daycareSlots?.length >= 1, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
+        { id: "daycare2", name: "2ª vaga da creche", price: 2e3, call: "buyDaycareSlot", why: "dobrar o XP da creche", needs: () => player().daycareSlots?.length >= 1, have: () => player().daycareSlots?.length >= 2, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
+        { id: "npcTask", name: "Tasks de caça (Grizzly Adams)", price: 3e3, call: "buyNpcTask", why: "ganhar uma recompensa a cada 6 horas", ...quest("task") },
+        { id: "containerSlot", name: "Mais 10 vagas no bestiário", price: 4e3, call: "buyBestiaryContainerSlots", input: { currency: "gold" }, why: "não perder criaturas", have: () => hasFlag("storeBestiaryContainer"), gain: (next, r) => ({ ...next, flags: withFlag(next.flags, "storeBestiaryContainer"), monsterContainerTierGold: next.monsterContainerTierGold + (Number(r.monsterContainerTierGoldDiff) || 0) }) },
         { id: "sandbox", name: "Sandbox", price: 3e3, call: "buySandbox", why: "testar times sem gastar stamina", ...flag("sandbox") },
-        { id: "autosetup", name: "Autoconfigurar", price: 5e3, call: "buyAutosetup", why: "quest principal", ...flag("autosetup") },
-        { id: "boostedMap", name: "Mapas boostados", price: 1e4, call: "buyBoostedMap", why: "mais XP e itens", ...flag("boostedMap") },
-        { id: "raids", name: "Invasões", price: 2e4, call: "buyRaids", why: "criaturas e itens exclusivos", ...flagB("raids") },
+        { id: "autosetup", name: "Autoconfigurar", price: 5e3, call: "buyAutosetup", why: "cumprir a quest principal", ...flag("autosetup") },
+        { id: "boostedMap", name: "Mapas boostados", price: 1e4, call: "buyBoostedMap", why: "ganhar mais XP e itens", ...flag("boostedMap") },
+        { id: "raids", name: "Invasões", price: 2e4, call: "buyRaids", why: "conseguir criaturas e itens exclusivos", ...flagB("raids") },
         { id: "yasir", name: "Contrato do Yasir", price: 25e3, call: "buyYasir", why: "trocar gold e poeira", ...flag("yasir") },
-        { id: "monsterSqueezer", name: "Espremedor", price: 3e4, call: "buyMonsterSqueezer", why: "amarelas sobrando viram poeira", ...flag("monsterSqueezer") },
+        { id: "monsterSqueezer", name: "Espremedor", price: 3e4, call: "buyMonsterSqueezer", why: "virar poeira as amarelas que sobram", ...flag("monsterSqueezer") },
         { id: "forge", name: "Forja", price: 5e4, call: "buyForge", why: "melhorar itens", ...flag("forge") },
-        { id: "rookgaardDlc", name: "Expansão Rookgaard", price: 3e4, call: "buyRookgaardDlc", why: "mapas novos", map: true, ...flag("rookgaardDlc") },
-        { id: "monsterSoup", name: "Caldeirão Monstruoso", price: 15e3, call: "buyMonsterSoup", why: "é uma das próximas etapas da quest principal e permite recuperar o que for vendido por engano", ...flag("monsterSoup") },
-        { id: "villainDlc", name: "Covil dos Vilões", price: 4e4, call: "buyVillainDlc", why: "mapas novos", map: true, ...flag("villainDlc") },
-        { id: "carlinDlc", name: "Maze of the Lost Souls", price: 5e4, call: "buyCarlinDlc", why: "mapas novos", map: true, ...flag("carlinDlc") },
-        { id: "floors", name: "Andares", price: 6e4, call: "buyFloors", why: "mais recompensa e criaturas seladas", ...flagB("floors") },
-        { id: "ankDlc", name: "Ankrahmun", price: 1e5, call: "buyAnkDlc", why: "região nova inteira, e é ela que abre o caminho para Edron", map: true, ...flagB("ankDlc") },
+        { id: "rookgaardDlc", name: "Expansão Rookgaard", price: 3e4, call: "buyRookgaardDlc", why: "abrir mapas novos", map: true, ...flag("rookgaardDlc") },
+        { id: "monsterSoup", name: "Caldeirão Monstruoso", price: 15e3, call: "buyMonsterSoup", why: "recuperar o que for vendido por engano, e é a etapa seguinte da quest principal", ...flag("monsterSoup") },
+        { id: "villainDlc", name: "Covil dos Vilões", price: 4e4, call: "buyVillainDlc", why: "abrir mapas novos", map: true, ...flag("villainDlc") },
+        { id: "carlinDlc", name: "Maze of the Lost Souls", price: 5e4, call: "buyCarlinDlc", why: "abrir mapas novos", map: true, ...flag("carlinDlc") },
+        { id: "floors", name: "Andares", price: 6e4, call: "buyFloors", why: "ganhar mais recompensa e criaturas seladas", ...flagB("floors") },
+        { id: "ankDlc", name: "Ankrahmun", price: 1e5, call: "buyAnkDlc", why: "abrir uma região inteira, que também é o caminho para Edron", map: true, ...flagB("ankDlc") },
         { id: "mountainFortressB", name: "Despertar", price: 65e3, call: "buyMountainFortressB", why: "despertar criaturas", needs: () => hasFlag("mountainFortress"), ...flagB("mountainFortressB") },
-        { id: "doctor", name: "Dr. Mefistófeles", price: 66666, call: "buyDoctor", why: "só serve depois de despertar a primeira criatura", ...flagB("doctor") },
-        { id: "genie", name: "Hy'genie", price: 15e3, call: "buyGenie", why: "junta tudo de uma vez; o bot já junta sozinho, só mais devagar", ...flag("genie") },
-        { id: "plant", name: "Planta Dragão", price: 1e5, call: "buyPlant", why: "vende sozinha; o bot já faz isso", ...quest("plant") },
-        { id: "goto", name: "Teleporte Gnômico", price: 2e4, call: "buyGoto", why: "atalho entre mapas; o bot já troca de mapa", ...flagB("goto") },
-        { id: "staminaRefiller", name: "Refil de Stamina", price: 15e4, call: "buyStaminaRefiller", why: "bebe poções sozinho; o bot já faz isso", ...flagB("staminaRefiller") }
+        { id: "doctor", name: "Dr. Mefistófeles", price: 66666, call: "buyDoctor", why: "melhorar criaturas já despertadas; antes disso não adianta", ...flagB("doctor") },
+        { id: "genie", name: "Hy'genie", price: 15e3, call: "buyGenie", why: "juntar tudo de uma vez; o bot já junta sozinho, só mais devagar", ...flag("genie") },
+        { id: "plant", name: "Planta Dragão", price: 1e5, call: "buyPlant", why: "vender sozinha durante o autoplay; o bot já faz isso", ...quest("plant") },
+        { id: "goto", name: "Teleporte Gnômico", price: 2e4, call: "buyGoto", why: "trocar de mapa mais rápido; o bot já faz isso", ...flagB("goto") },
+        { id: "staminaRefiller", name: "Refil de Stamina", price: 15e4, call: "buyStaminaRefiller", why: "beber poções sozinho; o bot já faz isso", ...flagB("staminaRefiller") }
       ];
       missingUpgrades = () => UPGRADES.filter((u) => !u.have() && (!u.needs || u.needs()));
     }
@@ -4024,7 +4031,7 @@
       id: "pedras",
       icon: "insightstone5",
       title: quick.s.amount + " pedra(s) do saber em " + speciesName(quick.x.m),
-      why: "Chega ao nível " + quick.x.cap + " na hora. As " + quick.x.need + " cópias " + RARITY_NAMES[quick.x.rarity] + " " + (quick.x.missing ? "saem com as repetidas e dados" : "você já tem") + ", e subir o tier abre " + quick.x.need + " vagas.",
+      why: "Chega ao nível " + quick.x.cap + " na hora. As " + quick.x.need + " cópias " + ["", "cinzas", "verdes", "azuis", "roxas", "amarelas"][quick.x.rarity] + " " + (quick.x.missing ? "saem com as repetidas e dados" : "você já tem") + ", e subir o tier abre " + quick.x.need + " vagas.",
       action: { label: "Usar", text: "As pedras são gastas. Não dá para desfazer.", lines: [title(quick.x) + ": " + quick.s.amount + " de " + stock("insightStone" + quick.s.tier) + " pedras"], run: (mine) => useStones(quick.x.m.id, mine) }
     });
     const task = taskState();
@@ -4055,7 +4062,7 @@
       const name = speciesName(next.m);
       const runes = usableRunes(next);
       const sealed = sealedFor(next.m.gameId).length;
-      const pending = [next.runesNeeded && next.runesNeeded + " ponto(s) de gene", next.xp && big(next.xp) + " de XP até o nível 50", next.tier < 4 && "subir do tier " + next.tier + " ao 4", !sealed && "uma " + name + " selada (cai do andar 11 para cima) ou um Gazer", !hasFlagB("mountainFortressB") && "a melhoria Despertar"].filter(Boolean);
+      const pending = [next.runesNeeded && next.runesNeeded + " ponto(s) de gene", next.xp && big(next.xp) + " de XP até o nível 50", next.tier < 4 && "subir do tier " + next.tier + " ao 4", !sealed && "a criatura selada da mesma espécie (cai do andar 11 para cima) ou um Gazer", !hasFlagB("mountainFortressB") && "a melhoria Despertar"].filter(Boolean);
       add(74, { id: "despertar", icon: "star-tier-awaken", title: "Despertar: " + name + " é a mais perto", why: "Está com " + genesOf(next.m) + "%. Falta " + pending.join(", ") + "." + (next.path ? " A trilha de quests do jogo pede justamente o Bear e devolve 50 mil de gold, runas, pedras e Gazers." : ""), open: "awaken" });
       if (runes.length && (next.path || next.tier >= 2) && next.runesMissing === 0) add(83, {
         id: "runas",
@@ -4115,7 +4122,6 @@
       init_fases();
       init_times();
       init_config();
-      init_constantes();
       init_formato();
       init_jogo();
       init_grupo();
