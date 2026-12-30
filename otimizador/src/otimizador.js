@@ -2,6 +2,7 @@ import { criarCombatente, simular, temAutoAtaque, CENARIOS } from './simulador.j
 import { pontosDeRank, xpMedio, TICKS_POR_SEGUNDO } from './formulas.js';
 import { CRITERIOS, comparar } from './criterios.js';
 import { EFEITOS } from './itens.js';
+import { posicionar } from './posicoes.js';
 
 const FOLGA_MAX = 100;
 
@@ -149,7 +150,7 @@ export function criarOtimizador({ criaturas, mapas }) {
       for (const a of avaliados) {
         const chave = a.time.map((c) => c.nome).sort().join('+');
         if (vistos.has(chave)) continue;
-        vistos.add(chave); sugestoes.push(a);
+        vistos.add(chave); sugestoes.push({ ...a, posicao: posicionar(mapa, a.time) });
         if (sugestoes.length === quantos) break;
       }
       return { mapa, avaliavel: true, sugestoes, testados: avaliados.length, ignoradas, cegos: pontosCegos(mapa, criaturas) };
