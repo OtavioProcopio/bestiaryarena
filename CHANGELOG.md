@@ -1,5 +1,8 @@
 # Versões
 
+## 0.14.1
+- O que falta: também simula suas criaturas despertadas (nível 50, genes em 20), quando mais nada resolve.
+
 ## 0.14.0
 - Janela Meus mapas: a chance de vitória em cada mapa aberto, guardada entre sessões, e um botão para calcular os que faltam.
 - O que falta: nos mapas em que você não vence, o bot simula níveis, tiers, itens e criaturas novas, e mostra só o que muda o resultado. O roteiro também avisa dos mapas travados.

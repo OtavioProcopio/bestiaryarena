@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.14.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.14.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.14.0";
+      VERSION = "0.14.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -3972,6 +3972,8 @@
     if (x.m.nova) {
       const [spot] = dropSpots(x.m.gameId);
       lines.push("Conseguir " + speciesName(x.m) + " e levar ao nível 50" + (spot ? ". Cai em " + roomName(spot.room.id) : ""));
+    } else if (x.m.tier === AWAKEN) {
+      lines.push("Despertar " + speciesName(x.m) + " e deixar com 100% de genes de novo" + (x.m.exp > base.m.exp ? ". Antes, levar ao nível 50 (" + shortExp(x.m.exp - base.m.exp) + " de XP)" : ""));
     } else if (x.m.exp > base.m.exp) {
       lines.push(speciesName(x.m) + ": do nível " + expToCurrentLevel(base.m.exp) + " ao " + expToCurrentLevel(x.m.exp) + (x.m.tier > (base.m.tier ?? 0) ? ", do tier " + (base.m.tier ?? 0) + " ao " + x.m.tier : "") + " (" + shortExp(x.m.exp - base.m.exp) + " de XP)");
     }
@@ -3980,7 +3982,7 @@
   }
   async function whatIsMissing(roomId, status, mine) {
     const goal = cfg.clearChance;
-    const search = (label, deck) => searchTeams(roomId, "seguranca", (percent) => status(label + ": " + percent + "%", percent), mine, { seconds: SECONDS, deck });
+    const search = (label, deck) => searchTeams(roomId, "seguranca", (percent) => status(label + ": " + percent + "%", percent), mine, { seconds: Math.min(SECONDS, cfg.teamSeconds), deck });
     const { teams: [now] } = await search("Com o que você tem", null);
     const agora = percentOf(now);
     if (agora >= goal) return { agora, chance: agora, falta: [], time: now };
@@ -3996,12 +3998,12 @@
       if (percentOf(found) < goal) continue;
       let team = found.pecas;
       let best = found;
-      const spots = team.flatMap((x, i) => [[i, "e", x.e && items.get(x.e.id)], [i, "m", creatures.get(x.m.id)]]).filter(([, , steps]) => steps?.length > 1);
+      const spots = team.flatMap((x, i) => [[i, "e", x.e && items.get(x.e.id)], [i, "m", creatures.get(x.m.id)]]).filter(([i, part, steps]) => steps && (steps.length > 1 || team[i][part].tier === AWAKEN));
       for (const [n, [i, part, steps]] of spots.entries()) {
         status("Tirando o que não faz falta...", Math.round(n / spots.length * 100));
         for (const step of steps) {
           const wanted = team[i][part];
-          if (part === "e" ? step.tier >= wanted.tier : step.exp >= wanted.exp) break;
+          if (step.tier === wanted.tier && step.exp === wanted.exp) break;
           const trial = team.map((x, k) => k === i ? { ...x, [part]: step } : x);
           const rated = await rateTeam(roomId, trial, mine, PROOF);
           if (percentOf(rated) >= goal) {
@@ -4019,32 +4021,36 @@
     noteMap(roomId, { v: agora, falta: null });
     return { agora, chance: agora, falta: null, time: now };
   }
-  var SECONDS, NEW_GENES, PROOF, itemSteps, last, STAGES;
+  var SECONDS, NEW_GENES, PROOF, AWAKEN, awakened, itemSteps, last, STAGES;
   var init_analise = __esm({
     "mod/src/batalha/analise.js"() {
       init_motor();
       init_times();
       init_chances();
       init_config();
+      init_constantes();
       init_formato();
       init_jogo();
       SECONDS = 12;
       NEW_GENES = 16;
       PROOF = 30;
+      AWAKEN = 6;
+      awakened = (m) => ({ ...m, ...Object.fromEntries(GENES.map((g) => [g, 20])), tier: AWAKEN, exp: Math.max(m.exp, globalThis.state.utils.expAtLevel(50)) });
       itemSteps = (e) => Array.from({ length: Math.max(1, 6 - e.tier) }, (_, i) => ({ ...e, tier: e.tier + i }));
       last = (list) => list[list.length - 1];
       STAGES = [
         { name: "subindo os níveis", creature: (s) => s[Math.min(1, s.length - 1)], item: (s) => s[0] },
         { name: "subindo um tier e melhorando itens", creature: (s) => s[Math.min(2, s.length - 1)], item: (s) => s[Math.min(1, s.length - 1)] },
         { name: "com tudo no máximo", creature: last, item: last },
-        { name: "com criaturas novas", creature: last, item: last, extra: newCreatures }
+        { name: "com criaturas novas", creature: last, item: last, extra: newCreatures },
+        { name: "despertando suas criaturas", creature: (s) => awakened(s[0]), item: last }
       ];
     }
   });
 
   // mod/src/janelas/mapas.js
   function resultText({ agora, chance, falta }) {
-    if (falta === null) return ["Nem com tudo no máximo o bot achou um time que vença. Aqui a posição decide: vale testar à mão ou ver um vídeo."];
+    if (falta === null) return ["Nem com tudo no máximo e as criaturas despertadas o bot achou um time que vença. Aqui a posição decide: vale testar à mão ou ver um vídeo."];
     if (!falta.length) return ["Já dá para vencer: " + agora + "%."];
     return ["Para passar de " + agora + "% para cerca de " + chance + "%:", ...falta];
   }
@@ -4537,7 +4543,7 @@
     const stuck = rooms.filter((r) => maps[r.id]?.v < cfg.clearChance);
     if (stuck.length) {
       const info = maps[stuck[0].id];
-      add(63, { id: "travou", icon: "map", title: roomName(stuck[0].id) + " travou em " + info.v + "%", why: info.falta?.length ? "Falta: " + info.falta.join("; ") + "." : info.falta === null ? "Nem com tudo no máximo o bot achou um time. A posição decide; vale testar à mão." : "Em Meus mapas, o botão O que falta mostra o que melhorar.", open: "maps" });
+      add(63, { id: "travou", icon: "map", title: roomName(stuck[0].id) + " travou em " + info.v + "%", why: info.falta?.length ? "Falta: " + info.falta.join("; ") + "." : info.falta === null ? "Nem com tudo no máximo e as criaturas despertadas o bot achou um time. A posição decide; vale testar à mão." : "Em Meus mapas, o botão O que falta mostra o que melhorar.", open: "maps" });
     }
     if (rooms.length > stuck.length) add(64, { id: "fases", icon: "map", title: rooms.length - stuck.length + " fase(s) por zerar", why: "Próxima: " + roomName(rooms.find((r) => !stuck.includes(r)).id) + ". Zerar abre mapas novos.", open: "clear" });
     const learners = learnersNow();

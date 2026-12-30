@@ -114,7 +114,7 @@ export function nextSteps() {
   const stuck = rooms.filter((r) => maps[r.id]?.v < cfg.clearChance);
   if (stuck.length) {
     const info = maps[stuck[0].id];
-    add(63, { id: 'travou', icon: 'map', title: roomName(stuck[0].id) + ' travou em ' + info.v + '%', why: info.falta?.length ? 'Falta: ' + info.falta.join('; ') + '.' : info.falta === null ? 'Nem com tudo no máximo o bot achou um time. A posição decide; vale testar à mão.' : 'Em Meus mapas, o botão O que falta mostra o que melhorar.', open: 'maps' });
+    add(63, { id: 'travou', icon: 'map', title: roomName(stuck[0].id) + ' travou em ' + info.v + '%', why: info.falta?.length ? 'Falta: ' + info.falta.join('; ') + '.' : info.falta === null ? 'Nem com tudo no máximo e as criaturas despertadas o bot achou um time. A posição decide; vale testar à mão.' : 'Em Meus mapas, o botão O que falta mostra o que melhorar.', open: 'maps' });
   }
   if (rooms.length > stuck.length) add(64, { id: 'fases', icon: 'map', title: (rooms.length - stuck.length) + ' fase(s) por zerar', why: 'Próxima: ' + roomName(rooms.find((r) => !stuck.includes(r)).id) + '. Zerar abre mapas novos.', open: 'clear' });
   const learners = learnersNow();

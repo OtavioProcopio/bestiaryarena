@@ -4,12 +4,15 @@ import { engine } from './motor.js';
 import { noteMap, percentOf, rateTeam, searchTeams } from './times.js';
 import { dropSpots } from '../historico/chances.js';
 import { cfg } from '../nucleo/config.js';
+import { GENES } from '../nucleo/constantes.js';
 import { shortExp } from '../nucleo/formato.js';
 import { itemName, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 
 const SECONDS = 12;
 const NEW_GENES = 16; // 80%, o que sai do pergaminho Exceptional
 const PROOF = 30;
+const AWAKEN = 6; // o tier 5 é o das seladas
+
 
 // Cada criatura e cada item viram uma escada: do que você tem hoje até o máximo.
 function creatureSteps(m) {
@@ -22,6 +25,8 @@ function creatureSteps(m) {
   }
   return steps;
 }
+// Despertada, ainda no nível 50 e já com os genes repostos.
+const awakened = (m) => ({ ...m, ...Object.fromEntries(GENES.map((g) => [g, 20])), tier: AWAKEN, exp: Math.max(m.exp, globalThis.state.utils.expAtLevel(50)) });
 const itemSteps = (e) => Array.from({ length: Math.max(1, 6 - e.tier) }, (_, i) => ({ ...e, tier: e.tier + i }));
 
 // Espécies que caem em mapa aberto e que você ainda não tem.
@@ -43,7 +48,8 @@ const STAGES = [
   { name: 'subindo os níveis', creature: (s) => s[Math.min(1, s.length - 1)], item: (s) => s[0] },
   { name: 'subindo um tier e melhorando itens', creature: (s) => s[Math.min(2, s.length - 1)], item: (s) => s[Math.min(1, s.length - 1)] },
   { name: 'com tudo no máximo', creature: last, item: last },
-  { name: 'com criaturas novas', creature: last, item: last, extra: newCreatures }
+  { name: 'com criaturas novas', creature: last, item: last, extra: newCreatures },
+  { name: 'despertando suas criaturas', creature: (s) => awakened(s[0]), item: last }
 ];
 
 function describe(x, base) {
@@ -52,6 +58,8 @@ function describe(x, base) {
   if (x.m.nova) {
     const [spot] = dropSpots(x.m.gameId);
     lines.push('Conseguir ' + speciesName(x.m) + ' e levar ao nível 50' + (spot ? '. Cai em ' + roomName(spot.room.id) : ''));
+  } else if (x.m.tier === AWAKEN) {
+    lines.push('Despertar ' + speciesName(x.m) + ' e deixar com 100% de genes de novo' + (x.m.exp > base.m.exp ? '. Antes, levar ao nível 50 (' + shortExp(x.m.exp - base.m.exp) + ' de XP)' : ''));
   } else if (x.m.exp > base.m.exp) {
     lines.push(speciesName(x.m) + ': do nível ' + expToCurrentLevel(base.m.exp) + ' ao ' + expToCurrentLevel(x.m.exp) + (x.m.tier > (base.m.tier ?? 0) ? ', do tier ' + (base.m.tier ?? 0) + ' ao ' + x.m.tier : '') + ' (' + shortExp(x.m.exp - base.m.exp) + ' de XP)');
   }
@@ -59,10 +67,10 @@ function describe(x, base) {
   return lines;
 }
 
-// Devolve { agora, chance, falta, time }. falta vazio = já dá para vencer; null = nem com tudo no máximo.
+// Devolve { agora, chance, falta, time }. falta vazio = já dá para vencer; null = nem com tudo no máximo e despertado.
 export async function whatIsMissing(roomId, status, mine) {
   const goal = cfg.clearChance;
-  const search = (label, deck) => searchTeams(roomId, 'seguranca', (percent) => status(label + ': ' + percent + '%', percent), mine, { seconds: SECONDS, deck });
+  const search = (label, deck) => searchTeams(roomId, 'seguranca', (percent) => status(label + ': ' + percent + '%', percent), mine, { seconds: Math.min(SECONDS, cfg.teamSeconds), deck });
   const { teams: [now] } = await search('Com o que você tem', null);
   const agora = percentOf(now);
   if (agora >= goal) return { agora, chance: agora, falta: [], time: now };
@@ -80,12 +88,12 @@ export async function whatIsMissing(roomId, status, mine) {
     // Volta cada peça ao mais perto possível do que você tem hoje, sem deixar de vencer.
     let team = found.pecas;
     let best = found;
-    const spots = team.flatMap((x, i) => [[i, 'e', x.e && items.get(x.e.id)], [i, 'm', creatures.get(x.m.id)]]).filter(([, , steps]) => steps?.length > 1);
+    const spots = team.flatMap((x, i) => [[i, 'e', x.e && items.get(x.e.id)], [i, 'm', creatures.get(x.m.id)]]).filter(([i, part, steps]) => steps && (steps.length > 1 || team[i][part].tier === AWAKEN));
     for (const [n, [i, part, steps]] of spots.entries()) {
       status('Tirando o que não faz falta...', Math.round(n / spots.length * 100));
       for (const step of steps) {
         const wanted = team[i][part];
-        if ((part === 'e' ? step.tier >= wanted.tier : step.exp >= wanted.exp)) break;
+        if (step.tier === wanted.tier && step.exp === wanted.exp) break;
         const trial = team.map((x, k) => (k === i ? { ...x, [part]: step } : x));
         const rated = await rateTeam(roomId, trial, mine, PROOF);
         if (percentOf(rated) >= goal) { team = trial; best = rated; break; }

@@ -17,6 +17,12 @@ test('mapas: diz só o que falta de verdade, sem gastar nem guardar o time imagi
   const r = (await saved(h)).r; assert.equal(r.v, 0); assert.equal(r.falta.length, 1); assert.equal((await h.calls()).length, 0);
   assert.equal(await h.page.evaluate(() => game.ctx.player.monsters[0].exp), 20); await h.page.locator('.need', { hasText: 'ao 35' }).waitFor();
 });
+test('mapas: propõe despertar só quando nada mais resolve, e só a criatura que decide', { player: { equips: [] } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.daycareSlots = []; p.boardConfigs = {}; p.monsters = [mon('rat', 1, 15, { exp: 50, tier: 4 }), mon('urso', 2, 15, { exp: 50, tier: 4 })];
+    localStorage.setItem('bestiarybot-ng-mapas', JSON.stringify({ r: { v: 0, t: null, em: 1 } })); game.vence = (t) => t.some((m) => m.gameId === 1 && m.awaken); });
+  await maps(h); await h.click('O que falta'); await h.says('Despertar Rat', 60000);
+  const r = (await saved(h)).r; assert.equal(r.falta.length, 1); assert.equal((await h.calls()).length, 0); assert.equal(await h.page.evaluate(() => game.ctx.player.monsters[0].tier), 4);
+}, { teamSeconds: 2 });
 test('iniciar: mapa já calculado usa o time guardado sem procurar', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => localStorage.setItem('bestiarybot-ng-times', JSON.stringify({ r: [[{ monsterId: 'boa', equipId: null, tileIndex: 5 }]] })));
   await h.menu('Tools', 'Iniciar batalha...'); await h.click('Começar'); await h.says('Autoplay iniciado', 6000); const b = await board(h); assert.deepEqual(b.allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 5]]);

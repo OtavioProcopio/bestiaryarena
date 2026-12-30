@@ -13,7 +13,7 @@ const EACH_SECONDS = 8;
 const known = (room, maps) => maps[room.id]?.v ?? null;
 
 export function resultText({ agora, chance, falta }) {
-  if (falta === null) return ['Nem com tudo no máximo o bot achou um time que vença. Aqui a posição decide: vale testar à mão ou ver um vídeo.'];
+  if (falta === null) return ['Nem com tudo no máximo e as criaturas despertadas o bot achou um time que vença. Aqui a posição decide: vale testar à mão ou ver um vídeo.'];
   if (!falta.length) return ['Já dá para vencer: ' + agora + '%.'];
   return ['Para passar de ' + agora + '% para cerca de ' + chance + '%:', ...falta];
 }
