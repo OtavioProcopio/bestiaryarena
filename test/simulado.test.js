@@ -32,8 +32,9 @@ function fakeGame(opts) {
   const part = (k) => ({
     getSnapshot: () => ({ context: ctx[k] }),
     send: (e) => { g.sent.push(e.type); if (e.type === 'setState') ctx[k] = e.fn(ctx[k]); if (e.type === 'setPlayMode') ctx[k].mode = e.mode;
+      if (e.type === 'closeRewards') ctx[k] = { ...ctx[k], gameStarted: false, openRewards: false, serverResults: undefined };
       if (e.type === 'autoSetupBoard') ctx[k].boardConfig = [{ type: 'file', villain: true, tileIndex: 85 }, ...e.setup.map((x) => ({ type: 'player', databaseId: x.monsterId, equipId: x.equipId, tileIndex: x.tileIndex }))];
-      if (k === 'board' && ctx.board.gameStarted && !g.world) { // batalha local; fora do sandbox seria no servidor
+      if (k === 'board' && e.type === 'setState' && ctx.board.gameStarted && !g.world) { // batalha local; fora do sandbox seria no servidor
         g.world = true; (g.modes ||= []).push([ctx.board.mode, ctx.board.customSandboxSeed]); if (ctx.board.mode !== 'sandbox') g.stamina -= 3;
         ctx.gameTimer = { state: 'initial', currentTick: 0 };
         g.end = setTimeout(() => { ctx.gameTimer = { state: 'victory', currentTick: 200, readableGrade: 'S+', rankPoints: 5 }; }, opts.slow || 400);
@@ -68,6 +69,8 @@ function fakeGame(opts) {
     setTimeout(() => {
       ctx.board.gameStarted = false; ctx.gameTimer.state = opts.lose ? 'defeat' : 'victory';
       if (!opts.lose && ctx.player.rooms) ctx.player = { ...ctx.player, rooms: { ...ctx.player.rooms, [ctx.board.selectedMap.selectedRoom.id]: { count: 1 } } };
+      // Como no jogo: no modo manual, a batalha só sai da tela quando as recompensas são fechadas.
+      if (ctx.board.mode === 'manual') { ctx.gameTimer = { state: 'initial', currentTick: 105 }; ctx.board = { ...ctx.board, gameStarted: true, openRewards: true, serverResults: { rewardScreen: { victory: !opts.lose } } }; }
       const a = ctx.board.autoplay; if (a.state !== 'initial') a.session.completedRuns++;
       if (a.state === 'running') setTimeout(() => a.state === 'running' && battle(), 1200); // intervalo entre batalhas, como no jogo
       draw();

@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.6.2';
+  const VERSION = '0.6.3';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -116,7 +116,9 @@
       allies: (board.boardConfig || []).filter((b) => b.type === 'player' || (b.type === 'custom' && !b.villain)).length,
       session: board.autoplay?.state ?? 'initial',
       runs: board.autoplay?.session?.completedRuns ?? 0,
-      result: contextOf('gameTimer')?.state ?? null,
+      // Nas batalhas de verdade o cronômetro volta a 'initial' no fim; o resultado fica na tela de recompensas.
+      rewards: board.openRewards === true && !!board.serverResults,
+      result: board.openRewards === true && board.serverResults ? (board.serverResults.rewardScreen?.victory ? 'victory' : 'defeat') : contextOf('gameTimer')?.state ?? null,
       tick: contextOf('gameTimer')?.currentTick ?? 0
     };
   }
@@ -451,7 +453,7 @@
     if (s.mode !== run.mode) return endBattle('Você trocou o modo de jogo. Parei de acompanhar.', 'warn');
     if (s.mode !== 'autoplay') {
       if (s.result === 'initial') run.fresh = true; // o resultado da batalha anterior já saiu da tela
-      if (!s.fighting || (run.fresh && s.result !== 'initial')) {
+      if (!s.fighting || s.rewards || (run.fresh && s.result !== 'initial')) {
         run.last = s.result;
         endBattle('Batalha encerrada: ' + ({ victory: 'vitória', defeat: 'derrota' }[s.result] || 'sem resultado') + '.', 'good');
       }
