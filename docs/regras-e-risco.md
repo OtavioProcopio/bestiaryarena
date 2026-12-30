@@ -4,7 +4,7 @@ Pesquisa feita em 30/12/2026.
 
 ## Conclusão
 
-Mods no navegador são um caminho consentido pelo criador do jogo, segundo os autores do mod loader. Não encontrei regra escrita que proíba nem que libere automação de forma geral. Avalio o risco de um mod deste tipo como **baixo, mas não zero**; é uma opinião, não uma garantia.
+Mods no navegador são um caminho consentido pelo criador do jogo, segundo os autores do mod loader. Não encontrei regra escrita que proíba nem que libere automação de forma geral. Avalio o risco de um mod deste tipo como **baixo a moderado**; é uma opinião, não uma garantia.
 
 ## O que sustenta isso
 
@@ -20,13 +20,19 @@ Mods no navegador são um caminho consentido pelo criador do jogo, segundo os au
 - Não encontrei página de termos ou regras no site (`/terms`, `/tos` e `/rules` dão erro 404) nem na wiki.
 - **Não verifiquei o Discord oficial**, onde pode haver regras.
 
+## O que mudou na versão 0.2
+
+Poções, fusão, pergaminhos e venda enviam pedidos ao servidor do jogo, usando a sessão já aberta no navegador. São os mesmos pedidos que os mods da comunidade fazem. Isso expõe a conta **mais** do que apertar o Start, e por isso o mod espera pelo menos 1,5 segundo entre pedidos.
+
+O jogo também vende recursos próprios parecidos, como o Stamina Refill para o autoplay. Automatizar poções por mod é prática do Bestiary Automator, mas não achei posição escrita do criador sobre isso.
+
 ## Para ter certeza
 
-Pergunte no [Discord oficial](https://discord.gg/mvhRDV33hE): "Posso usar um mod próprio que aperta Start e pausa o autoplay ao atingir um limite de batalhas ou de stamina?"
+Pergunte no [Discord oficial](https://discord.gg/mvhRDV33hE): "Posso usar um mod próprio que usa poções, junta pergaminhos e vende criaturas automaticamente, como o Bestiary Automator e o Autoseller?"
 
 ## Limites deste projeto
 
 - Não contornar nem responder à verificação humana.
-- Não explorar falhas nem chamar o servidor diretamente.
-- Não liberar recursos pagos: o autoplay exige [Premium](https://bestiaryarena.wiki.gg/wiki/Autoplay), e o mod não ativa esse modo.
+- Não explorar falhas nem disfarçar a automação.
+- Não ativar o modo autoplay, que exige [Premium](https://bestiaryarena.wiki.gg/wiki/Autoplay), nem juntar pergaminhos sem o Hy'genie.
 - Não pedir senha ou credenciais.
