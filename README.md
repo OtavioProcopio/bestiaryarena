@@ -3,7 +3,7 @@
 Mod para o [Bestiary Arena](https://bestiaryarena.com/) com a cara do antigo TibiaBot NG.
 Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
-> **Confirmado no jogo real em 30/12/2026:** status, melhor time, teste no sandbox, juntar e usar pergaminhos (sem Hy'genie) e autoplay no mapa boosted. **Poções e venda** passaram apenas em testes com página e servidor falsos.
+> **Confirmado no jogo real em 30/12/2026:** status, melhor time, teste no sandbox, juntar e usar pergaminhos (sem Hy'genie), autoplay no mapa boosted, treinar uma criatura e subir o tier. **Poções e venda** passaram apenas em testes com página e servidor falsos.
 
 ![Janela do BestiaryBot NG com menus em cascata](docs/interface.png)
 
@@ -13,8 +13,8 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 | --- | --- |
 | **Main** | Status, exportar deck, limpar log, restaurar padrões, sair |
 | **Options** | Liga e desliga poção automática, junção de pergaminhos e venda automática; configurações |
-| **Tools** | Melhor time, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
-| **Map** | Ir para o mapa boosted do dia; farmar o boosted com o melhor time |
+| **Tools** | Melhor time, masterizar criatura, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
+| **Map** | Ir para o mapa boosted do dia; farmar o boosted com o melhor time; zerar fases |
 
 **STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
@@ -65,6 +65,10 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 **Todos os mapas** ainda usa a estimativa antiga, sem habilidades nem posição, e erra em mapas difíceis. **Usar o 1º** põe o time no mapa.
 
 **Map > Farmar o boosted com o melhor time** procura o time, só segue se ele vencer pelo menos 90% das batalhas simuladas e então liga o autoplay do jogo. Gasta stamina e respeita o limite de batalhas e a reserva em Options > Configurar > Batalha.
+
+**Map > Zerar fases** pega as fases abertas que você ainda não venceu, acha um time para cada uma e luta de verdade no modo manual. Pula as que vencem menos de 60% na simulação, tenta até 3 vezes e segue para as que forem abrindo. Raids e mapas de vários andares ficam de fora. Para quando falta stamina, a menos que a Poção automática esteja ligada.
+
+**Tools > Masterizar criatura** mostra quais criaturas estão mais perto de subir de tier e o que falta em cada uma. **Treinar** procura o mapa que dá mais XP por stamina com ela no time (ou onde as cópias caem) e liga o autoplay até a meta. **Subir tier** mostra as cópias que serão consumidas e pede confirmação, porque não dá para desfazer. Cópia travada, shiny, equipada, treinada, em time salvo ou na creche nunca entra.
 
 **Testar no sandbox** luta 3 vezes com cada time sugerido para o mapa aberto, no sandbox do próprio jogo (precisa estar desbloqueado). Não gasta stamina nem itens, STOP interrompe, e o mapa volta como estava. Nos mapas de vários andares, testa só o primeiro.
 
