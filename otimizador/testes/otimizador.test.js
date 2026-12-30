@@ -124,3 +124,12 @@ test('casas: válidas, sem repetição e com a frente mais perto do alvo', () =>
   assert.equal(posicionar({ hitboxes: null, inimigos: [{ casa: 7 }] }, [{}]), null);
   assert.equal(posicionar({ hitboxes: hitboxes.map((_, i) => i !== 7), inimigos: [{ casa: 7 }] }, [{}]), null);
 });
+
+test('casas: respeita as que não aceitam aliados, em índices ou booleanos', () => {
+  const hitboxes = Array(165).fill(false), inimigos = [{ casa: 80 }];
+  const livres = posicionar({ hitboxes, inimigos }, [{}, {}]).casas;
+  for (const bloqueadas of [livres, hitboxes.map((_, i) => livres.includes(i))]) {
+    const { casas } = posicionar({ hitboxes, inimigos, bloqueadas }, [{}, {}]);
+    assert.ok(casas.every((x) => !livres.includes(x)));
+  }
+});

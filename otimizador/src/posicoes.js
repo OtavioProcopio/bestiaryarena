@@ -27,7 +27,10 @@ export function posicionar(mapa, time) {
   const h = mapa.hitboxes, casasInimigas = mapa.inimigos.map((i) => i.casa);
   if (h?.length !== CASAS || casasInimigas.some((x) => !Number.isInteger(x))) return null;
   const livre = (x) => !h[x];
-  const vagas = [...Array(CASAS).keys()].filter((x) => livre(x) && !casasInimigas.includes(x));
+  // bloqueadas: dá para andar, mas não aceitam aliados fora do sandbox. Aceita índices ou um booleano por casa.
+  const b = mapa.bloqueadas ?? [];
+  const proibida = typeof b[0] === 'boolean' ? (x) => b[x] : (x) => b.includes(x);
+  const vagas = [...Array(CASAS).keys()].filter((x) => livre(x) && !proibida(x) && !casasInimigas.includes(x));
 
   // Concentra o time num inimigo só: o mais isolado dos outros, para levar menos golpes juntos.
   const isolamento = (x) => casasInimigas.reduce((s, y) => s + Math.min(6, distancia(x, y)), 0);
