@@ -12,6 +12,7 @@ import { openGroup } from './grupo.js';
 import { openData } from './historico.js';
 import { openStart } from './iniciar.js';
 import { openItems } from './itens.js';
+import { openMaps } from './mapas.js';
 import { openMastery } from './maestria.js';
 import { openTeams, worker } from './melhor-time.js';
 import { openAwaken, openPlan, openShop } from './roteiro.js';
@@ -70,7 +71,7 @@ const MENUS = {
     ['Usar pergaminhos...', askScrolls, undefined, 'summonscroll1'],
     ['Vender criaturas...', askSell, undefined, 'goldpile']
   ],
-  Map: () => [['Ir para o mapa boosted', goToBoosted, undefined, 'boosted-map'], ['Farmar o boosted com o melhor time', farmBoosted, undefined, 'autoplay'], null, ['Zerar fases...', askClear, undefined, 'map']],
+  Map: () => [['Meus mapas...', openMaps, undefined, 'map'], null, ['Ir para o mapa boosted', goToBoosted, undefined, 'boosted-map'], ['Farmar o boosted com o melhor time', farmBoosted, undefined, 'autoplay'], null, ['Zerar fases...', askClear, undefined, 'map']],
   Help: () => [
     ['Sobre', () => openPanel('about', 'Sobre', (body) => {
       body.append(
@@ -151,6 +152,7 @@ export function buildMain() {
   big('go', 'fight', 'Iniciar', openStart);
   big('', 'quest', 'Roteiro', openPlan);
   big('', 'autosetup', 'Melhor time', () => openTeams());
+  big('', 'map', 'Mapas', openMaps);
   const gauges = make('div', 'gauges');
   for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas no bestiário'], ['scrolls', 'summonscroll1', 'Pergaminhos (tipos 1 a 5)'], ['potions', 'stamina1', 'Poções (tipos 1 a 5)'], ['gold', 'goldpile', 'Gold'], ['where', 'map', 'Mapa aberto']]) {
     const g = make('span');

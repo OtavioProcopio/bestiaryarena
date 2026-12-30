@@ -3,7 +3,7 @@ import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips
 import { bodiesMissing, copyTiers } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
 import { pendingRooms } from '../batalha/fases.js';
-import { loadTeams } from '../batalha/times.js';
+import { loadMaps, loadTeams } from '../batalha/times.js';
 import { cfg } from '../nucleo/config.js';
 import { big } from '../nucleo/formato.js';
 import { contextOf, genesOf, hasFlag, hasFlagB, itemName, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
@@ -110,7 +110,13 @@ export function nextSteps() {
   }
 
   const rooms = pendingRooms();
-  if (rooms.length) add(64, { id: 'fases', icon: 'map', title: rooms.length + ' fase(s) por zerar', why: 'Próxima: ' + roomName(rooms[0].id) + '. Zerar abre mapas novos.', open: 'clear' });
+  const maps = loadMaps();
+  const stuck = rooms.filter((r) => maps[r.id]?.v < cfg.clearChance);
+  if (stuck.length) {
+    const info = maps[stuck[0].id];
+    add(63, { id: 'travou', icon: 'map', title: roomName(stuck[0].id) + ' travou em ' + info.v + '%', why: info.falta?.length ? 'Falta: ' + info.falta.join('; ') + '.' : info.falta === null ? 'Nem com tudo no máximo o bot achou um time. A posição decide; vale testar à mão.' : 'Em Meus mapas, o botão O que falta mostra o que melhorar.', open: 'maps' });
+  }
+  if (rooms.length > stuck.length) add(64, { id: 'fases', icon: 'map', title: (rooms.length - stuck.length) + ' fase(s) por zerar', why: 'Próxima: ' + roomName(rooms.find((r) => !stuck.includes(r)).id) + '. Zerar abre mapas novos.', open: 'clear' });
   const learners = learnersNow();
   if (learners.length) add(62, { id: 'treino', icon: 'creature', title: 'Treinar em grupo', why: learners.length + ' criaturas ainda ganham XP. É o melhor uso da stamina quando não há task.', open: 'group' });
   const { boostedMap } = contextOf('daily') || {};

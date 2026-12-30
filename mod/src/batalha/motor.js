@@ -4,6 +4,7 @@ import { GENES } from '../nucleo/constantes.js';
 
 // Roda batalhas inteiras em memória com as classes do jogo, sem tela, sem servidor e sem gastar nada.
 // Os nomes minificados mudam entre versões; se algo não bater, lança erro e o mod usa a estimativa antiga.
+const DAMAGE_EVERY = 8;
 let engineCache = null;
 export function engine() {
   if (engineCache) return engineCache;
@@ -72,20 +73,25 @@ export function engine() {
     try {
       world.setupGameMap(place.roomId, place.file);
       for (const piece of pieces) world.spawnMonster({ ...piece, genes: { ...piece.genes } }).tags.add('playerMonster');
-      const foes = [...world.grid.actors].filter((a) => a.villany.wasSpawnVillain);
+      const foes = [...world.grid.actors].filter((a) => a.villany.wasSpawnVillain && !a.ignoreForGameEndCondition); // cenário não precisa morrer
       off = world.onGameEnd.once((side) => { winner = side; });
       world.onGameStart.publish();
+      // Dano somado aos poucos: um chefe que se cura no meio da luta não pode parecer intocado.
+      const hpOf = () => foes.reduce((sum, a) => sum + (a.hp.isAlive ? a.hp.getPercent() * a.hp.max : 0), 0);
+      let hp = hpOf();
+      let damage = 0;
+      const measure = () => { const now = hpOf(); if (now < hp) damage += hp - now; hp = now; };
       for (let i = 0; !winner; i++) {
         if (i > place.maxTicks + 1000) throw new Halt('A simulação não terminou.');
         world.tickEngine._advanceTick();
+        if (i % DAMAGE_EVERY === 0) measure();
       }
+      measure();
       let alive = 0;
       for (const a of world.grid.actors) if (!a.villany.wasSpawnVillain && a.hp.isAlive && a.tags.has('playerMonster')) alive++;
       const won = winner === 'nonVillains';
-      const total = foes.reduce((sum, a) => sum + a.hp.max, 0);
-      const left = foes.reduce((sum, a) => sum + (a.hp.isAlive ? a.hp.getPercent() * a.hp.max : 0), 0);
       return {
-        won, alive, ticks: world.tickEngine.getCurrentTick(), foesLeft: total ? left / total : 0,
+        won, alive, ticks: world.tickEngine.getCurrentTick(), foesLeft: hp + damage ? hp / (hp + damage) : 0,
         rank: won ? ranks.yk({ aliveCount: alive, maxTeamSize: place.maxTeam, playerTeamSize: team.length }) + world.calculateExtraRankPoints() : 0
       };
     } finally {

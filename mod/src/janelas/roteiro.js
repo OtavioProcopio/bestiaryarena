@@ -5,6 +5,7 @@ import { askClear } from './confirmacoes.js';
 import { openDice } from './dados-stats.js';
 import { openGroup } from './grupo.js';
 import { openItems } from './itens.js';
+import { openMaps } from './mapas.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
@@ -22,7 +23,7 @@ const reading = (name, fn) => {
     return null;
   }
 };
-const OPEN = { shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
+const OPEN = { maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
 
 function card(icon, title, why, action) {
   const row = make('div', 'step');
