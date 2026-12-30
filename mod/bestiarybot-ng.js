@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.5.0';
+  const VERSION = '0.5.1';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -553,6 +553,9 @@
     seguranca: (f, a) => 100 * f.alive / a.maxTeam + 10 * (1 - f.ticks / a.maxTicks)
   };
   const SCREEN_SEEDS = 3;
+  const RACE_SEEDS = 12; // quem vence todas as primeiras é posto à prova em mais batalhas, para não ser só sorte
+  const TEAMS_KEY = STORE_KEY + '-times'; // melhores times já achados, por mapa
+  const loadTeams = () => { try { return JSON.parse(localStorage.getItem(TEAMS_KEY)) || {}; } catch (_) { return {}; } };
   const FINAL_SEEDS = 20;
   const randomSeed = () => Math.floor(Math.random() * 2147483647);
 
@@ -599,7 +602,7 @@
       }
       return t;
     }
-    const seeds = Array.from({ length: SCREEN_SEEDS }, randomSeed);
+    const seeds = Array.from({ length: RACE_SEEDS }, randomSeed);
     let fights = 0;
     let sliceEnd = 0;
     async function score(team, list) {
@@ -624,14 +627,19 @@
       const first = await score(team, seeds.slice(0, 1));
       const bar = best.find((x) => x.group === group(team))?.points ?? (best.length < KEEP ? -1 : best[best.length - 1].points);
       if (first.points < bar - 60) return;
-      const { points } = await score(team, seeds);
+      let { points, all } = await score(team, seeds.slice(0, SCREEN_SEEDS));
+      if (points <= bar - 60) return;
+      if (all.every((f) => f.won)) ({ points } = await score(team, seeds));
       if (points <= bar) return;
       best = [...best.filter((x) => x.group !== group(team)), { team, points, group: group(team) }].sort((a, b) => b.points - a.points).slice(0, KEEP);
     }
-    // Começa também pelo time que você salvou para este mapa.
+    // Começa também pelos times que já existem: o que está no mapa, o que você salvou e os que o bot já achou aqui.
     const byId = (list, id) => list.find((x) => String(x.id) === String(id));
-    const saved = (p.boardConfigs?.[roomId + '-0'] || []).map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
-    if (saved.length && saved.every((x) => x.m && place.tiles.includes(x.tile))) await consider(saved);
+    const onBoard = roomNow()?.id === roomId ? (contextOf('board').boardConfig || []).filter((b) => b.type === 'player').map((b) => ({ monsterId: b.databaseId, equipId: b.equipId, tileIndex: b.tileIndex })) : [];
+    for (const setup of [onBoard, p.boardConfigs?.[roomId + '-0'] || [], ...(loadTeams()[roomId] || [])]) {
+      const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
+      if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place.tiles.includes(x.tile))) await consider(team);
+    }
 
     const begin = Date.now();
     const limit = cfg.teamSeconds * 1000;
@@ -648,6 +656,10 @@
     const checked = [];
     for (const { team } of best.slice(0, 6)) checked.push({ team, ...(await score(team, finalSeeds)) });
     checked.sort((a, b) => b.points - a.points);
+    try {
+      const teams = checked.slice(0, 3).map(({ team }) => team.map((x) => ({ monsterId: x.m.id, equipId: x.e?.id ?? null, tileIndex: x.tile })));
+      localStorage.setItem(TEAMS_KEY, JSON.stringify({ ...loadTeams(), [roomId]: teams }));
+    } catch (_) { /* sem espaço: só não lembra */ }
     return {
       fights, maxRank: 2 * place.maxTeam - 1,
       teams: checked.slice(0, 3).map(({ team, all }) => {
