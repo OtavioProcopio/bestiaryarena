@@ -217,7 +217,7 @@ test('melhor time: avisa quando nenhuma criatura é conhecida', {}, async (h) =>
 
 const boardNow = (h) => h.page.evaluate(() => ({ igual: JSON.stringify([game.ctx.board.mode, game.ctx.board.boardConfig]) === game.antes, fighting: game.ctx.board.gameStarted, stamina: game.stamina, starts: game.starts, modes: game.modes || [], calls: game.calls.length }));
 async function calcAndTry(h) {
-  await useRealistic(h, true); await h.menu('Tools', 'Melhor time...'); assert(await h.page.locator('button.try').isDisabled());
+  await useRealistic(h, true); await h.menu('Tools', 'Melhor time...'); assert(await h.page.locator('button.try').first().isDisabled());
   await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor(); await h.click('Testar no sandbox');
 }
 test('sandbox: testa os times sem gastar nada e devolve o mapa', {}, async (h) => {
@@ -241,6 +241,53 @@ test('sandbox: para se você trocar de modo, e não mexe no que você escolheu',
 test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async (h) => {
   await calcAndTry(h); await h.says('não tem o sandbox'); const b = await boardNow(h); assert.deepEqual([b.igual, b.modes.length], [true, 0]);
 });
+
+// Motor FALSO, com a mesma forma dos módulos do jogo: vence quem tem Rat, e mais rápido na casa 3.
+async function useEngine(h, foeWins) {
+  await h.page.evaluate((foeWins) => {
+    const u = state.utils;
+    u.expToCurrentLevel = (exp) => Math.min(50, exp); u.ROOMS = [];
+    u.getBoardMonstersFromRoomId = () => [{ gameId: 1, tileIndex: 10, level: 5, villain: true, equip: null }];
+    class Base { constructor(o) { this.o = o; this.tickEngine={ t: 0, _advanceTick: () => { if (++this.tickEngine.t >= this.end()) this.done(this.wins() ? 'nonVillains' : 'villains'); }, getCurrentTick: () => this.tickEngine.t }; this.grid = { actors: [] }; } }
+    window.lutas = 0;
+    class World extends Base {
+      setupGameMap() {} onGameStart = { publish() {} }; onGameEnd = { once: (f) => { this.done = f; return () => {}; } }; unsubscribeTickEngine() { lutas++; } calculateExtraRankPoints() { return 0; }
+      spawnMonster(m) { const a = { m, villany: { wasSpawnVillain: m.villain }, tags: new Set(), hp: { max: 10, isAlive: true, getPercent: () => 1 } }; this.grid.actors.push(a); return a; }
+      mine() { return this.grid.actors.filter((a) => !a.m.villain).map((a) => a.m); }
+      wins() { return !foeWins && this.mine().some((m) => m.gameId === 1); } end() { return this.mine().some((m) => m.tileIndex === 3) ? 5 : 20; }
+    }
+    const f = (words) => new Function('/* ' + words + ' */');
+    const mods = {
+      a: [f('this.serverPlay= this.spawnMonster='), { Base }], b: [f('super({... resolveMonster: resolveEquipment:'), { World }],
+      c: [{ toString: 0 }, { x: u.expToCurrentLevel, Fc: { hp: 1 }, nbd: { maxByTier: [50, 50, 50, 50, 50, 50] }, jsQ: () => false }],
+      d: [f('floorFiles: maxGameDurationTicks:'), { r: u.ROOMS, aD: () => ({ maxTeamSize: 2, maxGameDurationTicks: 100, file: { data: { hitboxes: Array.from({ length: 165 }, (_, i) => i > 20), blocked: [0, 1, 2] } } }) }],
+      e: [f('aliveCount: maxTeamSize: "S+"'), { yk: (x) => x.aliveCount, tE: () => 'S' }], g: [f('sacrificeCount: Invalid current tier'), { DG: () => 1 }]
+    };
+    mods.c[0] = eval('(function () { ' + 'const x = ' + u.expToCurrentLevel.toString() + '; })');
+    const load = (id) => mods[id][1]; load.m = Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, v[0]]));
+    window.webpackChunk_N_E = { push: (probe) => probe[2](load), indexOf: () => -1 };
+  }, foeWins);
+}
+const board = (h) => h.page.evaluate(() => ({ mode: game.ctx.board.mode, room: game.ctx.board.selectedMap.selectedRoom.id, allies: game.ctx.board.boardConfig.filter((b) => b.type === 'player'), stamina: game.stamina, starts: game.starts }));
+test('motor: acha o time e a casa certos, sem servidor, e só põe no mapa quando pedido', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Melhor time...'); await h.page.locator('select').selectOption('velocidade'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
+  const t = await h.page.locator('.teams').textContent(); assert(/vence em 100% das simulações, rank \d de 3, 5 ticks/.test(t) && t.includes('Rat') && t.includes('casa 3'), t);
+  assert.equal((await board(h)).allies[0].databaseId, 'mapa'); await h.click('Usar o 1º'); await h.says('Time colocado');
+  const b = await board(h); assert(b.allies.some((a) => a.tileIndex === 3)); assert(!b.allies.some((a) => a.databaseId === 'creche' || a.tileIndex < 3 || a.tileIndex === 10));
+  assert.deepEqual([b.mode, b.stamina, b.starts, (await h.calls()).length], ['manual', 100, 0, 0]);
+}, { teamSeconds: 2 });
+test('motor: STOP cancela a procura', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.page.getByText('Lutando em memória').waitFor(); await h.click('STOP');
+  await h.page.getByText('Cálculo interrompido').waitFor(); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(500); assert.equal(await h.page.evaluate(() => lutas), n);
+}, { teamSeconds: 60 });
+test('boosted: monta o melhor time e farma até o limite', {}, async (h) => {
+  await useEngine(h); await h.menu('Map', 'Farmar o boosted com o melhor time'); await h.says('Limite de 2', 20000); const b = await board(h);
+  assert.deepEqual([b.mode, b.room, b.starts], ['autoplay', 'boo', 1]); assert(b.allies.some((a) => a.tileIndex === 3));
+}, { teamSeconds: 1, battleMax: 2 });
+test('boosted: não gasta stamina se nenhum time vence', {}, async (h) => {
+  await useEngine(h, true); await h.menu('Map', 'Farmar o boosted com o melhor time'); await h.says('Não vou gastar stamina'); await h.page.waitForTimeout(1200);
+  const b = await board(h); assert.deepEqual([b.starts, b.stamina, b.mode], [0, 100, 'manual']);
+}, { teamSeconds: 1 });
 
 (async () => {
   const browser = await chromium.launch();
@@ -267,10 +314,10 @@ test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async
         calls: () => page.evaluate(() => game.calls),
         game: () => page.evaluate(() => ({ starts: game.starts, pauses: game.pauses, battles: game.battles, session: game.ctx.board.autoplay.state }))
       };
-      await body(h);
+      await body(h).catch(async (e) => { throw new Error(e.message + '\n  log: ' + (await page.locator('.log').innerText().catch(() => '')) + ' ' + errors); });
       assert.deepEqual(errors, []);
       console.log('ok - ' + name);
-    } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(0, 700)); }
+    } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(-700)); }
     await context.close();
   }
   const filter = process.argv[2];

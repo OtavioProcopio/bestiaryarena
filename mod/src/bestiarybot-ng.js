@@ -2,13 +2,14 @@
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
-// licença MIT. Veja THIRD_PARTY_LICENSES.md.
+// licença MIT. O acesso ao motor de batalha do jogo foi adaptado do Better Board Analyzer, de Orw,
+// pela versão que está no SuperMod Loader. Veja THIRD_PARTY_LICENSES.md.
 //
 // SUPOSIÇÃO = vem do código ou da documentação da comunidade; não confirmado por nós no jogo real.
 (function () {
   'use strict';
 
-  const VERSION = '0.4.0';
+  const VERSION = '0.5.0';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -50,6 +51,9 @@
     battle: [
       ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
       ['battleReserve', 'Reserva de stamina', 0, 0, 9999]
+    ],
+    team: [
+      ['teamSeconds', 'Segundos procurando o melhor time', 40, 1, 600]
     ]
   };
   const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80 };
@@ -443,6 +447,234 @@
     if (s.stamina !== null && s.cost !== null && cfg.battleReserve > 0 && s.stamina - s.cost < cfg.battleReserve) return stopBattle('Reserva de stamina.');
   }
 
+  // ---------- motor de batalha do próprio jogo ----------
+
+  // Roda batalhas inteiras em memória com as classes do jogo, sem tela, sem servidor e sem gastar nada.
+  // Os nomes minificados mudam entre versões; se algo não bater, lança erro e o mod usa a estimativa antiga.
+  let engineCache = null;
+  function engine() {
+    if (engineCache) return engineCache;
+    const utils = globalThis.state.utils;
+    const chunks = globalThis.webpackChunk_N_E;
+    const fail = () => { throw new Halt('Motor de batalha do jogo não encontrado.'); };
+    if (!chunks?.push) fail();
+    let load;
+    const probe = [['bestiarybot-' + Math.random()], {}, (x) => { load = x; }];
+    chunks.push(probe);
+    if (chunks.indexOf(probe) !== -1) chunks.splice(chunks.indexOf(probe), 1);
+    if (!load?.m) fail();
+    const text = (fn) => Function.prototype.toString.call(fn);
+    const find = (words, valid) => {
+      for (const [id, factory] of Object.entries(load.m)) {
+        const code = text(factory);
+        if (!words.every((w) => code.includes(w))) continue;
+        const found = load(id);
+        if (valid(found)) return found;
+      }
+      return fail();
+    };
+    const pick = (words, valid) => Object.values(find(words, (m) => Object.values(m).some(valid))).find(valid);
+    const Base = pick(['this.serverPlay=', 'this.spawnMonster='], (v) => typeof v === 'function' && text(v).includes('this.tickEngine='));
+    const World = pick(['super({...', 'resolveMonster:', 'resolveEquipment:'], (v) => typeof v === 'function' && Object.getPrototypeOf(v) === Base);
+    const rules = find([text(utils.expToCurrentLevel)], (m) => Object.values(m).includes(utils.expToCurrentLevel));
+    const maps = find(['floorFiles:', 'maxGameDurationTicks:'], (m) => Object.values(m).includes(utils.ROOMS) && typeof m.aD === 'function');
+    const ranks = find(['aliveCount:', 'maxTeamSize:', '"S+"'], (m) => typeof m.yk === 'function' && typeof m.tE === 'function');
+    const tiers = find(['sacrificeCount:', 'Invalid current tier'], (m) => typeof m.DG === 'function');
+    const caps = [rules.nbd, rules.nb].find((v) => v?.maxByTier)?.maxByTier;
+    const isAwaken = [rules.jsQ, rules.js].find((v) => typeof v === 'function');
+    if (!rules.Fc || !caps || !isAwaken) fail();
+
+    // Só o primeiro andar.
+    function arena(roomId) {
+      const room = maps.aD({ roomId, floor: 0 });
+      const villains = utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).map((v) => ({
+        ...v, tier: tiers.DG({ floor: 0, level: v.level }), genes: { ...rules.Fc }, awaken: false, equip: v.equip ? { ...v.equip } : null
+      }));
+      const { hitboxes, blocked } = room.file.data;
+      const taken = new Set([...(blocked || []), ...villains.map((v) => v.tileIndex)]);
+      return {
+        roomId, villains, file: room.file, maxTeam: room.maxTeamSize, maxTicks: room.maxGameDurationTicks,
+        tiles: hitboxes.map((h, i) => (h || taken.has(i) ? -1 : i)).filter((i) => i >= 0)
+      };
+    }
+    function ally(m) {
+      const tier = m.tier ?? 0;
+      return {
+        gameId: m.gameId, villain: false, genes: Object.fromEntries(GENES.map((g) => [g, m[g]])), tier, shiny: m.shiny,
+        level: Math.min(utils.expToCurrentLevel(m.exp), caps[tier]), direction: 'south', nickname: null, awaken: isAwaken(tier)
+      };
+    }
+    // team: [{ m, e, tile }], com m e e vindos do estado do jogador.
+    function fight(place, team, seed) {
+      const pieces = [...place.villains, ...team.map(({ m, e, tile }) => ({
+        ...ally(m), tileIndex: tile, equip: e ? { gameId: e.gameId, tier: e.tier, stat: e.stat, id: e.id } : null
+      }))].sort((a, b) => Number(b.villain) - Number(a.villain) || a.tileIndex - b.tileIndex);
+      const world = new World({ seed, floor: 0, maxDurationTicks: place.maxTicks, perfMode: true, sandbox: true });
+      let winner = null;
+      let off;
+      try {
+        world.setupGameMap(place.roomId, place.file);
+        for (const piece of pieces) world.spawnMonster({ ...piece, genes: { ...piece.genes } }).tags.add('playerMonster');
+        const foes = [...world.grid.actors].filter((a) => a.villany.wasSpawnVillain);
+        off = world.onGameEnd.once((side) => { winner = side; });
+        world.onGameStart.publish();
+        for (let i = 0; !winner; i++) {
+          if (i > place.maxTicks + 1000) throw new Halt('A simulação não terminou.');
+          world.tickEngine._advanceTick();
+        }
+        let alive = 0;
+        for (const a of world.grid.actors) if (!a.villany.wasSpawnVillain && a.hp.isAlive && a.tags.has('playerMonster')) alive++;
+        const won = winner === 'nonVillains';
+        const total = foes.reduce((sum, a) => sum + a.hp.max, 0);
+        const left = foes.reduce((sum, a) => sum + (a.hp.isAlive ? a.hp.getPercent() * a.hp.max : 0), 0);
+        return {
+          won, alive, ticks: world.tickEngine.getCurrentTick(), foesLeft: total ? left / total : 0,
+          rank: won ? ranks.yk({ aliveCount: alive, maxTeamSize: place.maxTeam, playerTeamSize: team.length }) + world.calculateExtraRankPoints() : 0
+        };
+      } finally {
+        off?.();
+        world.unsubscribeTickEngine?.();
+      }
+    }
+    engineCache = { arena, fight };
+    return engineCache;
+  }
+
+  const pause = () => new Promise((resolve) => {
+    const channel = new MessageChannel(); // não sofre o atraso dos timers quando a aba está escondida
+    channel.port1.onmessage = () => { channel.port1.close(); resolve(); };
+    channel.port2.postMessage(0);
+  });
+
+  const SEARCH_GOALS = {
+    rank: (f, a) => 20 * f.rank + 10 * (1 - f.ticks / a.maxTicks),
+    velocidade: (f, a) => 300 * (1 - f.ticks / a.maxTicks),
+    seguranca: (f, a) => 100 * f.alive / a.maxTeam + 10 * (1 - f.ticks / a.maxTicks)
+  };
+  const SCREEN_SEEDS = 3;
+  const FINAL_SEEDS = 20;
+  const randomSeed = () => Math.floor(Math.random() * 2147483647);
+
+  // Procura o melhor time lutando de verdade no motor do jogo: muda criatura, item e casa e guarda o que melhora.
+  async function searchTeams(roomId, goal, onProgress, mine) {
+    const sim = engine();
+    const p = player();
+    const place = sim.arena(roomId);
+    const inDaycare = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
+    // O jogo não aceita a mesma espécie duas vezes; de cada uma vai só a mais forte.
+    const strongest = new Map();
+    for (const m of p.monsters) {
+      if (genesOf(m) === null || !Number.isFinite(m.exp) || inDaycare.has(String(m.id))) continue;
+      const power = (x) => globalThis.state.utils.expToCurrentLevel(x.exp) * (100 + genesOf(x));
+      const name = speciesName(m).replace('Barrel ', '');
+      if (!strongest.has(name) || power(m) > power(strongest.get(name))) strongest.set(name, m);
+    }
+    const creatures = [...strongest.values()];
+    const items = [null, ...new Map(p.equips.map((e) => [e.gameId + '|' + e.tier + '|' + e.stat, e])).values()];
+    if (!creatures.length || !place.tiles.length) throw new Halt('Não há criaturas ou casas livres para calcular.');
+
+    const any = (list) => list[Math.floor(Math.random() * list.length)];
+    const legal = (t) => t.length > 0 && t.length <= place.maxTeam && new Set(t.map((x) => x.m)).size === t.length &&
+      new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
+    const fresh = () => ({ m: any(creatures), e: any(items), tile: any(place.tiles) });
+    // Casas perto da atual, para ajustar a posição aos poucos.
+    const near = (tile) => {
+      const close = place.tiles.filter((x) => x !== tile && Math.abs(Math.floor(x / 15) - Math.floor(tile / 15)) <= 2 && Math.abs((x % 15) - (tile % 15)) <= 2);
+      return close.length ? any(close) : any(place.tiles);
+    };
+    function mutate(team) {
+      const t = team.map((x) => ({ ...x }));
+      for (let n = 1 + Math.floor(Math.random() * 2); n > 0; n--) {
+        const a = any(t);
+        const b = any(t);
+        const kind = Math.random();
+        if (t.length < place.maxTeam && kind < 0.3) t.push(fresh());
+        else if (kind < 0.35 && t.length > 1) t.splice(t.indexOf(a), 1);
+        else if (kind < 0.55) a.m = any(creatures);
+        else if (kind < 0.75) a.e = any(items);
+        else if (kind < 0.9) a.tile = near(a.tile);
+        else if (kind < 0.95) [a.tile, b.tile] = [b.tile, a.tile];
+        else [a.e, b.e] = [b.e, a.e];
+      }
+      return t;
+    }
+    const seeds = Array.from({ length: SCREEN_SEEDS }, randomSeed);
+    let fights = 0;
+    let sliceEnd = 0;
+    async function score(team, list) {
+      const all = [];
+      for (const seed of list) {
+        if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
+        all.push(sim.fight(place, team, seed));
+        fights++;
+      }
+      const value = (f) => (f.won ? 1000 + SEARCH_GOALS[goal](f, place) : 400 * (1 - f.foesLeft));
+      return { points: all.reduce((sum, f) => sum + value(f), 0) / all.length, all };
+    }
+
+    const KEEP = 12;
+    let best = []; // os melhores, um por combinação de espécies
+    const group = (t) => t.map((x) => x.m.id).sort().join('+');
+    const keyOf = (t) => t.map((x) => x.m.id + '/' + (x.e?.id ?? '') + '/' + x.tile).sort().join('+');
+    const tried = new Set();
+    async function consider(team) {
+      if (!legal(team) || tried.has(keyOf(team))) return;
+      tried.add(keyOf(team));
+      const first = await score(team, seeds.slice(0, 1));
+      const bar = best.find((x) => x.group === group(team))?.points ?? (best.length < KEEP ? -1 : best[best.length - 1].points);
+      if (first.points < bar - 60) return;
+      const { points } = await score(team, seeds);
+      if (points <= bar) return;
+      best = [...best.filter((x) => x.group !== group(team)), { team, points, group: group(team) }].sort((a, b) => b.points - a.points).slice(0, KEEP);
+    }
+    // Começa também pelo time que você salvou para este mapa.
+    const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+    const saved = (p.boardConfigs?.[roomId + '-0'] || []).map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
+    if (saved.length && saved.every((x) => x.m && place.tiles.includes(x.tile))) await consider(saved);
+
+    const begin = Date.now();
+    const limit = cfg.teamSeconds * 1000;
+    while (Date.now() - begin < limit) {
+      // No começo sorteia mais; depois refina os melhores.
+      const wild = !best.length || Math.random() < (Date.now() - begin < limit / 5 ? 0.6 : 0.08);
+      const team = wild ? Array.from({ length: place.maxTeam }, fresh) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
+      await consider(team);
+      if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
+      onProgress(Math.min(99, Math.round((Date.now() - begin) / limit * 100)), fights);
+    }
+    // Sementes novas: a nota final não pode vir das mesmas batalhas que escolheram o time.
+    const finalSeeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
+    const checked = [];
+    for (const { team } of best.slice(0, 6)) checked.push({ team, ...(await score(team, finalSeeds)) });
+    checked.sort((a, b) => b.points - a.points);
+    return {
+      fights, maxRank: 2 * place.maxTeam - 1,
+      teams: checked.slice(0, 3).map(({ team, all }) => {
+        const won = all.filter((f) => f.won);
+        return {
+          vitoria: won.length / all.length, rank: won.length ? Math.min(...won.map((f) => f.rank)) : 0,
+          ticks: won.length ? Math.round(won.reduce((sum, f) => sum + f.ticks, 0) / won.length) : null,
+          casas: team.map((x) => x.tile), presas: 0,
+          criaturas: team.map(({ m, e }) => ({
+            id: m.id, nome: speciesName(m), nivel: globalThis.state.utils.expToCurrentLevel(m.exp), genes: genesOf(m),
+            item: e ? { id: e.id, nome: globalThis.state.utils.getEquipment(e.gameId).metadata.name, tier: e.tier, atributo: e.stat } : null
+          }))
+        };
+      })
+    };
+  }
+
+  // Refaz uma batalha do sandbox no motor. false = o motor não bate com o jogo; null = não deu para comparar.
+  function engineAgrees(roomId, team, result) {
+    try {
+      const p = player();
+      const same = engine().fight(engine().arena(roomId), team.criaturas.map((c, i) => ({
+        m: p.monsters.find((m) => m.id === c.id), e: c.item ? p.equips.find((e) => e.id === c.item.id) : null, tile: team.casas[i]
+      })), result.seed);
+      return same.won === result.vitoria && same.ticks === result.ticks;
+    } catch (_) { return null; }
+  }
+
   // ---------- teste dos times no sandbox ----------
 
   const TEST_RUNS = 3; // batalhas por time
@@ -461,7 +693,7 @@
   }
 
   function setupTeam(team) {
-    updateBoard((prev) => ({ ...prev, gameStarted: false, floor: 0 }));
+    updateBoard((prev) => ({ ...prev, floor: 0 }));
     // Mesmo comando que o jogo usa para montar um time salvo. Não fala com o servidor.
     globalThis.state.board.send({
       type: 'autoSetupBoard',
@@ -518,7 +750,9 @@
           await sleep(300); // deixa a tela do jogo acompanhar
           const result = await sandboxBattle(room.id, mine);
           results.push(result);
-          testResults.push({ mapa: mapName, time: team.criaturas, casas: team.casas, ...result });
+          const bate = engineAgrees(room.id, team, result);
+          if (bate === false) log('O motor deu um resultado diferente do jogo nesta batalha.', 'warn');
+          testResults.push({ mapa: mapName, time: team.criaturas, casas: team.casas, ...result, bate });
         }
         const won = results.filter((x) => x.vitoria);
         const ticks = won.map((x) => x.ticks).filter(Number.isFinite);
@@ -787,6 +1021,7 @@
     if (s.fighting || sessionActive(s) || run.phase !== 'idle' || testing) return log('Termine a batalha atual antes de trocar de mapa.', 'warn');
     globalThis.state.board.send({ type: 'selectRoomById', roomId });
     log('Mapa boosted: ' + (globalThis.state.utils?.ROOM_NAME?.[roomId] ?? roomId) + '.', 'good');
+    return true;
   }
 
   // Só leitura: baixa um arquivo para o otimizador de times. Sem nome de jogador nem dados da conta.
@@ -846,15 +1081,17 @@
   // ---------- melhor time ----------
 
   const OPTIMIZER_SOURCE = '__OTIMIZADOR__'; // preenchido por ferramentas/empacotar.mjs
-  const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido'], ['seguranca', 'Vencer com mais folga'], ['xpPorMinuto', 'Mais XP por minuto']];
+  const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga']];
   const STAT_NAMES = { ad: 'ataque', hp: 'vida', ap: 'habilidade' };
   let worker = null;
   let suggested = null; // últimas sugestões do mapa calculado sozinho, com casas
 
+  const unlock = () => root.querySelectorAll('.calc').forEach((b) => { b.disabled = busy || (b.classList.contains('try') && !suggested); });
+
   function stopOptimizer() {
     worker?.terminate();
     worker = null;
-    root.querySelectorAll('.calc').forEach((b) => { b.disabled = b.classList.contains('try') && !suggested; });
+    unlock();
   }
 
   const describe = (c) => c.nome + ' nv ' + c.nivel + ' (' + c.genes + '%)' +
@@ -866,7 +1103,7 @@
     r.times.forEach((team, i) => {
       const wins = Math.round(team.vitoria * 100);
       list.append(make('div', wins === 100 ? 'on' : 'off',
-        (r.times.length > 1 ? (i + 1) + 'º: ' : '') + 'vence em ' + wins + '% das simulações, rank ' + team.rank + ' de ' + r.maxRank));
+        (r.times.length > 1 ? (i + 1) + 'º: ' : '') + 'vence em ' + wins + '% das simulações, rank ' + team.rank + ' de ' + r.maxRank + (team.ticks ? ', ' + team.ticks + ' ticks' : '')));
       team.criaturas.forEach((c, j) => list.append(make('div', 'unit', (j + 1) + '. ' + describe(c) + (team.casas ? ', casa ' + team.casas[j] : ''))));
       if (team.presas) list.append(make('div', 'off', 'Corredor: ' + team.presas + ' criatura(s) não alcançam o inimigo. O cálculo está otimista.'));
       list.append(make('div', 'test'));
@@ -909,6 +1146,65 @@
     refresh();
   }
 
+  // Mapa atual: usa o motor do jogo. Se ele não existir nesta versão do jogo, cai na estimativa antiga.
+  async function searchCurrent(goal, list, status) {
+    const s = readState();
+    const room = roomNow();
+    if (!s?.map || !room) { log('Escolha um mapa no jogo antes.', 'warn'); return false; }
+    if (busy) { log('Aguarde: outra tarefa está em andamento.', 'warn'); return false; }
+    try { engine(); } catch (error) {
+      log('Motor de batalha do jogo indisponível. Usando a estimativa.', 'warn');
+      calculate(s.map, goal, list, status);
+      return false;
+    }
+    stopOptimizer();
+    suggested = null;
+    list.replaceChildren();
+    root.querySelectorAll('.calc').forEach((b) => { b.disabled = true; });
+    let shown = -1;
+    const ok = await runTask('Melhor time', async (mine) => {
+      const r = await searchTeams(room.id, goal, (percent, fights) => {
+        if (percent === shown) return;
+        shown = percent;
+        status.textContent = 'Lutando em memória... ' + percent + '% (' + fights + ' batalhas)';
+      }, mine);
+      suggested = { map: s.map, teams: r.teams };
+      showTeams(list, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === 'multi' });
+      status.textContent = 'Pronto: ' + r.fights + ' batalhas no motor do jogo.';
+      log('Melhor time, ' + s.map + ': vence ' + Math.round(r.teams[0].vitoria * 100) + '%.', r.teams[0].vitoria > 0 ? 'good' : 'warn');
+    });
+    if (!ok) status.textContent = 'Cálculo interrompido.';
+    unlock();
+    return ok;
+  }
+
+  // Põe o time no mapa, como o botão Autoconfigurar do jogo. Não começa a batalha.
+  function useTeam(team, mode) {
+    const s = readState();
+    if (!s || s.fighting || sessionActive(s) || run.phase !== 'idle' || testing) { log('Termine a batalha atual antes.', 'warn'); return false; }
+    if (s.map !== suggested?.map) { log('Volte para o mapa do cálculo antes de usar o time.', 'warn'); return false; }
+    try {
+      if (s.mode !== mode) globalThis.state.board.send({ type: 'setPlayMode', mode });
+      setupTeam(team);
+    } catch (error) { log('Usar o time: ' + (error instanceof Halt ? error.message : 'erro inesperado.'), 'bad'); return false; }
+    log('Time colocado no mapa: ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good');
+    return true;
+  }
+
+  async function farmBoosted() {
+    const s = readState();
+    if (busy || run.phase !== 'idle' || !s || s.fighting || sessionActive(s)) return log('Termine o que está em andamento antes.', 'warn');
+    if (!goToBoosted()) return;
+    const mine = epoch;
+    const ui = openTeams('velocidade');
+    if (!(await searchCurrent('velocidade', ui.list, ui.status)) || mine !== epoch) return;
+    const team = suggested.teams[0];
+    if (team.vitoria < 0.9) return log('Nenhum time vence o boosted com segurança (melhor: ' + Math.round(team.vitoria * 100) + '%). Não vou gastar stamina.', 'warn');
+    if (!useTeam(team, 'autoplay')) return;
+    await sleep(800); // deixa a tela do jogo acompanhar
+    if (mine === epoch) startBattle();
+  }
+
   async function trySandbox(list, status) {
     if (!suggested) return log('Calcule o mapa atual antes de testar.', 'warn');
     const { map, teams } = suggested;
@@ -919,11 +1215,12 @@
     status.textContent = 'Testando no sandbox. Não gasta stamina. STOP interrompe.';
     const report = (i, text, all) => { lines[i].textContent = 'Sandbox: ' + text; lines[i].className = 'test ' + (all ? 'on' : 'off'); };
     const ok = await runTask('Teste no sandbox', (mine) => testTeams(map, teams, report, mine));
-    buttons.forEach((b) => { b.disabled = false; });
+    unlock();
     status.textContent = ok ? 'Teste terminado. Seu mapa voltou como estava.' : 'Teste interrompido. Veja o log.';
   }
 
-  function openTeams() {
+  function openTeams(initialGoal) {
+    const ui = {};
     if (testing) return log('Aguarde o fim do teste no sandbox.', 'warn');
     suggested = null;
     openPanel('team', 'Melhor time', (body) => {
@@ -931,22 +1228,24 @@
       const goal = make('select');
       for (const [value, label] of GOALS) { const o = make('option', '', label); o.value = value; goal.append(o); }
       row.append(goal);
+      if (typeof initialGoal === 'string') goal.value = initialGoal;
       const status = make('p', '', 'Usa suas criaturas e todos os seus itens, até os já equipados.');
       const list = make('div', 'list teams');
+      Object.assign(ui, { list, status });
       const end = make('div', 'end');
       const tryIt = make('button', 'btn calc try', 'Testar no sandbox', () => trySandbox(list, status));
       tryIt.disabled = true;
+      const use = make('button', 'btn calc try', 'Usar o 1º', () => useTeam(suggested.teams[0], 'manual'));
+      use.disabled = true;
       end.append(
+        use,
         tryIt,
         make('button', 'btn calc', 'Todos os mapas', () => calculate(null, goal.value, list, status)),
-        make('button', 'btn calc', 'Mapa atual', () => {
-          const map = readState()?.map;
-          if (!map) return log('Escolha um mapa no jogo antes.', 'warn');
-          calculate(map, goal.value, list, status);
-        })
+        make('button', 'btn calc', 'Mapa atual', () => searchCurrent(goal.value, list, status))
       );
-      body.append(row, status, list, make('p', 'off', 'Estimativa: não considera as habilidades nem a posição no mapa. O teste faz ' + TEST_RUNS + ' batalhas por time no sandbox.'), end);
+      body.append(row, status, list, make('p', 'off', 'Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição.'), end);
     }, stopOptimizer);
+    return ui;
   }
 
   function showStatus() {
@@ -990,11 +1289,12 @@
         ['Venda...', () => openSettings('sell', 'Venda',
           'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada.',
           ['sellNever', 'Nunca vender'])],
-        ['Batalha...', () => openSettings('battle', 'Batalha')]
+        ['Batalha...', () => openSettings('battle', 'Batalha')],
+        ['Melhor time...', () => openSettings('team', 'Melhor time', 'Mais tempo acha times melhores.')]
       ]]
     ],
     Tools: () => [
-      ['Melhor time...', openTeams],
+      ['Melhor time...', () => openTeams()],
       null,
       ['Iniciar batalha', startBattle],
       null,
@@ -1003,7 +1303,7 @@
       ['Usar pergaminhos...', askScrolls],
       ['Vender criaturas...', askSell]
     ],
-    Map: () => [['Ir para o mapa boosted', goToBoosted]],
+    Map: () => [['Ir para o mapa boosted', goToBoosted], ['Farmar o boosted com o melhor time', farmBoosted]],
     Help: () => [
       ['Sobre', () => openPanel('about', 'Sobre', (body) => {
         body.append(
