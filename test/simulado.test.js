@@ -448,7 +448,7 @@ test('venda automática: espécie no tier 4 vende as novas; nas outras, guarda a
   await h.page.waitForFunction(() => game.calls.length >= 2, null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['ratNovo', 'ursoCinza']);
 }, { sellBelow: 60, protectGenes: 90 });
 test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: { summonScroll4: 1, summonScroll5: 2 } } }, async (h) => {
-  await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 39) m.push(mon('x' + m.length, 2, 10)); });
+  await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 37) m.push(mon('x' + m.length, 2, 10)); });
   await h.menu('Options', 'Abrir pergaminhos (Exceptional)'); await h.says('Pergaminho Exceptional: Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);
 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
