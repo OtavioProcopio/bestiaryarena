@@ -1031,7 +1031,7 @@
     const s = readState();
     if (!roomId || !s) return log('Mapa boosted não encontrado.', 'bad');
     if (s.fighting || sessionActive(s) || run.phase !== 'idle' || testing) return log('Termine a batalha atual antes de trocar de mapa.', 'warn');
-    globalThis.state.board.send({ type: 'selectRoomById', roomId });
+    if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: 'selectRoomById', roomId }); // reabrir o mesmo mapa tiraria seu time
     log('Mapa boosted: ' + (globalThis.state.utils?.ROOM_NAME?.[roomId] ?? roomId) + '.', 'good');
     return true;
   }
