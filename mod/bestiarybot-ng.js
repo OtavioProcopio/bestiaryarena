@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.8.3';
+  const VERSION = '0.8.4';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -65,6 +65,7 @@
     ],
     master: [
       ['masterChance', 'Só treinar onde vence pelo menos (%)', 85, 10, 100],
+      ['copyChance', 'Para juntar cópias, aceitar a partir de (%)', 60, 10, 100],
       ['masterBattles', 'Máximo de batalhas por ativação', 60, 1, 1000]
     ],
     team: [
@@ -1754,7 +1755,7 @@
       const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same || !forExp ? 1 : 4)));
       const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, must: forExp ? m : null });
       if (!teams.length) continue;
-      if (percentOf(teams[0]) >= cfg.masterChance) return { room, team: teams[0], forExp };
+      if (percentOf(teams[0]) >= (forExp ? cfg.masterChance : cfg.copyChance)) return { room, team: teams[0], forExp };
       if (!closest || teams[0].vitoria > closest.vitoria) closest = { ...teams[0], name: roomName(room.id) };
     }
     throw new Stuck('Nenhum time vence com segurança para ' + (forExp ? 'treinar ' : 'juntar cópias de ') + name +
