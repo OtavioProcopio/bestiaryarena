@@ -3,7 +3,7 @@ import { Halt } from '../nucleo/erros.js';
 import { button, confirmAction, face, make, openPanel, tabs, windows } from './base.js';
 import { genesOf, player } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { runTask } from '../nucleo/tarefas.js';
+import { launch } from '../objetivos/objetivos.js';
 import { evolveStep } from '../roteiro/evoluir.js';
 import { accountStage, ranking, sequence } from '../treino/ranking.js';
 
@@ -41,7 +41,7 @@ export function openRanking() {
         const step = evolveStep(x);
         const go = step.action && button('btn', null, step.action.label, () => {
           const { run, text, lines, label } = step.action;
-          const start = () => runTask(step.title, (epoch) => run(epoch, (t) => { status.textContent = t; })).then(() => { if (windows.ranking) openRanking(); });
+          const start = () => launch(x.plan ? 'masterizar' : 'farmar', { name: step.title, run: (say, epoch) => run(epoch, say) }).then(() => { if (windows.ranking) openRanking(); });
           if (text) confirmAction(step.title, text, lines, label, start); else start();
         });
         box.append(row(x, x.plan ? genesOf(x.plan.m) : 0, [make('b', '', (i + 1) + '. ' + step.title), make('p', '', 'Força ' + x.power + ', nº ' + x.place + ' do ranking. ' + step.why)], go));

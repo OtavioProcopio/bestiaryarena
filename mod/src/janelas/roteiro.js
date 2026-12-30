@@ -2,19 +2,18 @@
 import { GENE_NAMES } from '../nucleo/constantes.js';
 import { setAuto } from '../automaticos.js';
 import { closeWindow, button, confirmAction, face, ico, make, openPanel, windows } from './base.js';
-import { askClear } from './confirmacoes.js';
+import { openGoal, openMastery } from './batalhar.js';
 import { openDice } from './dados-stats.js';
-import { openGroup } from './grupo.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
-import { openMastery } from './maestria.js';
 import { openRanking } from './ranking.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
 import { genesOf, hasFlagB, player, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { runQuick, runTask } from '../nucleo/tarefas.js';
+import { runQuick } from '../nucleo/tarefas.js';
+import { launch } from '../objetivos/objetivos.js';
 import { awakenList, sealedFor, usableRunes, useRunes } from '../roteiro/despertar.js';
 import { UPGRADES, buyUpgrade, missingUpgrades } from '../roteiro/loja.js';
 import { nextSteps } from '../roteiro/passos.js';
@@ -26,7 +25,7 @@ const reading = (name, fn) => {
     return null;
   }
 };
-const OPEN = { ranking: () => openRanking(), maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
+const OPEN = { ranking: () => openRanking(), maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: () => openGoal('upar'), items: openItems, clear: () => openGoal('zerar'), dice: () => openDice() };
 
 function card(icon, title, why, action) {
   const row = make('div', 'step');
@@ -51,7 +50,7 @@ export function openPlan() {
       if (s.action) act = button('btn', null, s.action.label, () => {
         const { long, run, text, lines } = s.action;
         const start = () => (long
-          ? runTask(s.title, (mine) => run(mine, (t) => { status.textContent = t; }))
+          ? launch(s.id === 'evoluir' ? 'masterizar' : 'farmar', { name: s.title, run: (say, mine) => run(mine, say) })
           : runQuick(s.title, (mine) => run(mine))).then(again);
         if (text) confirmAction(s.title, text, lines, s.action.label, start); else start();
       });

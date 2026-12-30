@@ -7,7 +7,7 @@ import { auto } from '../nucleo/estado.js';
 import { log } from '../nucleo/registro.js';
 
 // Uma janela só para tudo: cada parte do bot é uma aba. Nada muda antes de Salvar.
-export const SECTIONS = [
+const SECTIONS = [
   ['potion', 'stamina3', 'Poções', 'Usa primeiro as menores.', null, 'potion'],
   ['fuse', 'summonscroll3', 'Juntar pergaminhos', 'Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).', null, 'fuse'],
   ['scroll', 'summonscroll1', 'Usar pergaminhos', 'Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.', ['scrollWanted', 'Parar se sair'], 'open'],

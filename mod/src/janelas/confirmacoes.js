@@ -1,13 +1,12 @@
-// Confirmações de venda, pergaminhos e fases.
-import { clearRooms, pendingRooms } from '../batalha/fases.js';
+// Confirmações de venda e pergaminhos.
 import { fuseScrolls, hasGenie, planFusions, useScrolls } from '../inventario/pergaminhos.js';
 import { herdNeeds, sellCreatures, sellable } from '../inventario/venda.js';
 import { confirmAction, creatureLine } from './base.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { API_GAP_MS, SCROLL_NAMES } from '../nucleo/constantes.js';
-import { daycareKnown, genesOf, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
+import { daycareKnown, genesOf, speciesName, stock } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { runQuick, runTask } from '../nucleo/tarefas.js';
+import { runQuick } from '../nucleo/tarefas.js';
 
 export function askSell() {
   const { keep, mastered } = herdNeeds();
@@ -41,12 +40,4 @@ export function askScrolls() {
   confirmAction('Usar pergaminhos',
     'Usar até ' + amount + ' ' + SCROLL_NAMES[cfg.scrollTier] + '? Para antes se sair um shiny' + (splitNames(cfg.scrollWanted).length ? ' ou uma criatura procurada' : '') + '.',
     [], 'Usar', () => runQuick('Pergaminhos', useScrolls));
-}
-
-export function askClear() {
-  if (!player()) return log('Estado do jogo indisponível.', 'bad');
-  const rooms = pendingRooms();
-  if (!rooms.length) return log('Nenhuma fase aberta por zerar. Raids e mapas de vários andares ficam de fora.', 'warn');
-  confirmAction('Zerar fases', 'Para cada fase, acho um time no motor do jogo e luto de verdade se a chance for de ' + cfg.clearChance + '% ou mais. Gasta stamina. As próximas vão abrindo.',
-    rooms.map((x) => roomName(x.id) + ' - ' + x.staminaCost + ' de stamina'), 'Começar', () => runTask('Zerar fases', clearRooms));
 }

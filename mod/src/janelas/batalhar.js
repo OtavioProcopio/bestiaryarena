@@ -1,0 +1,145 @@
+// "Batalhar para...": uma tela por objetivo, com pouca coisa para escolher e o resto em "Mais opções".
+import { lastRoom } from '../batalha/memoria.js';
+import { pendingRooms } from '../batalha/fases.js';
+import { button, closeWindow, creatureLine, make, openPanel, tabs } from './base.js';
+import { openSettings } from './configuracoes.js';
+import { openStart } from './iniciar.js';
+import { masterForm } from './maestria.js';
+import { CHOICES, FIELDS, cfg, saveConfig } from '../nucleo/config.js';
+import { YES_NO } from '../nucleo/constantes.js';
+import { Halt } from '../nucleo/erros.js';
+import { player, roomName } from '../nucleo/jogo.js';
+import { log } from '../nucleo/registro.js';
+import { FARM, begin, farmChoices, farmText, helpers, setHelper } from '../objetivos/objetivos.js';
+import { groupOrder } from '../treino/grupo.js';
+import { masteryList, title } from '../treino/maestria.js';
+
+export const GOALS = [
+  ['upar', 'creature', 'Upar', 'Mais XP para várias'],
+  ['masterizar', 'star-tier-4', 'Masterizar', 'Uma criatura até o máximo'],
+  ['farmar', 'goldpile', 'Farmar', 'Criatura, item, gold ou poeira'],
+  ['zerar', 'map', 'Zerar mapas', 'Vencer as fases que faltam']
+];
+const HELP = { potion: 'Beber poção', sell: 'Vender as fracas', evolve: 'Subir tier e consumir cópias', fuse: 'Juntar pergaminhos', care: 'Cuidar da creche' };
+const MORE = {
+  upar: ['masterBattles', 'masterChance'], masterizar: ['masterBattles', 'masterChance', 'copyChance', 'diceMax', 'diceCopyTier'],
+  farmar: ['masterBattles', 'copyChance'], zerar: ['clearBattles', 'clearChance', 'clearTries']
+};
+const SETTINGS = { upar: 'master', masterizar: 'master', farmar: 'battle', zerar: 'clear' };
+
+// Um campo de Configurações que vale na hora em que você muda.
+function field(key) {
+  const [, label, fallback, min, max] = Object.values(FIELDS).flat().find(([name]) => name === key);
+  const row = make('label', 'row');
+  const choices = CHOICES[key];
+  const input = make(choices ? 'select' : 'input');
+  if (choices) for (let n = min; n <= max; n++) { const o = make('option', '', choices === YES_NO ? choices[n] : n + ' - ' + choices[n]); o.value = n; input.append(o); }
+  else Object.assign(input, { type: 'number', min, max });
+  input.name = key;
+  input.value = cfg[key];
+  input.title = 'De ' + min + ' a ' + max + '. Padrão: ' + fallback + '.';
+  input.addEventListener('change', () => {
+    const n = Number(input.value);
+    const ok = input.value !== '' && Number.isInteger(n) && n >= min && n <= max;
+    input.setAttribute('aria-invalid', String(!ok));
+    if (!ok) return log('Valor fora do permitido (de ' + min + ' a ' + max + ').', 'bad');
+    cfg[key] = n;
+    saveConfig();
+  });
+  row.append(make('span', '', label), input);
+  return row;
+}
+
+// Cada tela devolve { nodes, more?, goal() }: goal devolve o objetivo pronto para começar, ou null se falta escolher.
+const FORMS = {
+  upar() {
+    const order = groupOrder();
+    if (!order.length) throw new Halt('Todas as criaturas estão no nível máximo do tier delas.');
+    const box = make('div', 'list teams');
+    box.append(make('div', 'head', order.length + ' precisam de XP'), ...order.map(({ x, why }) => creatureLine(x.m, title(x) + ': ' + why)));
+    const last = lastRoom('grupo');
+    return {
+      nodes: [make('p', '', 'Todas do time ganham a XP inteira da batalha. Escolho o mapa e o time que mais rendem e troco quem chega ao máximo.' + (last ? ' Começo na hora pelo último treino, em ' + roomName(last) + '.' : '')), box],
+      goal: () => ({ kind: 'upar' })
+    };
+  },
+  masterizar: (selected) => masterForm(selected),
+  farmar(first) {
+    const area = make('div');
+    const info = make('p', 'here');
+    let what = FARM[first] ? first : FARM[cfg.farmWhat] ? cfg.farmWhat : 'criatura';
+    const picked = () => ({ kind: 'farmar', what, id: what === 'criatura' ? cfg.farmCreature : what === 'item' ? cfg.farmItem : null, amount: cfg.farmCount });
+    const show = () => { info.textContent = farmText(picked()); saveConfig(); };
+    const { bar, pick } = tabs(Object.entries(FARM).map(([key, x]) => [key, x.icon, x.name]), (key) => {
+      what = cfg.farmWhat = key;
+      area.replaceChildren();
+      if (FARM[key].counted) {
+        const slot = key === 'item' ? 'farmItem' : 'farmCreature';
+        const list = farmChoices(key);
+        if (!list.some((x) => x.id === cfg[slot])) cfg[slot] = (key === 'criatura' && masteryList().find((x) => x.missing && list.some((c) => c.id === x.m.gameId))?.m.gameId) || list[0]?.id || 0;
+        const row = make('label', 'row');
+        const select = make('select', 'pick');
+        for (const x of list) { const o = make('option', '', x.name); o.value = x.id; select.append(o); }
+        select.value = cfg[slot];
+        select.addEventListener('change', () => { cfg[slot] = Number(select.value); show(); });
+        row.append(make('span', '', key === 'item' ? 'Qual item' : 'Qual criatura'), select);
+        const many = make('label', 'row');
+        const count = make('input');
+        Object.assign(count, { type: 'number', min: 1, max: 99, value: cfg.farmCount, name: 'farmCount' });
+        count.addEventListener('change', () => { cfg.farmCount = Math.max(1, Math.min(99, Math.round(Number(count.value)) || 1)); count.value = cfg.farmCount; show(); });
+        many.append(make('span', '', 'Quantas'), count);
+        area.append(row, many);
+      }
+      show();
+    });
+    bar.classList.add('wrap');
+    pick(what);
+    return {
+      nodes: [bar, area, info],
+      more: [button('btn', 'fight', 'Lutar no mapa aberto no jogo', openStart)],
+      goal: () => {
+        const goal = picked();
+        if (what !== 'task' && FARM[what].spots(goal.id).length) return goal;
+        if (what === 'task' && FARM.task.spots().length) return goal;
+        log('Farmar: ' + farmText(goal), 'warn');
+        return null;
+      }
+    };
+  },
+  zerar() {
+    const rooms = pendingRooms();
+    if (!rooms.length) throw new Halt('Nenhuma fase aberta por zerar. Raids e mapas de vários andares ficam de fora.');
+    const box = make('div', 'list');
+    box.append(make('div', 'head', rooms.length + ' por zerar'), ...rooms.map((x) => make('div', '', roomName(x.id) + ': ' + x.staminaCost + ' de stamina')));
+    return { nodes: [make('p', '', 'Acho um time para cada fase e luto se a chance for de ' + cfg.clearChance + '% ou mais. As próximas vão abrindo.'), box], goal: () => ({ kind: 'zerar' }) };
+  }
+};
+
+export function openGoal(kind, choice) {
+  if (!player()) return log('Estado do jogo indisponível.', 'bad');
+  const [, , name] = GOALS.find(([key]) => key === kind);
+  let form;
+  try { form = FORMS[kind](choice); } catch (error) {
+    if (!(error instanceof Halt)) console.error('[BestiaryBot NG]', error);
+    return log(name + ': ' + (error instanceof Halt ? error.message : 'não consegui ler a sua conta.'), 'warn');
+  }
+  const win = openPanel('goal', name, (body) => {
+    const chips = make('div', 'chips');
+    for (const [key, on] of helpers(kind)) {
+      const chip = make('label', 'chip');
+      const box = make('input');
+      Object.assign(box, { type: 'checkbox', checked: on, name: 'ligar-' + key });
+      box.addEventListener('change', () => { setHelper(key, box.checked); saveConfig(); });
+      chip.append(box, HELP[key]);
+      chips.append(chip);
+    }
+    const more = make('details', 'more');
+    const sum = make('summary', '', 'Mais opções');
+    more.append(sum, ...(form.more ?? []), ...MORE[kind].map(field), button('btn', 'upgrades', 'Todas as configurações', () => openSettings(SETTINGS[kind])));
+    const end = make('div', 'end stick');
+    end.append(button('btn go wide', 'fight', 'Começar', () => { const goal = form.goal(); if (!goal) return; closeWindow('goal'); begin(goal); }));
+    body.append(...form.nodes, make('p', 'label', 'Ligo sozinho e volto ao normal no fim'), chips, more, end);
+  });
+  win.reopen = (id) => openGoal(kind, id);
+}
+export const openMastery = (id) => openGoal('masterizar', id);

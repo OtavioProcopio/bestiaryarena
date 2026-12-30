@@ -1,4 +1,4 @@
-// Treino de uma criatura até a meta ou até o máximo.
+// Treino de uma criatura até o máximo.
 import { Halt, Stuck } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
@@ -93,7 +93,7 @@ async function beginTraining(id, { room, team, forExp, same, along }, status, mi
   gotoRoom(room.id);
   placeTeam(team, 'autoplay');
   const others = along.length ? ' As outras vagas treinam ' + along.join(', ') + '.' : '';
-  log((forExp ? 'Treinando ' + name : 'Caçando cópias de ' + name) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%)' + (forExp && same ? ', onde ela também cai' : '') + '.' + (forExp && latest.missing && copyTiers().length ? ' Dados só depois do nível ' + latest.cap + ', para fechar as ' + latest.missing + ' cópias ' + RARITY_NAMES[latest.rarity] + 's que faltarem.' : '') +
+  log((forExp ? 'Treinando ' + name : 'Caçando cópias de ' + name) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%)' + (forExp && same ? ', onde ela também cai' : '') + '.' + (forExp && latest.missing && copyTiers().length ? ' Dados só depois do nível ' + latest.cap + ', para fechar as ' + latest.missing + ' cópia(s) ' + RARITY_NAMES[latest.rarity] + ' que faltarem.' : '') +
     (forExp ? '' : ' Ela já está no nível ' + latest.cap + ', o máximo do tier, e não ganharia XP agora.') + others, 'good');
   status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
   estado.doing = 'treino de ' + name + ' em ' + roomName(room.id);
@@ -104,13 +104,6 @@ async function beginTraining(id, { room, team, forExp, same, along }, status, mi
     return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);
   }, max);
   return true;
-}
-
-export async function train(id, status, mine) {
-  const plan = planOf(id);
-  if (!plan) throw new Halt('Criatura não encontrada.');
-  if (plan.ready || plan.done) throw new Halt(speciesName(plan.m) + ' ' + missingText(plan) + '. Não precisa treinar.');
-  if (!(await beginTraining(id, await pickTraining(plan, status, mine), status, mine))) throw new Halt(speciesName(plan.m) + ' já chegou na meta: ' + missingText(planOf(id)) + '.');
 }
 
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.

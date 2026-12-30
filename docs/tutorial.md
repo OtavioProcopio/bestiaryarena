@@ -1,0 +1,76 @@
+# Tutorial do BestiaryBot NG
+
+As criaturas e os números dos prints são inventados. Para instalar, veja o [README](../README.md#instalar).
+
+## 1. Escolha para que batalhar
+
+![Tela inicial](tutorial/inicio.jpg)
+
+Tudo começa desligado. Os quatro botões grandes são os objetivos. Embaixo ficam o que fazer agora (**Roteiro**), a ordem das criaturas (**Melhores**), os **Automáticos** e o **Histórico**.
+
+A linha de baixo mostra stamina, vagas no bestiário, pergaminhos, poções, gold e o mapa aberto.
+
+## 2. Upar: XP para várias criaturas
+
+![Upar](tutorial/upar.jpg)
+
+A lista mostra quem ainda ganha XP e em que ordem entra no time. É só clicar em **Começar**: o bot escolhe o mapa e o time, e troca quem chega ao máximo. Da segunda vez em diante, ele começa pelo último treino, sem calcular tudo de novo.
+
+## 3. Masterizar: uma criatura até o máximo
+
+![Masterizar](tutorial/masterizar.jpg)
+
+1. Escolha a criatura. As quatro de cima são as mais perto de evoluir. Em **Qual** também dá para pedir todas, uma depois da outra.
+2. O quadro mostra o caminho tier por tier: XP que falta e cópias de cada cor.
+3. Escolha **Com dados** ou **Sem dados**. Cada opção diz quanto deve custar.
+4. **Começar.** O bot treina, caça as cópias e sobe o tier. Os dados só entram no fim de cada tier, para fechar as cópias da cor pedida.
+
+> As cópias são consumidas sem perguntar de novo. Trave no jogo as que você não quer perder.
+
+## 4. Farmar
+
+![Farmar](tutorial/farmar.jpg)
+
+Escolha o que buscar. Para criatura e item, diga quantos: o bot para sozinho quando conseguir. O quadro mostra o melhor mapa e a stamina média.
+
+## 5. Zerar mapas
+
+![Zerar mapas](tutorial/zerar.jpg)
+
+O bot acha um time para cada fase aberta que falta e luta. As que ele não consegue vencer são puladas sem gastar stamina. Em **Batalhar > Meus mapas**, **O que falta** diz o que melhorar para vencer.
+
+## 6. O que ele liga sozinho
+
+Toda tela de objetivo mostra o que será ligado: poção, venda, subir tier, pergaminhos e creche. Desmarque o que não quiser, e ele lembra. No fim, tudo volta ao que estava.
+
+Limites e chances mínimas ficam em **Mais opções**:
+
+![Mais opções](tutorial/mais-opcoes.jpg)
+
+## 7. Enquanto roda
+
+![Andamento](tutorial/rodando.jpg)
+
+A janela mostra o que está fazendo, o que falta e o que já gastou. O texto embaixo conta cada batalha, venda e cópia consumida.
+
+**STOP** para o objetivo e mantém o que você já tinha ligado antes. Outro **STOP** desliga tudo.
+
+## 8. Automáticos por conta própria
+
+![Automáticos](tutorial/automaticos.jpg)
+
+Servem para quando você joga por conta própria. O botão ao lado de cada um abre os ajustes dele.
+
+## 9. Roteiro
+
+![Roteiro](tutorial/roteiro.jpg)
+
+O que mais vale a pena na conta agora, em ordem. O que gasta algo sem volta mostra antes o que será gasto.
+
+## No celular
+
+| Início | Masterizar | Rodando |
+| --- | --- | --- |
+| ![Início no celular](tutorial/celular-inicio.jpg) | ![Masterizar no celular](tutorial/celular-masterizar.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) |
+
+O bot começa recolhido embaixo: o **+** abre e o **–** recolhe, sempre com o STOP à mão. O jogo precisa ficar aberto na tela.

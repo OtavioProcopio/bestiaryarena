@@ -30,3 +30,5 @@ export async function recall(key, min, mine) {
   const rated = await rateTeam(room.id, team, mine, FINAL_SEEDS);
   return percentOf(rated) >= min ? { room, team: rated, sign: x.sign, info: x.info } : null;
 }
+// Em que mapa este treino vai começar, se já houver conta guardada.
+export const lastRoom = (key) => load()[key]?.roomId ?? null;

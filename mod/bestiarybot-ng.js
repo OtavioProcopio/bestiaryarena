@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.19.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.20.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -62,10 +62,10 @@
   });
 
   // mod/src/nucleo/constantes.js
-  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
+  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.19.0";
+      VERSION = "0.20.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -87,6 +87,7 @@
       RUNE_NAMES = { runeAvarice: "runa Avarenta", runeBlank: "runa em branco", runeHp: "runa de vida", runeAd: "runa de ataque", runeAp: "runa de habilidade", runeAr: "runa de armadura", runeMr: "runa de resist. mágica", xmasTokens: "tokens de Natal" };
       STAT_NAMES = { ad: "ataque", hp: "vida", ap: "habilidade" };
       RARITY_NAMES = ["", "cinza", "verde", "azul", "roxa", "amarela"];
+      RARITY_MANY = ["", "cinzas", "verdes", "azuis", "roxas", "amarelas"];
       RARITY_FROM = [0, 40, 50, 60, 70, 80];
     }
   });
@@ -742,10 +743,10 @@
       const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
       if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place2.tiles.includes(x.tile))) await consider(team);
     }
-    const begin = Date.now();
+    const begin2 = Date.now();
     const limit = seconds * 1e3;
-    while (Date.now() - begin < limit && !(quick && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place2.maxTeam) : 1e3))) {
-      const wild = !best.length || Math.random() < (Date.now() - begin < limit / 5 ? 0.6 : 0.08);
+    while (Date.now() - begin2 < limit && !(quick && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place2.maxTeam) : 1e3))) {
+      const wild = !best.length || Math.random() < (Date.now() - begin2 < limit / 5 ? 0.6 : 0.08);
       const team = wild ? Array.from({ length: Math.min(place2.maxTeam, creatures.length) }, (_, i) => must && !i ? { ...fresh(), m: must } : fresh()) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
       await consider(team);
       if (performance.now() > sliceEnd) {
@@ -753,7 +754,7 @@
         checkEpoch(mine);
         sliceEnd = performance.now() + 12;
       }
-      onProgress(Math.min(99, Math.round((Date.now() - begin) / limit * 100)), fights);
+      onProgress(Math.min(99, Math.round((Date.now() - begin2) / limit * 100)), fights);
     }
     const finalSeeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
     const checked = [];
@@ -1084,12 +1085,12 @@
   async function stopBattle(reason) {
     if (run.phase === "stopping") return;
     run.phase = "stopping";
-    const begin = Date.now();
+    const begin2 = Date.now();
     let clicked = false;
-    while (Date.now() - begin < WAIT_MS) {
+    while (Date.now() - begin2 < WAIT_MS) {
       const s = readState();
       if (s && s.mode !== "autoplay") return endBattle(reason + (s.fighting ? " A batalha atual termina sozinha." : ""), "warn");
-      if (s && !sessionActive(s) && (clicked || Date.now() - begin > 1500)) return endBattle(reason, "warn");
+      if (s && !sessionActive(s) && (clicked || Date.now() - begin2 > 1500)) return endBattle(reason, "warn");
       if (s && sessionActive(s) && !clicked) {
         const pause2 = findPause();
         if (pause2) {
@@ -1737,7 +1738,7 @@
     const rated = await rateTeam(room.id, team, mine, FINAL_SEEDS);
     return percentOf(rated) >= min ? { room, team: rated, sign: x.sign, info: x.info } : null;
   }
-  var KEY, MOST, load, world, setupsOf;
+  var KEY, MOST, load, world, setupsOf, lastRoom;
   var init_memoria = __esm({
     "mod/src/batalha/memoria.js"() {
       init_constantes();
@@ -1754,6 +1755,7 @@
       };
       world = () => [player().equips.length, player().equips.reduce((n, e) => n + (e.tier || 0), 0), openRooms().length, contextOf("daily")?.boostedMap?.roomId ?? ""].join("/");
       setupsOf = (prefix) => Object.entries(load()).filter(([key]) => key.startsWith(prefix)).map(([, x]) => x);
+      lastRoom = (key) => load()[key]?.roomId ?? null;
     }
   });
 
@@ -2179,7 +2181,7 @@
     gotoRoom(room.id);
     placeTeam(team, "autoplay");
     const others = along.length ? " As outras vagas treinam " + along.join(", ") + "." : "";
-    log((forExp ? "Treinando " + name : "Caçando cópias de " + name) + " em " + roomName(room.id) + " (vence " + percentOf(team) + "%)" + (forExp && same2 ? ", onde ela também cai" : "") + "." + (forExp && latest.missing && copyTiers().length ? " Dados só depois do nível " + latest.cap + ", para fechar as " + latest.missing + " cópias " + RARITY_NAMES[latest.rarity] + "s que faltarem." : "") + (forExp ? "" : " Ela já está no nível " + latest.cap + ", o máximo do tier, e não ganharia XP agora.") + others, "good");
+    log((forExp ? "Treinando " + name : "Caçando cópias de " + name) + " em " + roomName(room.id) + " (vence " + percentOf(team) + "%)" + (forExp && same2 ? ", onde ela também cai" : "") + "." + (forExp && latest.missing && copyTiers().length ? " Dados só depois do nível " + latest.cap + ", para fechar as " + latest.missing + " cópia(s) " + RARITY_NAMES[latest.rarity] + " que faltarem." : "") + (forExp ? "" : " Ela já está no nível " + latest.cap + ", o máximo do tier, e não ganharia XP agora.") + others, "good");
     status("Treinando em " + roomName(room.id) + ". STOP pausa.");
     estado.doing = "treino de " + name + " em " + roomName(room.id);
     await readyToFight(room.id, team, mine);
@@ -2190,12 +2192,6 @@
     }, max);
     return true;
   }
-  async function train(id, status, mine) {
-    const plan = planOf(id);
-    if (!plan) throw new Halt("Criatura não encontrada.");
-    if (plan.ready || plan.done) throw new Halt(speciesName(plan.m) + " " + missingText(plan) + ". Não precisa treinar.");
-    if (!await beginTraining(id, await pickTraining(plan, status, mine), status, mine)) throw new Halt(speciesName(plan.m) + " já chegou na meta: " + missingText(planOf(id)) + ".");
-  }
   async function masterFully(id, status, mine) {
     try {
       await masterLoop(id, status, mine);
@@ -2204,19 +2200,19 @@
       estado.diceOver = false;
     }
   }
-  function nextInLine(skipped) {
-    const list = masteryList().filter((x) => !skipped.has(x.m.id));
-    return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
+  function nextInLine(skipped2) {
+    const list = masteryList().filter((x) => !skipped2.has(x.m.id));
+    return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped2.has(x.plan.m.id))?.plan ?? list[0];
   }
   async function masterLoop(id, status, mine) {
-    const skipped = /* @__PURE__ */ new Set();
+    const skipped2 = /* @__PURE__ */ new Set();
     let diceLeft = cfg.diceMax;
     let battles = 0;
     let failed = 0;
     let spot = null;
     for (; ; ) {
       checkEpoch(mine);
-      const plan = id === null ? nextInLine(skipped) : planOf(id);
+      const plan = id === null ? nextInLine(skipped2) : planOf(id);
       if (!plan) throw new Halt(id === null ? "Nenhuma outra criatura tem como avançar agora." : "Criatura não encontrada.");
       const name = speciesName(plan.m);
       if (plan.done) return log(name + " MASTERIZADA: nível " + plan.level + ", tier " + plan.tier + "!", "good");
@@ -2233,12 +2229,12 @@
       if (spot && spot.noDice !== noDice) spot = null;
       estado.diceOver = noDice;
       if (plan.missing && !plan.expLeft && diceCloses(plan, diceLeft)) {
-        const spent = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
-        diceLeft -= spent;
+        const spent2 = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
+        diceLeft -= spent2;
         if (diceLeft <= 0) {
           log("Limite de " + cfg.diceMax + " dados atingido. Daqui em diante só conto cópia que cair na cor certa.", "warn");
         }
-        if (spent) continue;
+        if (spent2) continue;
       }
       if (battles >= cfg.masterBattles) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido. Ainda " + missingText(plan) + ".");
       if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
@@ -2246,7 +2242,7 @@
           spot = { ...await pickTraining(plan, status, mine), id: plan.m.id, noDice };
         } catch (error) {
           if (id !== null || !(error instanceof Stuck)) throw error;
-          skipped.add(plan.m.id);
+          skipped2.add(plan.m.id);
           log("Pulei " + name + ": " + error.message, "warn");
           continue;
         }
@@ -2310,8 +2306,8 @@
     const needy = new Set(learnersNow().map((x) => x.m.id));
     const ids = old.team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
     if (!ids.length) return null;
-    const seen = roomStats().get(old.room.id);
-    return { room: old.room, team: old.team, ids, count: ids.length, seen: !!seen?.wins, xp: seen?.wins ? seen.xpWon / seen.wins : xpLevels(old.room.id) * XP_PER_LEVEL, fresh: old.sign === signNow() };
+    const seen2 = roomStats().get(old.room.id);
+    return { room: old.room, team: old.team, ids, count: ids.length, seen: !!seen2?.wins, xp: seen2?.wins ? seen2.xpWon / seen2.wins : xpLevels(old.room.id) * XP_PER_LEVEL, fresh: old.sign === signNow() };
   }
   async function findGroup(status, mine, before) {
     const best = await pickGroup(status, mine, before);
@@ -2332,9 +2328,9 @@
     const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
     const stats = roomStats();
     const rooms = openRooms().map((room) => {
-      const seen = stats.get(room.id);
-      const xp = seen?.wins ? seen.xpWon / seen.wins : xpLevels(room.id) * XP_PER_LEVEL;
-      return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
+      const seen2 = stats.get(room.id);
+      const xp = seen2?.wins ? seen2.xpWon / seen2.wins : xpLevels(room.id) * XP_PER_LEVEL;
+      return { room, xp, seen: !!seen2?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
     }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
     for (const [i, x] of rooms.entries()) {
@@ -2694,6 +2690,22 @@
     return (await searchTeams(roomId, "velocidade", () => {
     }, mine, { quick: true })).teams[0];
   }
+  async function farmBest({ spots, done, what, status, mine, max }) {
+    await ensureRoom(mine);
+    let closest = null;
+    for (const { room } of spots.slice(0, TRIES)) {
+      status("Procurando um time para " + roomName(room.id) + "...");
+      estado.doing = what + ": testando " + roomName(room.id);
+      const team = await knownTeam(room.id, mine);
+      const chance = team ? percentOf(team) : 0;
+      if (chance >= cfg.copyChance) {
+        log(what[0].toUpperCase() + what.slice(1) + " em " + roomName(room.id) + " (vence " + chance + "%): " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
+        return fightUntil({ room, team, done, what, status, mine, max });
+      }
+      if (!closest || chance > closest.chance) closest = { chance, name: roomName(room.id) };
+    }
+    throw new Halt(closest ? "O melhor time vence só " + closest.chance + "% em " + closest.name + " e o mínimo é " + cfg.copyChance + "%. Não vou gastar stamina." : "Nenhum mapa aberto dá isto hoje.");
+  }
   async function fightUntil({ room, team, done, what, status, mine, max = Infinity }) {
     if (!team) {
       await ensureRoom(mine);
@@ -2723,7 +2735,7 @@
     }
     return battles;
   }
-  var KNOWN_GOOD;
+  var TRIES, KNOWN_GOOD;
   var init_farmar = __esm({
     "mod/src/batalha/farmar.js"() {
       init_erros();
@@ -2736,6 +2748,7 @@
       init_estado();
       init_jogo();
       init_registro();
+      TRIES = 6;
       KNOWN_GOOD = 90;
     }
   });
@@ -3124,13 +3137,13 @@
     setRolled(key === "main" && !!cfg.rolled);
     return win;
   }
-  function openPanel(key, title2, build, onClosed) {
+  function openPanel(key, title2, build2, onClosed) {
     const win = openWindow(key, title2, () => {
       onClosed?.();
       closeWindow(key);
     });
     const body = make("div", "body");
-    build(body);
+    build2(body);
     win.appendChild(body);
     beside(win);
     return win;
@@ -3201,17 +3214,21 @@
   img { image-rendering: pixelated; vertical-align: middle; flex: none; } .ico { width: 14px; height: 14px; object-fit: contain; }
   .face { width: 24px; height: 24px; object-fit: contain; border: 1px solid #7f8bab; border-radius: 2px; background: #3b4256; }
   .face.r1 { border-color: #888; } .face.r2 { border-color: #2f9e3a; } .face.r3 { border-color: #2d6fe0; } .face.r4 { border-color: #9a3fd6; } .face.r5 { border-color: #d9a400; }
-  .main { display: flex; gap: 5px; padding: 6px 6px 2px; }
-  .big { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 30px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 4px; font-size: 12px; font-weight: bold; }
-  .big .ico { width: 18px; height: 18px; } .big:hover, .btn:hover:not(:disabled):not(.stop):not(.go) { border-color: #44527a; background: linear-gradient(#fff, #c6d0e8); }
-  .big.go, .btn.go { color: #fff; background: linear-gradient(#7cc069, #2f7d20); border-color: #1d5212; text-shadow: 0 1px 1px #0008; } .btn.go:disabled { color: #dfeeda; opacity: .6; } .big.go:hover, .btn.go:hover:not(:disabled) { background: linear-gradient(#8fd37b, #37902a); }
-  .big:active, .btn:active:not(:disabled), .tool:active { box-shadow: inset 0 1px 3px #0007; }
-  .tools { display: flex; justify-content: space-between; gap: 5px; padding: 9px 6px 5px; }
-  .group { position: relative; display: flex; gap: 2px; padding: 8px 4px 4px; border: 1px solid #b5b1a9; border-radius: 4px; }
-  .group > span { position: absolute; top: -7px; left: 6px; padding: 0 3px; color: #44527a; background: #ece9e4; font-weight: bold; }
-  .tool { position: relative; display: flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #98a0b5; border-radius: 3px; }
-  .tool:hover { border-color: #44527a; background: linear-gradient(#fff, #c6d0e8); } .tool .ico { width: 16px; height: 16px; }
-  .tool[aria-pressed=true] { background: linear-gradient(#bfe8b4, #7fc46d); border-color: #2c7a1c; box-shadow: inset 0 1px 3px #0005; }
+  .main { padding: 8px 8px 4px; } .label { margin: 0 0 6px; color: #44527a; font-weight: bold; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .side { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; } .side .btn { justify-content: center; }
+  .big { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 4px; text-align: left; }
+  .big .ico { width: 24px; height: 24px; } .big b { display: block; font-size: 13px; font-weight: bold; } .big small { color: #555; } .big:hover, .btn:hover:not(:disabled):not(.stop):not(.go) { border-color: #44527a; background: linear-gradient(#fff, #c6d0e8); }
+  .btn.go { color: #fff; font-weight: bold; background: linear-gradient(#7cc069, #2f7d20); border-color: #1d5212; text-shadow: 0 1px 1px #0008; } .btn.go:disabled { color: #dfeeda; opacity: .6; } .btn.go:hover:not(:disabled) { background: linear-gradient(#8fd37b, #37902a); }
+  .btn.wide { flex: 1; justify-content: center; height: 32px; font-size: 13px; } .big:active, .btn:active:not(:disabled) { box-shadow: inset 0 1px 3px #0007; }
+  .run { min-height: 112px; } .run .hero b { display: block; font-size: 14px; font-weight: bold; } .run .hero .ico { width: 28px; height: 28px; } .run p { margin: 0 0 4px; line-height: 1.4; } .run .hero p { margin: 0; } .run .left { font-weight: bold; } .run .sum { margin: 6px 0; }
+  .stick { position: sticky; bottom: -8px; margin: 0 -8px -8px; padding: 8px; background: #ece9e4; border-top: 1px solid #c5c1b8; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; } .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 12px; cursor: pointer; } .chip:has(input:checked) { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .chip input { margin: 0; }
+  .more { margin-bottom: 4px; border-top: 1px solid #c5c1b8; } .more summary { padding: 6px 0; color: #44527a; cursor: pointer; font-weight: bold; } .more .row span { flex: 1; } .more .btn { margin: 2px 4px 6px 0; }
+  .nears { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; } .nears .near { flex-direction: column; gap: 3px; padding: 5px 2px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; text-align: center; } .nears .near.on { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .nears .face { width: 32px; height: 32px; }
+  .tabs.wrap { display: grid; grid-template-columns: repeat(3, 1fr); } .tabs.wrap button { justify-content: center; }
+  .switches { width: 380px; background: #fff; border: 1px solid #7f8bab; } .switch { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-bottom: 1px solid #e4e1da; } .switch:last-child { border: 0; } .switch > div { flex: 1; } .switch b { display: block; font-weight: bold; } .switch span { color: #555; line-height: 1.35; } .switch > .ico { width: 18px; height: 18px; } .switch > i { width: 26px; }
+  .icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 1px solid #98a0b5; border-radius: 3px; background: linear-gradient(#fff, #d4d2cd); }
+  .toggle { position: relative; width: 36px; height: 20px; flex: none; padding: 0; border: 1px solid #7f8bab; border-radius: 10px; background: #c9c6be; } .toggle::after { content: ''; position: absolute; top: 1px; left: 1px; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; } .toggle[aria-checked=true] { background: linear-gradient(#7cc069, #2f7d20); border-color: #1d5212; } .toggle[aria-checked=true]::after { left: 17px; }
   .gauges { display: flex; gap: 12px; padding: 4px 7px; border-top: 1px solid #fff; background: #e2dfd9; } .gauges span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .gauges > span:last-child { margin-left: auto; } .gauges span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .gauges .bad { color: #b01005; font-weight: bold; }
   .opts { display: flex; min-height: 210px; } .opts nav { display: flex; flex-direction: column; padding: 4px; background: #fff; border-right: 1px solid #b5b1a9; }
   .opts nav button { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 0; border-radius: 3px; background: none; color: #000; text-align: left; white-space: nowrap; }
@@ -3265,7 +3282,6 @@
   .list.rolls { width: 400px; height: 74px; }
   .end { display: flex; justify-content: flex-end; gap: 6px; }
   button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }
-  .tool small { display: none; }
   .list .row { position: sticky; top: -4px; margin: -4px -4px 4px; padding: 5px; background: #e2dfd9; } .list .row .head { font-weight: bold; }
   @media (max-width: 640px) {
     * { font-size: 13px; }
@@ -3273,9 +3289,7 @@
     .win:not(:has(.strip)) { top: 0 !important; }
     .bar { height: 40px; border-radius: 0; } .bar b { font-size: 15px; } .bar button { width: 40px; height: 32px; font-size: 18px; } .bar button + button { margin-left: 6px; }
     .menu > button { flex: 1; padding: 10px 4px; } .drop { min-width: 230px; max-height: 80vh; overflow: auto; } .drop button { padding: 10px 8px 10px 4px; }
-    .main { flex-wrap: wrap; } .big { flex: 1 0 40%; height: 42px; font-size: 14px; }
-    .tools { flex-direction: column; gap: 11px; padding-top: 11px; } .group { flex-wrap: wrap; padding: 10px 4px 4px; gap: 4px; }
-    .tool { flex: 1 0 21%; flex-direction: column; gap: 2px; width: auto; height: 44px; } .tool small { display: block; font-size: 11px; }
+    .big { height: 58px; padding: 0 8px; } .big b { font-size: 15px; } .big small { font-size: 12px; } .side { grid-template-columns: 1fr 1fr; } .switches { width: 100%; } .toggle { width: 50px; height: 28px; border-radius: 14px; } .toggle::after { width: 24px; height: 24px; } .toggle[aria-checked=true]::after { left: 23px; } .icon { width: 40px; height: 34px; } .chip { padding: 8px 10px; border-radius: 18px; } .btn.wide { height: 46px; font-size: 16px; } .more summary { padding: 11px 0; }
     .btn { min-height: 38px; padding: 6px 12px; } .stop { min-width: 84px; justify-content: center; } .strip div { white-space: normal; max-height: 34px; }
     .gauges { flex-wrap: wrap; gap: 4px 12px; } .log { height: 130px; font-size: 12px; } .log div, .log time { font-size: 12px; }
     .body { max-width: none; max-height: calc(100vh - 42px); max-height: calc(100dvh - 42px); } .body p { max-width: none; }
@@ -3490,11 +3504,11 @@
     root.querySelectorAll(".calc").forEach((b) => {
       b.disabled = true;
     });
-    let shown = -1;
+    let shown2 = -1;
     const ok = await runTask("Melhor time", async (mine) => {
       const r = await searchTeams(room.id, goal, (percent, fights) => {
-        if (percent === shown) return;
-        shown = percent;
+        if (percent === shown2) return;
+        shown2 = percent;
         status.textContent = "Lutando em memória... " + percent + "% (" + fights + " batalhas)";
       }, mine);
       suggested = { map: s.map, teams: r.teams };
@@ -3604,157 +3618,6 @@
     }
   });
 
-  // mod/src/janelas/boosted.js
-  function goToBoosted() {
-    const roomId = contextOf("daily")?.boostedMap?.roomId;
-    const s = readState();
-    if (!roomId || !s) return log("Mapa boosted não encontrado.", "bad");
-    if (s.fighting || sessionActive(s) || run.phase !== "idle" || estado.testing) return log("Termine a batalha atual antes de trocar de mapa.", "warn");
-    if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: "selectRoomById", roomId });
-    log("Mapa boosted: " + (globalThis.state.utils?.ROOM_NAME?.[roomId] ?? roomId) + ".", "good");
-    return true;
-  }
-  async function farmBoosted() {
-    const s = readState();
-    if (estado.busy || run.phase !== "idle" || !s || s.fighting || sessionActive(s)) return log("Termine o que está em andamento antes.", "warn");
-    if (!goToBoosted()) return;
-    const mine = estado.epoch;
-    const ui = openTeams("velocidade");
-    if (!await searchCurrent("velocidade", ui.list, ui.status) || mine !== estado.epoch) return;
-    const team = suggested.teams[0];
-    if (team.vitoria < 0.9) return log("Nenhum time vence o boosted com segurança (melhor: " + Math.round(team.vitoria * 100) + "%). Não vou gastar stamina.", "warn");
-    if (!useTeam(team, "autoplay")) return;
-    await sleep(800);
-    if (mine === estado.epoch) startBattle();
-  }
-  var init_boosted = __esm({
-    "mod/src/janelas/boosted.js"() {
-      init_autoplay();
-      init_melhor_time();
-      init_estado();
-      init_jogo();
-      init_registro();
-      init_tarefas();
-    }
-  });
-
-  // mod/src/janelas/configuracoes.js
-  function openSettings(first = "potion") {
-    closeWindow("settings");
-    const win = openWindow("settings", "Configurações");
-    const area = make("div", "opts");
-    const nav = make("nav");
-    const inputs = [];
-    const texts = [];
-    const toggles = [];
-    const pages = {};
-    const show = (key) => {
-      for (const [k, page] of Object.entries(pages)) page.section.hidden = k !== key;
-      for (const [k, page] of Object.entries(pages)) page.tab.setAttribute("aria-selected", String(k === key));
-    };
-    area.append(nav);
-    for (const [key, icon, name, note, textField, autoKey] of SECTIONS) {
-      const section = make("section");
-      const head = make("b");
-      head.append(ico(icon), name);
-      section.append(head);
-      if (note) section.append(make("p", "off", note));
-      if (autoKey) {
-        const row2 = make("label", "row");
-        const box = make("input");
-        Object.assign(box, { type: "checkbox", checked: auto[autoKey], name: "auto-" + autoKey });
-        row2.append(make("span", "", AUTO_NAMES[autoKey] + " ligada"), box);
-        section.append(row2);
-        toggles.push({ key: autoKey, box, was: auto[autoKey] });
-      }
-      for (const [field, label, fallback, min, max] of FIELDS[key]) {
-        const row2 = make("label", "row");
-        const choices = CHOICES[field];
-        const input = make(choices ? "select" : "input");
-        if (choices) for (let n = min; n <= max; n++) {
-          const o = make("option", "", choices === YES_NO ? choices[n] : n + " - " + choices[n]);
-          o.value = n;
-          input.append(o);
-        }
-        else Object.assign(input, { type: "number", min, max });
-        input.name = field;
-        input.value = cfg[field];
-        input.title = "De " + min + " a " + max + ". Padrão: " + fallback + ".";
-        row2.append(make("span", "", label), input);
-        section.append(row2);
-        inputs.push({ name: field, input, min, max, fallback, key });
-      }
-      if (textField) {
-        const row2 = make("label", "row");
-        const text = make("input", "text");
-        Object.assign(text, { value: cfg[textField[0]], placeholder: "ex.: Dragon, Rat", name: textField[0] });
-        row2.append(make("span", "", textField[1]), text);
-        section.append(row2);
-        texts.push({ name: textField[0], text });
-      }
-      const tab = button("", icon, name, () => show(key));
-      nav.append(tab);
-      area.append(section);
-      pages[key] = { section, tab };
-    }
-    const foot = make("div", "foot");
-    foot.append(
-      make("button", "btn", "Padrão desta aba", () => {
-        for (const x of inputs) if (!pages[x.key].section.hidden) {
-          x.input.value = x.fallback;
-          x.input.removeAttribute("aria-invalid");
-        }
-      }),
-      make("button", "btn", "Cancelar", () => closeWindow("settings")),
-      button("btn", "yes", "Salvar", () => {
-        let wrong = null;
-        for (const x of inputs) {
-          const n = Number(x.input.value);
-          const ok = x.input.value !== "" && Number.isInteger(n) && n >= x.min && n <= x.max;
-          x.input.setAttribute("aria-invalid", String(!ok));
-          if (!ok && !wrong) wrong = x;
-        }
-        if (wrong) {
-          show(wrong.key);
-          return log("Valor fora do permitido (de " + wrong.min + " a " + wrong.max + "), marcado em vermelho.", "bad");
-        }
-        for (const { name, input } of inputs) cfg[name] = Number(input.value);
-        for (const { name, text } of texts) cfg[name] = text.value;
-        saveConfig();
-        closeWindow("settings");
-        log("Configuração salva.");
-        for (const { key, box, was } of toggles) if (box.checked !== was) setAuto(key, box.checked);
-      })
-    );
-    win.append(area, foot);
-    show(first);
-    beside(win);
-  }
-  var SECTIONS;
-  var init_configuracoes = __esm({
-    "mod/src/janelas/configuracoes.js"() {
-      init_automaticos();
-      init_base();
-      init_config();
-      init_constantes();
-      init_estado();
-      init_registro();
-      SECTIONS = [
-        ["potion", "stamina3", "Poções", "Usa primeiro as menores.", null, "potion"],
-        ["fuse", "summonscroll3", "Juntar pergaminhos", "Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).", null, "fuse"],
-        ["scroll", "summonscroll1", "Usar pergaminhos", "Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.", ["scrollWanted", "Parar se sair"], "open"],
-        ["sell", "goldpile", "Venda", "Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada e guarda as cópias úteis de quem ainda não está no tier 4.", ["sellNever", "Nunca vender"], "sell"],
-        ["battle", "autoplay", "Batalha", null],
-        ["clear", "map", "Zerar fases", null],
-        ["master", "star-tier-4", "Masterizar", "A evolução automática sobe o tier de quem já está no nível máximo e usa dados nas repetidas, mesmo com batalha rodando. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.", null, "evolve"],
-        ["dice", "mini-dicemanipulator", "Dados", "Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal."],
-        ["care", "daycare", "Creche", "Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.", null, "care"],
-        ["shiny", "shiny-star", "Caça a shiny", "Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro."],
-        ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."]
-      ];
-    }
-  });
-
   // mod/src/batalha/fases.js
   async function fightOnce(roomId, team, mine) {
     await readyToFight(roomId, team, mine);
@@ -3828,632 +3691,601 @@
     }
   });
 
-  // mod/src/janelas/confirmacoes.js
-  function askSell() {
-    const { keep, mastered } = herdNeeds();
-    const found = [.../* @__PURE__ */ new Set([...sellable().filter((m) => !keep.has(String(m.id))), ...cfg.sellMastered ? sellable(null, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))) : []])].sort((a, b) => genesOf(a) - genesOf(b)).slice(0, cfg.sellLimit);
-    if (!found.length) return log("Nenhuma criatura se encaixa nas regras de venda.", "warn");
-    const ids = found.map((m) => String(m.id));
-    confirmAction(
-      "Vender criaturas",
-      "Confira a lista. Só estas serão vendidas." + (daycareKnown() ? "" : " ATENÇÃO: não consegui conferir quais estão na creche."),
-      found.map((m) => creatureLine(m, speciesName(m) + " - " + genesOf(m) + "% de genes")),
-      "Vender " + ids.length,
-      () => runQuick("Venda", (mine) => sellCreatures(ids, ids.length, mine, 101))
-    );
+  // mod/src/inventario/itens.js
+  async function rankItems(status, mine) {
+    const sim = engine();
+    const p = player();
+    const byId = (all, id) => all.find((x) => String(x.id) === String(id));
+    const known2 = Object.entries(loadTeams()).filter(([roomId]) => openRooms().some((x) => x.id === roomId));
+    const jobs = [];
+    for (const [roomId, teams] of known2) {
+      const team = (teams[0] || []).map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
+      if (team.length && team.every((x) => x.m)) jobs.push({ roomId, team });
+    }
+    if (!jobs.length) throw new Halt("Ainda não conheço nenhum time seu. Use Melhor time em um ou mais mapas antes.");
+    const found = /* @__PURE__ */ new Map();
+    let sliceEnd = 0;
+    for (const [i, { roomId, team }] of jobs.entries()) {
+      status("Testando os itens em " + roomName(roomId) + " (" + (i + 1) + " de " + jobs.length + ")...");
+      if (!estado.busy) estado.doing = "itens: testando em " + roomName(roomId);
+      const place2 = sim.arena(roomId);
+      const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
+      const test = async (list) => {
+        let wins = 0;
+        let points = 0;
+        for (const seed of seeds) {
+          if (performance.now() > sliceEnd) {
+            await pause();
+            checkEpoch(mine);
+            sliceEnd = performance.now() + 12;
+          }
+          const f = sim.fight(place2, list, seed);
+          wins += f.won ? 1 : 0;
+          points += f.won ? 1 + 0.3 * (1 - f.ticks / place2.maxTicks) : 0.3 * (1 - f.foesLeft);
+        }
+        return { wins: wins / seeds.length, points: points / seeds.length };
+      };
+      const base = await test(team);
+      for (const x of team) {
+        if (!x.e || x.e.tier >= 5) continue;
+        const better = await test(team.map((y) => y === x ? { ...y, e: { ...y.e, tier: y.e.tier + 1 } } : y));
+        const item = found.get(x.e.id) || { e: x.e, gain: 0, rooms: 0, best: null };
+        const gain = better.points - base.points;
+        item.gain += gain;
+        item.rooms++;
+        if (!item.best || gain > item.best.gain) item.best = { gain, roomId, from: base.wins, to: better.wins };
+        found.set(x.e.id, item);
+      }
+    }
+    return [...found.values()].sort((a, b) => b.gain - a.gain);
   }
-  function askFuse() {
-    const plan = planFusions();
-    if (!plan.length) return log("Não há pergaminhos suficientes para juntar.", "warn");
-    const total = plan.reduce((sum, f) => sum + f.amount, 0);
-    const seconds = Math.ceil(total * API_GAP_MS / 1e3);
-    const pace = hasGenie() ? "" : " São " + total + " fusões, uma por vez: cerca de " + (seconds < 60 ? seconds + " segundos." : Math.ceil(seconds / 60) + " minutos.");
-    confirmAction(
-      "Juntar pergaminhos",
-      "A fusão não pode ser desfeita." + pace,
-      plan.map((f) => f.uses + " " + SCROLL_NAMES[f.tier] + " viram " + f.amount + " " + SCROLL_NAMES[f.tier + 1]),
-      "Juntar",
-      () => runQuick("Fusão", fuseScrolls)
-    );
+  function forgePair(e) {
+    const p = player();
+    const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
+    for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
+    return p.equips.filter((x) => x.id !== e.id && x.gameId === e.gameId && x.tier === e.tier && !used.has(String(x.id))).sort((a, b) => Number(b.stat === e.stat) - Number(a.stat === e.stat))[0] ?? null;
   }
-  function askScrolls() {
-    const amount = Math.min(cfg.scrollCount, stock("summonScroll" + cfg.scrollTier));
-    if (!amount) return log("Você não tem pergaminhos " + SCROLL_NAMES[cfg.scrollTier] + ".", "warn");
-    confirmAction(
-      "Usar pergaminhos",
-      "Usar até " + amount + " " + SCROLL_NAMES[cfg.scrollTier] + "? Para antes se sair um shiny" + (splitNames(cfg.scrollWanted).length ? " ou uma criatura procurada" : "") + ".",
-      [],
-      "Usar",
-      () => runQuick("Pergaminhos", useScrolls)
-    );
+  function itemSpots(gameId) {
+    const boosted = contextOf("daily")?.boostedMap;
+    return openRooms().map((room) => {
+      if (room.id === boosted?.roomId) return { room, boosted: true, stat: boosted.equipStat, chance: boosted.equipId === gameId ? room.staminaCost * 2 / 720 : 0 };
+      const pool = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false && v.equip).map((v) => v.equip.gameId);
+      return { room, chance: pool.length ? room.staminaCost / 720 * pool.filter((x) => x === gameId).length / pool.length : 0 };
+    }).filter((x) => x.chance > 0).sort((a, b) => b.chance / b.room.staminaCost - a.chance / a.room.staminaCost);
   }
-  function askClear() {
-    if (!player()) return log("Estado do jogo indisponível.", "bad");
-    const rooms = pendingRooms();
-    if (!rooms.length) return log("Nenhuma fase aberta por zerar. Raids e mapas de vários andares ficam de fora.", "warn");
-    confirmAction(
-      "Zerar fases",
-      "Para cada fase, acho um time no motor do jogo e luto de verdade se a chance for de " + cfg.clearChance + "% ou mais. Gasta stamina. As próximas vão abrindo.",
-      rooms.map((x) => roomName(x.id) + " - " + x.staminaCost + " de stamina"),
-      "Começar",
-      () => runTask("Zerar fases", clearRooms)
-    );
+  async function forge(idA, idB, mine) {
+    const p = player();
+    const a = p.equips.find((x) => x.id === idA);
+    const b = a && forgePair(a);
+    if (!b || b.id !== idB || a.tier >= 5) throw new Halt("Seus itens mudaram. Abra a janela de novo.");
+    if (!hasFlag("forge")) throw new Halt("A forja ainda não está liberada na sua conta.");
+    if ((p.dust || 0) < forgeCost(a.tier)) throw new Halt("Falta poeira: " + (p.dust || 0) + " de " + forgeCost(a.tier) + ".");
+    const reply = await api("inventory.forgeEquips", { equipA: idA, equipB: idB }, mine);
+    if (!reply.nextEquip?.id || !Number.isFinite(Number(reply.dustDiff))) throw new Halt("Resposta inesperada da forja. Recarregue o jogo para conferir.");
+    const gone = [idA, idB];
+    const next = reply.nextEquip;
+    updatePlayer((prev) => ({
+      ...prev,
+      dust: Math.max(0, (prev.dust || 0) + Number(reply.dustDiff)),
+      equips: [...prev.equips.filter((x) => !gone.includes(x.id)), next],
+      // Como o jogo faz: os times salvos perdem o item que não existe mais.
+      boardConfigs: Object.fromEntries(Object.entries(prev.boardConfigs || {}).map(([k, list]) => [k, Array.isArray(list) ? list.map((x) => gone.includes(x?.equipId) ? { ...x, equipId: void 0 } : x) : list]))
+    }));
+    try {
+      const teams = loadTeams();
+      for (const list of Object.values(teams)) for (const team of list) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
+      localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
+    } catch (_) {
+    }
+    act("item", "Item melhorado: 2x " + itemName(a) + " viraram " + itemName(next) + " por " + -reply.dustDiff + " de poeira.");
   }
-  var init_confirmacoes = __esm({
-    "mod/src/janelas/confirmacoes.js"() {
-      init_fases();
-      init_pergaminhos();
-      init_venda();
-      init_base();
-      init_config();
-      init_constantes();
+  async function farmItem(gameId, status, mine) {
+    const count2 = () => player().equips.filter((e) => e.gameId === gameId).length;
+    const start = count2();
+    const [spot] = itemSpots(gameId);
+    if (!spot) throw new Halt("Nenhum mapa aberto dá este item.");
+    const battles = await fightUntil({ room: spot.room, done: () => count2() > start, what: "buscar item", status, mine });
+    log("O item caiu depois de " + battles + " batalha(s)!", "good");
+  }
+  function spareEquips() {
+    const p = player();
+    const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
+    for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
+    for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
+    const free = p.equips.filter((e) => !used.has(String(e.id)));
+    return free.filter((e) => {
+      if (!(e.tier <= 2) || /santa hat/i.test(itemName(e))) return false;
+      const same2 = p.equips.filter((x) => x.gameId === e.gameId && x.id !== e.id);
+      if (same2.some((x) => used.has(String(x.id)) && x.tier === e.tier)) return false;
+      return same2.some((x) => x.tier > e.tier || x.tier === e.tier && String(x.id) > String(e.id));
+    });
+  }
+  async function disenchant(ids, mine) {
+    const spare = new Set(spareEquips().map((e) => e.id));
+    if (!ids.length || ids.some((id) => !spare.has(id))) throw new Halt("Seus itens mudaram. Abra o roteiro de novo.");
+    const names = player().equips.filter((e) => ids.includes(e.id)).map(itemName).join(", ");
+    const { dustDiff } = await api("game.equipsToDust", ids, mine);
+    if (!Number.isFinite(Number(dustDiff))) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+    updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(dustDiff), equips: prev.equips.filter((e) => !ids.includes(e.id)) }));
+    act("item", "Desencantou " + ids.length + " item(ns) por " + dustDiff + " de poeira: " + names + ".");
+  }
+  var forgeCost, dustOf;
+  var init_itens = __esm({
+    "mod/src/inventario/itens.js"() {
+      init_erros();
+      init_farmar();
+      init_motor();
+      init_times();
+      init_batalhas();
+      init_estado();
       init_jogo();
       init_registro();
+      init_servidor();
       init_tarefas();
+      forgeCost = (tier) => 50 * Math.max(tier, 1);
+      dustOf = (tier) => tier === 1 ? 25 : Math.round(20 * tier * (tier - 1));
     }
   });
 
-  // mod/src/janelas/dados-criatura.js
-  function oneCreature(selected) {
-    const pick = make("select", "pick");
-    const hero = make("div", "hero");
-    const dice = make("div", "dice");
-    const genes = make("div", "genes");
-    const result = make("div", "result");
-    const info = make("p");
-    const goal = make("input");
-    Object.assign(goal, { type: "number", min: 1, max: 100, name: "diceGoal" });
-    const rolls = make("div", "list rolls");
-    const one = button("btn go", "mini-dicemanipulator", "Rodar 1 dado", () => ask(false));
-    const many = button("btn", "autoplay", "Rodar até chegar", () => ask(true));
-    const stop = make("button", "btn stop", "Parar", () => {
-      stopping = true;
-    });
-    let tier = 5;
-    let chosen = [];
-    let manual = false;
-    let delta = null;
-    let rolling = false;
-    let stopping = false;
-    let number = 0;
-    let agreed = false;
-    const current = () => player().monsters.find((m) => String(m.id) === pick.value);
-    const weakest = (m) => [...GENES].sort((a, b) => m[a] - m[b]).slice(0, dicePower(tier));
-    function fillPick(wanted) {
-      const inCare = new Set(player().daycareSlots?.map((d) => String(d?.monsterId)));
-      const all = player().monsters.filter((m) => canRoll(m) && !inCare.has(String(m.id))).sort((a, b) => speciesName(a).localeCompare(speciesName(b)) || genesOf(b) - genesOf(a));
-      pick.replaceChildren(...all.map((m) => {
-        const o = make("option", "", speciesName(m) + " nv " + globalThis.state.utils.expToCurrentLevel(m.exp) + " (" + genesOf(m) + "%)");
-        o.value = m.id;
-        return o;
-      }));
-      if (all.some((m) => String(m.id) === String(wanted))) pick.value = wanted;
-    }
-    function draw() {
-      const m = current();
-      for (const x of [dice, genes, result, info, goal.parentNode, one, many, stop, rolls]) x.hidden = !m;
-      if (!m) {
-        hero.replaceChildren(make("p", "", "Nenhuma criatura para rolar agora. Travadas, shinies, despertadas, na creche ou já em 100% ficam de fora."));
-        return;
-      }
-      if (!manual) chosen = weakest(m);
-      const total = genesOf(m);
-      const text = make("div");
-      text.append(make("b", "", speciesName(m)), make("p", "", "Genes: " + total + "%"));
-      hero.replaceChildren(face(m.gameId, total, m.shiny), text);
-      dice.replaceChildren(...[1, 2, 3, 4, 5].map((t) => {
-        const b = make("button", "", null, () => {
-          tier = last.tier = t;
-          manual = false;
-          draw();
-        });
-        b.append(make("b", "", DICE_NAMES[t]), "roda " + dicePower(t) + (t < 5 ? " genes" : " gene"), make("br"), "tem " + have(t));
-        b.setAttribute("aria-pressed", String(t === tier));
-        b.disabled = rolling || !have(t);
-        return b;
-      }));
-      genes.replaceChildren(...GENES.map((g) => {
-        const on = chosen.includes(g);
-        const row2 = make("button", "gene", null, () => toggle(g));
-        row2.setAttribute("aria-pressed", String(on));
-        row2.disabled = rolling;
-        row2.dataset.gene = g;
-        const meter = make("div", "meter");
-        const fill = make("i");
-        fill.style.width = m[g] * 5 + "%";
-        meter.append(fill);
-        const change = delta && g in delta ? delta[g] : null;
-        row2.append(ico(GENE_ICONS[g]), GENE_NAMES[g], meter, make("b", "", m[g]), make("span", tone(change), change === null ? "" : signed(change)), make("em", "", on ? "vai rodar" : ""));
-        return row2;
-      }));
-      const missing = dicePower(tier) - chosen.length;
-      const step = missing ? null : bestRoll(m, total + 1, 100, [tier], chosen);
-      const want = Number(goal.value);
-      const reach = missing ? null : bestRoll(m, want, 100, [tier], chosen);
-      info.textContent = missing ? "O dado " + DICE_NAMES[tier] + " roda " + dicePower(tier) + " gene(s). " + (missing > 0 ? "Marque mais " + missing + "." : "Desmarque " + -missing + ".") : !have(tier) ? "Acabaram os dados " + DICE_NAMES[tier] + ". Escolha outro." : "Neste dado: " + pct(step?.better ?? 0) + " de melhorar" + (total >= want ? ". A meta de " + want + "% já foi alcançada." : reach ? ", " + pct(reach.chance) + " de chegar em " + want + "%." : ". Com estes genes não dá para chegar em " + want + "%.") + " O resultado novo sempre fica, mesmo pior.";
-      pick.disabled = goal.disabled = rolling;
-      one.disabled = rolling || !!missing || !have(tier);
-      many.disabled = one.disabled || !reach || total >= want;
-      stop.hidden = !rolling;
-      one.hidden = many.hidden = rolling;
-    }
-    function toggle(g) {
-      const m = current();
-      if (!m) return restart();
-      manual = true;
-      if (chosen.includes(g)) chosen = chosen.filter((x) => x !== g);
-      else {
-        if (chosen.length >= dicePower(tier)) chosen = [...chosen].sort((a, b) => m[a] - m[b]).slice(0, dicePower(tier) - 1);
-        chosen = [...chosen, g];
-      }
-      draw();
-    }
-    function restart() {
-      if (!current()) fillPick(pick.value);
-      const m = current();
-      last.id = m?.id ?? null;
-      delta = null;
-      manual = agreed = false;
-      number = 0;
-      rolls.replaceChildren(make("div", "off", "Cada dado que você rodar aparece aqui."));
-      result.className = "result";
-      result.textContent = "Clique num gene para trocar qual vai rodar.";
-      if (m) {
-        if (!have(tier)) tier = [5, 4, 3, 2, 1].find(have) ?? 5;
-        goal.value = Math.min(100, genesOf(m) + 5);
-      }
-      draw();
-    }
-    function ask(until) {
-      const m = current();
-      if (!m) return restart();
-      const want = Number(goal.value);
-      if (until && (!Number.isInteger(want) || want > 100)) return log("Escolha uma meta de genes de 1 a 100.", "warn");
-      if (!until && agreed) return roll(m.id, false);
-      const which = chosen.map((g) => GENE_NAMES[g]).join(", ");
-      confirmAction(
-        "Rodar stats",
-        until ? speciesName(m) + " tem " + genesOf(m) + "%. Vou rodar " + (manual ? which : dicePower(tier) < 5 ? "sempre os genes mais baixos" : "todos os genes") + " até " + want + "% ou mais, só com dados " + DICE_NAMES[tier] + ", no máximo " + Math.min(cfg.diceMax, have(tier)) + ". ATENÇÃO: cada dado troca os genes na hora, e não dá para voltar. Se os dados acabarem antes, ela pode ficar pior do que está." : "Vou rodar " + which + " de " + speciesName(m) + " com 1 dado " + DICE_NAMES[tier] + ". ATENÇÃO: o resultado novo sempre fica, mesmo pior, e não dá para voltar. Não pergunto de novo enquanto você estiver nesta criatura.",
-        [creatureLine(m, GENES.map((g) => GENE_NAMES[g] + " " + m[g]).join(", "))],
-        "Rodar",
-        () => {
-          agreed = true;
-          roll(m.id, until);
-        }
-      );
-    }
-    function showRoll({ before, after, tier: used, stats }) {
-      const from = genesOf(before);
-      const to = genesOf(after);
-      delta = Object.fromEntries(stats.map((g) => [g, after[g] - before[g]]));
-      result.className = "result " + (to > from ? "good" : to < from ? "bad" : "");
-      result.replaceChildren(make("b", tone(to - from), to > from ? "Melhorou " : to < from ? "Piorou " : "Ficou igual "), from + "% para " + to + "% (" + signed(to - from) + ")");
-      if (!number) rolls.replaceChildren();
-      const line = make("div", tone(to - from), ++number + ". " + DICE_NAMES[used] + ": " + from + "% para " + to + "%. " + stats.map((g) => GENE_NAMES[g] + " " + before[g] + " para " + after[g]).join(", "));
-      rolls.prepend(line);
-      draw();
-    }
-    async function roll(id, until) {
-      if (rolling || String(id) !== pick.value) return;
-      rolling = true;
-      stopping = false;
-      estado.handRolled.add(String(id));
-      draw();
-      const dado = tier;
-      const from = genesOf(current());
-      let used = 0;
-      const got = (x) => {
-        used++;
-        showRoll(x);
-      };
-      const ok = await runQuick("Dados", async (mine) => {
-        if (!until) {
-          got(await rollSingle(id, dado, [...chosen], mine));
-          return log(speciesName(current()) + ": " + result.textContent + " com 1 dado " + DICE_NAMES[dado] + ".", genesOf(current()) > from ? "good" : "warn");
-        }
-        const r = await rollUntil(id, Number(goal.value), 100, [dado], cfg.diceMax, mine, { chosen: manual ? [...chosen] : void 0, allowed: () => !stopping && stop.isConnected, onRoll: got });
-        const why = r.done ? "Meta alcançada" : r.kept ? "Parado por você" : r.why.replace(/\.$/, "");
-        log(speciesName(current()) + " foi de " + from + "% para " + r.genes + "% com " + r.used + " dado(s)." + (r.done ? "" : " " + why + "."), r.done ? "good" : "warn");
-        result.className = "result " + (r.genes > from ? "good" : r.genes < from ? "bad" : "");
-        result.textContent = why + ". De " + from + "% para " + r.genes + "% com " + r.used + " dado(s).";
-      });
-      rolling = false;
-      if (!ok) {
-        result.className = "result bad";
-        result.textContent = "Parou depois de " + used + " dado(s). O motivo está no registro da janela principal.";
-      }
-      const m = current();
-      if (!m || !canRoll(m)) {
-        const why = result.textContent;
-        fillPick();
-        restart();
-        result.textContent = why;
-        return;
-      }
-      fillPick(id);
-      draw();
-    }
-    pick.addEventListener("change", restart);
-    goal.addEventListener("input", draw);
-    if ([1, 2, 3, 4, 5].includes(last.tier)) tier = last.tier;
-    fillPick(selected ?? last.id);
-    const who = make("label", "row", "Criatura");
-    who.append(pick);
-    const aim = make("label", "row", "Meta de genes (%)");
-    aim.append(goal);
-    const end = make("div", "end");
-    end.append(stop, many, one);
-    restart();
-    return [who, hero, dice, genes, result, info, aim, end, make("p"), rolls];
+  // mod/src/objetivos/mapas.js
+  function goldSpots() {
+    const stats = roomStats();
+    const drops = perWin((b) => b.d ? 1 : 0) ?? 1;
+    const perStamina = perWin((b) => b.c ? b.o / b.c : 0) ?? GOLD_GUESS / 12;
+    return openRooms().map((room) => {
+      const seen2 = stats.get(room.id);
+      const each = (seen2?.wins >= 3 ? seen2.gold / seen2.wins : perStamina * room.staminaCost) + drops * SELL;
+      return { room, each: Math.round(each), value: each / room.staminaCost };
+    }).sort((a, b) => b.value - a.value);
   }
-  var have, signed, tone, last;
-  var init_dados_criatura = __esm({
-    "mod/src/janelas/dados-criatura.js"() {
-      init_dados_stats();
-      init_base();
+  function dustSpots() {
+    const boosted = contextOf("daily")?.boostedMap?.roomId;
+    return openRooms().map((room) => {
+      let foes = [];
+      try {
+        foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false);
+      } catch (_) {
+      }
+      const mine = room.id === boosted;
+      const item = mine || foes.some((v) => v.equip) ? room.staminaCost * (mine ? 2 : 1) / 720 : 0;
+      const amber = foes.reduce((sum, v) => sum + geneOdds(v.level || 0, mine)[5], 0) / (foes.length || 1);
+      const each = item * dustOf(1) + amber * SQUEEZE2;
+      return { room, each, value: each / room.staminaCost };
+    }).filter((x) => x.each > 0).sort((a, b) => b.value - a.value);
+  }
+  var SELL, SQUEEZE2, GOLD_GUESS, perWin;
+  var init_mapas = __esm({
+    "mod/src/objetivos/mapas.js"() {
+      init_chances();
+      init_batalhas();
+      init_itens();
+      init_jogo();
+      SELL = 65;
+      SQUEEZE2 = 10;
+      GOLD_GUESS = 100;
+      perWin = (pick) => {
+        const won = data.batalhas.filter((b) => b.w);
+        return won.length >= 20 ? won.reduce((n, b) => n + pick(b), 0) / won.length : null;
+      };
+    }
+  });
+
+  // mod/src/objetivos/objetivos.js
+  function setHelper(key, on) {
+    cfg.goalOff = [...skipped().filter((k) => k !== key), ...on ? [] : [key]].join(",");
+  }
+  function farmText({ what, id, amount }) {
+    const [best] = FARM[what].spots(id);
+    if (what === "task" && !best) return taskState()?.done ? "A task está pronta para entregar. O Roteiro entrega." : "Você não tem task de caça que dê para fazer agora.";
+    if (!best) return what === "boosted" ? "O mapa boosted de hoje não está aberto para você." : "Nenhum mapa aberto dá isto hoje.";
+    const where = roomName(best.room.id) + (best.boosted ? " (boosted)" : "") + ", " + best.room.staminaCost + " de stamina por batalha.";
+    if (FARM[what].odds) {
+      const wins = Math.ceil(amount / best.chance);
+      return "Melhor mapa: " + where + " Em média " + big(wins) + " vitória(s) e " + big(wins * best.room.staminaCost) + " de stamina.";
+    }
+    if (what === "task") {
+      const t = taskState();
+      return t.name + " " + t.kills + " de " + t.need + ". Melhor mapa: " + where;
+    }
+    return "Melhor mapa: " + where + (best.each ? " Cerca de " + best.each.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " " + FARM[what].unit + ", por vitória." : "");
+  }
+  function farming({ what, id, amount }) {
+    const name = what === "criatura" ? speciesName({ gameId: id }) : what === "item" ? itemTitle(id) : FARM[what].name;
+    if (what === "task") return { name: "Task de caça", left: () => {
+      const t = taskState();
+      return t?.gameId ? { text: t.name + ": " + t.kills + " de " + t.need, part: t.kills / t.need } : null;
+    }, run: huntTask };
+    const own = () => (what === "item" ? player().equips : player().monsters).filter((x) => x.gameId === id).length;
+    const start = { own: own(), at: Date.now(), fights: tally.fights };
+    const got = () => Math.max(own() - start.own, what === "criatura" ? data.batalhas.filter((b) => b.t >= start.at && b.d?.g === id).length : 0);
+    const fought = () => tally.fights - start.fights;
+    const counted = FARM[what].counted;
+    return {
+      name: "Farmar " + name,
+      left: () => counted ? { text: Math.min(got(), amount) + " de " + amount + " " + name, part: got() / amount } : { text: fought() + " de " + cfg.masterBattles + " batalhas", part: fought() / cfg.masterBattles },
+      run: async (status, mine) => {
+        if (what === "criatura") estado.hunting = id;
+        try {
+          const n = await farmBest({ spots: FARM[what].spots(id), done: counted ? () => got() >= amount : () => false, what: "farmar " + name, status, mine, max: cfg.masterBattles });
+          if (counted && got() < amount) throw new Halt("Limite de " + n + " batalhas: caíram " + got() + " de " + amount + " " + name + ".");
+          log("Farm de " + name + " terminado em " + n + " batalha(s).", "good");
+        } finally {
+          estado.hunting = null;
+        }
+      }
+    };
+  }
+  function build(goal) {
+    if (goal.kind === "farmar") return farming(goal);
+    if (goal.kind === "zerar") {
+      const total = pendingRooms().length;
+      return { name: "Zerar mapas", left: () => {
+        const n = pendingRooms().length;
+        return { text: n ? n + " mapa(s) aberto(s) por zerar, agora " + roomName(pendingRooms()[0].id) : "Nenhum mapa por zerar", part: Math.max(0, 1 - n / Math.max(1, total)) };
+      }, run: (status, mine) => clearRooms(mine) };
+    }
+    if (goal.kind === "upar") {
+      return { name: "Upar criaturas", left: () => {
+        const list = learnersNow();
+        return { text: list.length ? list.length + " criaturas ainda ganham XP. Mais perto: " + speciesName(list[0].m) + ", falta " + shortExp(list[0].expLeft) : "Todas no nível máximo do tier" };
+      }, run: trainGroup };
+    }
+    if (goal.id == null) return { name: "Masterizar em fila", left: () => null, run: (status, mine) => masterFully(null, status, mine) };
+    const name = speciesName(planOf(goal.id)?.m ?? {});
+    return {
+      name: "Masterizar " + name,
+      left: () => {
+        const x = planOf(goal.id);
+        return x && { text: "Tier " + x.tier + ", nível " + x.level + ": " + missingText(x), part: Math.min(1, x.level / 50) };
+      },
+      run: (status, mine) => masterFully(goal.id, status, mine)
+    };
+  }
+  async function launch(kind, job, goal = { kind, once: true }) {
+    if (estado.busy) {
+      log("Aguarde: " + (estado.doing || "outra tarefa") + " em andamento. STOP cancela.", "warn");
+      return false;
+    }
+    const keep = Object.keys(auto).filter((key) => auto[key]);
+    const mine = helpers(kind).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
+    for (const key of mine) setAuto(key, true, "O objetivo precisa dela.");
+    const say = (text) => {
+      if (estado.task) estado.task.say = text;
+    };
+    const ok = await runTask(job.name, (epoch) => job.run(say, epoch), { goal, keep, left: job.left });
+    for (const key of mine) if (auto[key]) setAuto(key, false, "Estava desligada antes do objetivo.");
+    return ok;
+  }
+  async function begin(goal) {
+    let job;
+    try {
+      job = build(goal);
+    } catch (error) {
+      log("Batalhar: " + (error instanceof Halt ? error.message : "não consegui ler a sua conta."), "bad");
+      return false;
+    }
+    return launch(goal.kind, job, goal);
+  }
+  function farmChoices(what) {
+    const ids = /* @__PURE__ */ new Set();
+    for (const room of openRooms()) {
+      let foes = [];
+      try {
+        foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id);
+      } catch (_) {
+      }
+      for (const v of foes) if (v.villain !== false) {
+        const id = what === "item" ? v.equip?.gameId : v.gameId;
+        if (id) ids.add(id);
+      }
+    }
+    return [...ids].map((id) => ({ id, name: what === "item" ? itemTitle(id) : speciesName({ gameId: id }) })).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function spent(task) {
+    const end = task.ended?.at ?? Infinity;
+    const list = data.batalhas.filter((b) => b.t >= task.began && b.t <= end);
+    const sum = (key) => list.reduce((n, b) => n + (b[key] || 0), 0);
+    const now = task.ended?.count ?? count;
+    const diff = (key) => now[key] - task.count[key];
+    return { fights: list.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
+  }
+  var NEEDS, skipped, helpers, itemTitle, boostedSpot, FARM, keepOnStop;
+  var init_objetivos = __esm({
+    "mod/src/objetivos/objetivos.js"() {
+      init_automaticos();
+      init_farmar();
+      init_fases();
+      init_batalhas();
+      init_chances();
+      init_itens();
       init_config();
-      init_constantes();
+      init_erros();
       init_estado();
       init_formato();
       init_jogo();
       init_registro();
       init_tarefas();
-      have = (tier) => stock("diceManipulator" + tier);
-      signed = (n) => n > 0 ? "+" + n : String(n);
-      tone = (n) => n > 0 ? "up" : n < 0 ? "down" : "off";
-      last = { id: null, tier: null };
-    }
-  });
-
-  // mod/src/janelas/dados-stats.js
-  function copies(refreshStock) {
-    const list = make("div", "list teams");
-    const now = make("div", "result", "O resultado de cada cópia aparece aqui.");
-    const done = make("div", "list rolls");
-    done.hidden = true;
-    let rolling = false;
-    const draw = () => {
-      list.replaceChildren();
-      let plans = [];
-      try {
-        plans = masteryList().filter((x) => x.missing && rollable(x).length);
-      } catch (error) {
-        log("Dados: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
-      }
-      if (!plans.length) list.append(make("div", "off", "Nenhuma repetida para rolar agora."));
-      for (const x of plans) {
-        const spare = rollable(x);
-        const uses = Math.min(spare.length, x.missing);
-        const roll = bestRoll(spare[0], RARITY_FROM[x.rarity], rarityTop(x.rarity), copyTiers());
-        const row2 = make("button", "near", null, () => {
-          if (!roll) return log("Você não tem dados do tipo permitido em Configurações > Dados.", "warn");
-          confirmAction(
-            "Rodar cópias",
-            "Vou rolar " + speciesName(x.m) + " até " + uses + " ficar(em) " + RARITY_NAMES[x.rarity] + ". Gasta em média " + big(Math.ceil(uses / roll.chance)) + " dados, no máximo " + cfg.diceMax + ". Os genes antigos se perdem. A principal (" + genesOf(x.m) + "%) não é rolada.",
-            spare.slice(0, uses).map((c) => creatureLine(c, speciesName(c) + " - " + genesOf(c) + "% de genes")),
-            "Rodar",
-            () => start(x)
-          );
-        });
-        row2.disabled = rolling;
-        row2.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ": " + uses + " de " + x.missing + " " + RARITY_NAMES[x.rarity] + "(s) que faltam, " + (roll ? pct(roll.chance) + " por dado" : "sem dados"));
-        list.append(row2);
-      }
-    };
-    async function start(x) {
-      if (rolling) return;
-      rolling = true;
-      let used = 0;
-      done.replaceChildren();
-      now.className = "result";
-      now.textContent = "Começando...";
-      draw();
-      const ok = await runQuick("Dados", (mine) => rollCopies(x.m.id, cfg.diceMax, mine, {
-        onRoll: ({ before, after }) => {
-          used++;
-          refreshStock();
-          now.textContent = "Dado " + used + ": " + speciesName(after) + " de " + genesOf(before) + "% para " + genesOf(after) + "%";
-        },
-        onCopy: (c) => {
-          done.hidden = false;
-          done.prepend(creatureLine(c.m, speciesName(c.m) + ": " + c.from + "% para " + c.to + "% com " + c.used + " dado(s), " + ENDS[c.how]));
-        }
-      }));
-      rolling = false;
-      now.className = "result " + (ok ? "good" : "bad");
-      now.textContent = (ok ? "Terminou. " : "Parou. ") + used + " dado(s) usado(s).";
-      draw();
-    }
-    draw();
-    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list];
-  }
-  function openDice(selected) {
-    openPanel("dice", "Rodar stats", (body) => {
-      const have2 = make("div", "gauges");
-      const refreshStock = () => {
-        have2.replaceChildren();
-        for (let t = 1; t <= 5; t++) {
-          const g = make("span");
-          g.title = DICE_NAMES[t] + ": rola " + dicePower(t) + (t < 5 ? " genes" : " gene");
-          g.append(ico("mini-dicemanipulator"), DICE_NAMES[t] + " " + stock("diceManipulator" + t));
-          have2.append(g);
-        }
-      };
-      const area = make("div");
-      const nav = tabs([["uma", "creature", "Uma criatura"], ["copias", "star-tier-4", "Cópias para o tier"]], (key) => {
-        lastTab = key;
-        have2.hidden = key === "uma";
-        refreshStock();
-        area.replaceChildren(...key === "uma" ? oneCreature(selected) : copies(refreshStock));
-      });
-      body.append(nav.bar, have2, area);
-      nav.pick(selected ? "uma" : lastTab);
-    });
-  }
-  var ENDS, lastTab;
-  var init_dados_stats2 = __esm({
-    "mod/src/janelas/dados-stats.js"() {
-      init_erros();
-      init_dados_stats();
-      init_base();
-      init_dados_criatura();
-      init_config();
-      init_constantes();
-      init_formato();
-      init_jogo();
-      init_registro();
-      init_tarefas();
-      init_maestria();
-      ENDS = { pronta: "pronta", guardada: "guardada para um tier mais alto", faltou: "ainda não serve" };
-      lastTab = "uma";
-    }
-  });
-
-  // mod/src/janelas/grupo.js
-  function openGroup() {
-    let list;
-    try {
-      list = groupOrder();
-    } catch (error) {
-      return log("Treino em grupo: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
-    }
-    if (!list.length) return log("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.", "warn");
-    openPanel("group", "Treinar em grupo", (body) => {
-      const status = make("p", "off");
-      const box = make("div", "list teams");
-      box.append(make("div", "head", list.length + " precisam de XP"), ...list.map(({ x, why }) => creatureLine(x.m, title(x) + ": " + why)));
-      const go = button("btn calc", "fight", "Começar", async () => {
-        const ok = await runTask("Treino em grupo", (mine) => trainGroup((text) => {
-          status.textContent = text;
-        }, mine));
-        if (!ok) status.textContent = "Parou. Veja o log.";
-      });
-      const end = make("div", "end");
-      end.append(button("btn", "upgrades", "Configurar", () => openSettings("master")), go);
-      body.append(make("p", "", "Cada criatura do time ganha a XP inteira da batalha. Procuro o mapa e o time que vencem " + cfg.masterChance + "% ou mais levando o máximo de criaturas que ainda sobem de nível, e troco quem chegar ao máximo. Gasta stamina, até " + cfg.masterBattles + " batalhas. Não consome criaturas."), box, status, end);
-    });
-  }
-  var init_grupo2 = __esm({
-    "mod/src/janelas/grupo.js"() {
-      init_erros();
-      init_base();
-      init_configuracoes();
-      init_config();
-      init_registro();
-      init_tarefas();
+      init_caca();
       init_grupo();
       init_maestria();
-    }
-  });
-
-  // mod/src/janelas/shiny.js
-  function openShiny() {
-    if (!player() || !globalThis.state.utils?.ROOMS) return log("Estado do jogo indisponível.", "bad");
-    const { getBoardMonstersFromRoomId } = globalThis.state.utils;
-    const species = /* @__PURE__ */ new Map();
-    for (const room of openRooms()) try {
-      for (const v of getBoardMonstersFromRoomId(room.id)) if (v.villain !== false) species.set(v.gameId, speciesName(v));
-    } catch (_) {
-    }
-    openPanel("shiny", "Caça a shiny", (body) => {
-      const mine = player().monsters.filter((m) => m.shiny);
-      const have2 = make("div", "hero");
-      have2.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? "Você tem " + mine.length + " shiny. O bot nunca vende nem consome." : "Você ainda não tem shiny.");
-      const scrolls = shinyScrolls();
-      const chance = 1 - (1 - SHINY.scroll) ** scrolls;
-      const more = shinyAfterFusing();
-      const best = make("p", "", "Só o pergaminho Exceptional (amarelo) pode dar shiny: 1 em 100 cada. Você tem " + scrolls + (scrolls ? ": " + pct(chance) + " de sair pelo menos um." : ".") + (more > scrolls ? " Juntando os outros, daria " + more + "." : " Junte os outros até chegar nele."));
-      const row2 = make("label", "row", "Procurar uma espécie");
-      const pick = make("select", "pick");
-      for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) {
-        const o = make("option", "", name);
-        o.value = id;
-        pick.append(o);
-      }
-      row2.append(pick);
-      const hero = make("div", "hero");
-      const show = () => {
-        const id = Number(pick.value);
-        const [spot] = dropSpots(id);
-        if (!spot) return hero.replaceChildren();
-        const wins = 1 / (spot.chance * SHINY.battle);
-        hero.replaceChildren(face(id, 0, true), make("p", "", "Melhor mapa: " + roomName(spot.room.id) + ", " + pct(spot.chance) + " de cair por vitória. Shiny em batalha é 1 em 100 mil drops: em média " + big(wins) + " vitórias e " + big(wins * spot.room.staminaCost) + " de stamina. Trate como sorte enquanto você upa."));
+      init_treino();
+      init_mapas();
+      NEEDS = {
+        upar: ["potion", "sell", "evolve", "fuse", "care"],
+        masterizar: ["potion", "sell", "evolve", "fuse", "care"],
+        farmar: ["potion", "sell", "evolve", "fuse", "care"],
+        zerar: ["potion", "sell", "fuse", "care"]
       };
-      pick.addEventListener("change", show);
-      const won = data.batalhas.filter((b) => b.d);
-      const luck = make("p", "off", "Até agora: " + won.length + " drops e " + data.eventos.filter((e) => e.tipo === "pergaminho").length + " pergaminhos guardados, " + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === "pergaminho" && e.s).length) + " shiny. Raids dão 1 em 10 mil.");
-      const go = button("btn", "mini-summonscroll-shiny", "Usar Exceptional até sair", askShiny);
-      go.disabled = !scrolls;
-      const end = make("div", "end");
-      end.append(button("btn", "summonscroll3", "Juntar", askFuse), button("btn", "upgrades", "Configurar", () => openSettings("shiny")), go);
-      body.append(have2, best, row2, hero, luck, end);
-      show();
-    });
-  }
-  function askShiny() {
-    const total = Math.min(shinyScrolls(), cfg.shinyMax);
-    if (!total) return log("Você não tem pergaminho Exceptional. Junte os outros antes.", "warn");
-    const room = bestiary();
-    confirmAction("Caça a shiny", "Usar até " + total + " pergaminhos Exceptional, parando no primeiro shiny? A chance total é de " + pct(1 - (1 - SHINY.scroll) ** total) + ". Pergaminho usado não volta." + (room && room.size - room.have < total ? " Só há " + (room.size - room.have) + " vagas no bestiário; paro quando encher." : ""), [], "Usar", () => runQuick("Caça a shiny", huntShiny));
-  }
-  var init_shiny = __esm({
-    "mod/src/janelas/shiny.js"() {
-      init_batalhas();
-      init_chances();
-      init_pergaminhos();
-      init_base();
-      init_configuracoes();
-      init_confirmacoes();
-      init_config();
-      init_formato();
-      init_jogo();
-      init_registro();
-      init_tarefas();
-    }
-  });
-
-  // mod/src/janelas/historico.js
-  function openData(first = "mapas") {
-    let current = first;
-    let kind = "";
-    const win = openPanel("data", "Dados", (body) => {
-      const sum = make("div", "sum");
-      const list = make("div", "list wide");
-      const note = make("p", "off");
-      const draw = () => {
-        const all = data.batalhas;
-        const drops = all.filter((b) => b.d && b.d.q !== null);
-        const box = (value, label) => {
-          const d = make("div");
-          d.append(make("b", "", value), label);
-          return d;
-        };
-        const stamina = all.reduce((n, b) => n + b.c, 0);
-        sum.replaceChildren(
-          box(big(all.length), "batalhas"),
-          box(all.length ? Math.round(100 * averages(all.map((b) => b.w))) + "%" : "-", "vitórias"),
-          box(big(stamina), "de stamina"),
-          box(drops.length ? Math.round(averages(drops.map((b) => b.d.q))) + "%" : "-", "genes, em média")
-        );
-        const top = list.scrollTop;
-        list.replaceChildren(...all.length || current === "historico" ? views[current](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
-        list.scrollTop = top;
-        note.textContent = { mapas: "Ordenado por XP por stamina. A XP é por criatura do time.", genes: "O esperado vem da regra de genes do jogo para os mapas onde você lutou.", historico: "Tudo o que o bot gastou, vendeu, consumiu ou ganhou neste aparelho." }[current];
-      };
-      const views = {
-        mapas: () => {
-          const table = make("table");
-          const row2 = (cells, tag) => {
-            const tr = make("tr");
-            tr.append(...cells.map((c) => make(tag, "", c)));
-            return tr;
-          };
-          table.append(row2(["Mapa", "Lutas", "Vitórias", "XP/st.", "Gold/st.", "Criaturas"], "th"));
-          const per = (value, s) => s.stamina ? big(value / s.stamina) : "-";
-          for (const s of [...roomStats().values()].sort((a, b) => b.xp / (b.stamina || 1) - a.xp / (a.stamina || 1))) {
-            table.append(row2([roomName(s.id) + (s.boosted ? " (boosted)" : ""), s.n, Math.round(100 * s.wins / s.n) + "%", per(s.xp, s), per(s.gold, s), s.drops], "td"));
-          }
-          return [table];
-        },
-        genes: (drops) => {
-          const got = [0, 0, 0, 0, 0, 0];
-          const hoped = [0, 0, 0, 0, 0, 0];
-          for (const b of drops) {
-            got[rarityOf(b.d.q)]++;
-            let foes = [];
-            try {
-              foes = globalThis.state.utils.getBoardMonstersFromRoomId(b.m).filter((v) => v.gameId === b.d.g && v.villain !== false);
-            } catch (_) {
-            }
-            for (const v of foes.length ? foes : [{ level: 0 }]) geneOdds(v.level || 0, !!b.b).forEach((p, i) => {
-              hoped[i] += p / (foes.length || 1);
-            });
-          }
-          const most = Math.max(1, ...got, ...hoped);
-          const box = make("div", "bars");
-          ["abaixo de 40%", ...RARITY_NAMES.slice(1)].forEach((name, i) => {
-            const line = make("div");
-            const meter = make("span", "meter");
-            const fill = make("i");
-            fill.style.width = 100 * got[i] / most + "%";
-            meter.append(fill);
-            line.append(make("span", "", name), meter, make("span", "", got[i] + " (esperado: " + hoped[i].toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + ")"));
-            box.append(line);
-          });
-          const best = [...drops].sort((a, b) => b.d.s - a.d.s || b.d.q - a.d.q).slice(0, 20);
-          return [box, make("div", "head", "Melhores que caíram"), ...best.map((b) => {
-            const line = make("div", "line");
-            line.append(face(b.d.g, b.d.q, b.d.s), speciesName({ gameId: b.d.g }) + " " + b.d.q + "%" + (b.d.s ? " SHINY" : "") + ", " + roomName(b.m) + ", " + when(b.t));
-            return line;
-          })];
-        },
-        historico: () => {
-          const today = data.eventos.filter((e) => new Date(e.t).toDateString() === (/* @__PURE__ */ new Date()).toDateString());
-          const sold = today.filter((e) => e.tipo === "venda");
-          const gold = sold.reduce((n, e) => n + (e.o || 0), 0);
-          const pick = make("select");
-          pick.setAttribute("aria-label", "O que mostrar");
-          for (const [key, name] of [["", "Tudo"], ...KINDS]) {
-            const o = make("option", "", name);
-            o.value = key;
-            pick.append(o);
-          }
-          pick.value = kind;
-          pick.addEventListener("change", () => {
-            kind = pick.value;
-            draw();
-          });
-          const head = make("div", "row");
-          head.append(make("b", "head", "Hoje: " + sold.length + " vendida(s)" + (gold ? " por " + big(gold) + " gold" : "") + ", " + today.filter((e) => e.tipo === "consumo").length + " consumida(s)"), pick);
-          const lines = data.eventos.filter((e) => !kind || e.tipo === kind).reverse().slice(0, 300).map((e) => {
-            const line = make("div", "line");
-            line.append(e.g ? face(e.g, e.q, e.s) : ico(KINDS.find(([k]) => k === e.tipo)?.[2] ?? "info"), when(e.t) + " " + eventText(e));
-            return line;
-          });
-          return [head, ...lines.length ? lines : [make("div", "off", "Nada disso ainda.")]];
+      skipped = () => cfg.goalOff.split(",").filter(Boolean);
+      helpers = (kind) => NEEDS[kind].map((key) => [key, !skipped().includes(key)]);
+      itemTitle = (gameId) => {
+        try {
+          return globalThis.state.utils.getEquipment(gameId).metadata.name;
+        } catch (_) {
+          return "#" + gameId;
         }
       };
-      const nav = tabs([["mapas", "map", "Mapas"], ["genes", "grade", "Genes"], ["historico", "hourglass", "Histórico"]], (key) => {
-        current = key;
-        draw();
-      });
-      const end = make("div", "end");
-      end.append(button("btn", "shiny-star", "Caça a shiny", () => openShiny()), button("btn", "graph", "Exportar CSV", exportData));
-      body.append(nav.bar, sum, list, note, end);
-      nav.pick(first);
-      body.draw = draw;
-    });
-    win.redraw = win.querySelector(".body").draw;
+      boostedSpot = () => {
+        const id = contextOf("daily")?.boostedMap?.roomId;
+        const room = openRooms().find((r) => r.id === id);
+        return room ? [{ room }] : [];
+      };
+      FARM = {
+        criatura: { icon: "creature", name: "Criatura", spots: (id) => dropSpots(id).filter((x) => x.open), counted: true, odds: true },
+        item: { icon: "equips", name: "Item", spots: (id) => itemSpots(id), counted: true, odds: true },
+        gold: { icon: "goldpile", name: "Gold", spots: goldSpots, unit: "de gold, contando a venda do que cai" },
+        poeira: { icon: "dust", name: "Poeira", spots: dustSpots, unit: "de poeira, desencantando os itens e espremendo as amarelas" },
+        task: { icon: "quest", name: "Task", spots: () => {
+          const t = taskState();
+          const spot = t?.gameId && !t.done && huntSpot(t.gameId);
+          return spot ? [spot] : [];
+        } },
+        boosted: { icon: "boosted-map", name: "Boosted", spots: boostedSpot }
+      };
+      keepOnStop = () => estado.busy && estado.task?.goal ? estado.task.keep : [];
+    }
+  });
+
+  // mod/src/janelas/andamento.js
+  function leftOf(task) {
+    if (!task.left) return null;
+    if (cache.task !== task || Date.now() - cache.at > EVERY) {
+      let left = null;
+      try {
+        left = task.left();
+      } catch (_) {
+      }
+      cache = { task, at: Date.now(), left };
+    }
+    return cache.left;
   }
-  var KINDS, OLD_NAMES, eventText, averages;
-  var init_historico = __esm({
-    "mod/src/janelas/historico.js"() {
-      init_batalhas();
-      init_chances();
-      init_exportar();
+  function current() {
+    const task = estado.task;
+    if (task && estado.busy && !task.ended) return task;
+    if (run.phase !== "idle") return { ...task?.ended && !task.goal ? task : { began: Date.now(), count: null }, name: "Batalha em " + (readState()?.map ?? "andamento"), ended: null, loose: true };
+    return task?.goal && task.ended && task !== seen ? task : null;
+  }
+  function progressPanel(task, redraw) {
+    const box = make("div", "run");
+    const head = make("div", "hero");
+    const text = make("p");
+    const title2 = make("b", "", task.ended ? task.name + (task.ended.ok ? ": pronto" : ": parou") : task.name);
+    const doing = task.ended ? task.ended.why : task.loose ? "" : estado.doing && estado.doing !== task.name ? estado.doing[0].toUpperCase() + estado.doing.slice(1) : task.say;
+    text.append(title2, make("span", "", doing || (task.ended ? "Tudo feito." : "Em andamento.")));
+    head.append(ico(ICONS[task.goal?.kind] ?? "fight"), text);
+    box.append(head);
+    const left = leftOf(task);
+    if (left) {
+      box.append(make("p", "left", left.text + "."));
+      if (Number.isFinite(left.part)) {
+        const meter = make("div", "meter");
+        const fill = make("i");
+        fill.style.width = Math.round(100 * Math.min(1, Math.max(0, left.part))) + "%";
+        meter.append(fill);
+        box.append(meter);
+      }
+    }
+    if (task.count) {
+      const s = spent(task);
+      const sum = make("div", "sum");
+      for (const [value, name] of [[s.wins + "/" + s.fights, "vitórias"], [big(s.stamina), "stamina gasta"], [s.xp ? shortExp(s.xp) : "0", "XP por criatura"], [big(s.gold), "gold ganho"]]) {
+        const cell = make("div", "", name);
+        cell.prepend(make("b", "", value));
+        sum.append(cell);
+      }
+      const more = [plural(s.potion, "poção", "poções"), plural(s.dice, "dado", "dados")].filter(Boolean).join(" e ");
+      const got = [plural(s.drops, "criatura caiu", "criaturas caíram"), plural(s.sold, "vendida", "vendidas")].filter(Boolean).join(", ");
+      box.append(sum, make("p", "off", (more ? "Gastou " + more + ". " : "Nenhuma poção nem dado gasto. ") + (got ? got + "." : "")));
+    }
+    if (task.ended) {
+      const end = make("div", "end");
+      if (!task.goal.once) end.append(make("button", "btn", "Repetir", () => begin(task.goal)));
+      end.append(make("button", "btn", "Voltar", () => {
+        seen = task;
+        redraw();
+      }));
+      box.append(end);
+    }
+    return box;
+  }
+  var ICONS, SHORT, EVERY, seen, cache, plural;
+  var init_andamento = __esm({
+    "mod/src/janelas/andamento.js"() {
       init_base();
-      init_shiny();
-      init_constantes();
+      init_estado();
       init_formato();
       init_jogo();
-      KINDS = [
-        ["venda", "Vendas", "goldpile"],
-        ["espremida", "Espremidas", "goldpile"],
-        ["consumo", "Consumidas no tier", "up"],
-        ["tier", "Subidas de tier", "up"],
-        ["dado", "Dados", "mini-dicemanipulator"],
-        ["pergaminho", "Pergaminhos abertos", "summonscroll5"],
-        ["juntou", "Pergaminhos juntados", "summonscroll3"],
-        ["poção", "Poções", "stamina3"],
-        ["creche", "Creche", "daycare"],
-        ["item", "Itens", "equips"],
-        ["runa", "Runas e pedras", "star-tier-awaken"],
-        ["compra", "Loja", "goldpile"],
-        ["recompensa", "Recompensas", "quest"]
+      init_objetivos();
+      ICONS = { upar: "creature", masterizar: "star-tier-4", farmar: "goldpile", zerar: "map" };
+      SHORT = { potion: "poção", fuse: "juntar", open: "abrir", sell: "venda", care: "creche", evolve: "evolução", quest: "quests" };
+      EVERY = 3e3;
+      seen = null;
+      cache = { task: null, at: 0, left: null };
+      plural = (n, one, many) => n ? n + " " + (n > 1 ? many : one) : "";
+    }
+  });
+
+  // mod/src/janelas/configuracoes.js
+  function openSettings(first = "potion") {
+    closeWindow("settings");
+    const win = openWindow("settings", "Configurações");
+    const area = make("div", "opts");
+    const nav = make("nav");
+    const inputs = [];
+    const texts = [];
+    const toggles = [];
+    const pages = {};
+    const show = (key) => {
+      for (const [k, page] of Object.entries(pages)) page.section.hidden = k !== key;
+      for (const [k, page] of Object.entries(pages)) page.tab.setAttribute("aria-selected", String(k === key));
+    };
+    area.append(nav);
+    for (const [key, icon, name, note, textField, autoKey] of SECTIONS) {
+      const section = make("section");
+      const head = make("b");
+      head.append(ico(icon), name);
+      section.append(head);
+      if (note) section.append(make("p", "off", note));
+      if (autoKey) {
+        const row2 = make("label", "row");
+        const box = make("input");
+        Object.assign(box, { type: "checkbox", checked: auto[autoKey], name: "auto-" + autoKey });
+        row2.append(make("span", "", AUTO_NAMES[autoKey] + " ligada"), box);
+        section.append(row2);
+        toggles.push({ key: autoKey, box, was: auto[autoKey] });
+      }
+      for (const [field2, label, fallback, min, max] of FIELDS[key]) {
+        const row2 = make("label", "row");
+        const choices = CHOICES[field2];
+        const input = make(choices ? "select" : "input");
+        if (choices) for (let n = min; n <= max; n++) {
+          const o = make("option", "", choices === YES_NO ? choices[n] : n + " - " + choices[n]);
+          o.value = n;
+          input.append(o);
+        }
+        else Object.assign(input, { type: "number", min, max });
+        input.name = field2;
+        input.value = cfg[field2];
+        input.title = "De " + min + " a " + max + ". Padrão: " + fallback + ".";
+        row2.append(make("span", "", label), input);
+        section.append(row2);
+        inputs.push({ name: field2, input, min, max, fallback, key });
+      }
+      if (textField) {
+        const row2 = make("label", "row");
+        const text = make("input", "text");
+        Object.assign(text, { value: cfg[textField[0]], placeholder: "ex.: Dragon, Rat", name: textField[0] });
+        row2.append(make("span", "", textField[1]), text);
+        section.append(row2);
+        texts.push({ name: textField[0], text });
+      }
+      const tab = button("", icon, name, () => show(key));
+      nav.append(tab);
+      area.append(section);
+      pages[key] = { section, tab };
+    }
+    const foot = make("div", "foot");
+    foot.append(
+      make("button", "btn", "Padrão desta aba", () => {
+        for (const x of inputs) if (!pages[x.key].section.hidden) {
+          x.input.value = x.fallback;
+          x.input.removeAttribute("aria-invalid");
+        }
+      }),
+      make("button", "btn", "Cancelar", () => closeWindow("settings")),
+      button("btn", "yes", "Salvar", () => {
+        let wrong = null;
+        for (const x of inputs) {
+          const n = Number(x.input.value);
+          const ok = x.input.value !== "" && Number.isInteger(n) && n >= x.min && n <= x.max;
+          x.input.setAttribute("aria-invalid", String(!ok));
+          if (!ok && !wrong) wrong = x;
+        }
+        if (wrong) {
+          show(wrong.key);
+          return log("Valor fora do permitido (de " + wrong.min + " a " + wrong.max + "), marcado em vermelho.", "bad");
+        }
+        for (const { name, input } of inputs) cfg[name] = Number(input.value);
+        for (const { name, text } of texts) cfg[name] = text.value;
+        saveConfig();
+        closeWindow("settings");
+        log("Configuração salva.");
+        for (const { key, box, was } of toggles) if (box.checked !== was) setAuto(key, box.checked);
+      })
+    );
+    win.append(area, foot);
+    show(first);
+    beside(win);
+  }
+  var SECTIONS;
+  var init_configuracoes = __esm({
+    "mod/src/janelas/configuracoes.js"() {
+      init_automaticos();
+      init_base();
+      init_config();
+      init_constantes();
+      init_estado();
+      init_registro();
+      SECTIONS = [
+        ["potion", "stamina3", "Poções", "Usa primeiro as menores.", null, "potion"],
+        ["fuse", "summonscroll3", "Juntar pergaminhos", "Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).", null, "fuse"],
+        ["scroll", "summonscroll1", "Usar pergaminhos", "Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.", ["scrollWanted", "Parar se sair"], "open"],
+        ["sell", "goldpile", "Venda", "Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada e guarda as cópias úteis de quem ainda não está no tier 4.", ["sellNever", "Nunca vender"], "sell"],
+        ["battle", "autoplay", "Batalha", null],
+        ["clear", "map", "Zerar fases", null],
+        ["master", "star-tier-4", "Masterizar", "A evolução automática sobe o tier de quem já está no nível máximo e usa dados nas repetidas, mesmo com batalha rodando. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.", null, "evolve"],
+        ["dice", "mini-dicemanipulator", "Dados", "Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal."],
+        ["care", "daycare", "Creche", "Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.", null, "care"],
+        ["shiny", "shiny-star", "Caça a shiny", "Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro."],
+        ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."]
       ];
-      OLD_NAMES = { venda: "Vendeu", consumo: "Consumiu", pergaminho: "Pergaminho virou" };
-      eventText = (e) => e.x ?? OLD_NAMES[e.tipo] + " " + speciesName({ gameId: e.g }) + (e.n ? " nv " + e.n : "") + " " + (e.q ?? "?") + "%" + (e.s ? " SHINY" : "");
-      averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
+    }
+  });
+
+  // mod/src/janelas/automaticos.js
+  function openAutos() {
+    openPanel("autos", "Automáticos", (body) => {
+      const box = make("div", "switches");
+      for (const [key, icon, section, why] of AUTOS) {
+        const row2 = make("div", "switch");
+        const text = make("div");
+        text.append(make("b", "", AUTO_NAMES[key]), make("span", "", why()));
+        const toggle = make("button", "toggle", null, () => {
+          setAuto(key, !auto[key]);
+        });
+        toggle.dataset.auto = key;
+        toggle.setAttribute("role", "switch");
+        toggle.setAttribute("aria-label", AUTO_NAMES[key]);
+        const adjust = key === "quest" ? make("i") : button("icon", "upgrades", "", () => openSettings(section));
+        if (key !== "quest") adjust.setAttribute("aria-label", "Ajustar " + AUTO_NAMES[key]);
+        row2.append(ico(icon), text, adjust, toggle);
+        box.append(row2);
+      }
+      body.append(make("p", "off", "Os objetivos ligam sozinhos o que precisam. Aqui você liga por conta própria."), box);
+    });
+    showAutos();
+  }
+  function showAutos() {
+    for (const node of windows.autos?.querySelectorAll("[data-auto]") ?? []) node.setAttribute("aria-checked", String(auto[node.dataset.auto]));
+  }
+  var AUTOS;
+  var init_automaticos2 = __esm({
+    "mod/src/janelas/automaticos.js"() {
+      init_automaticos();
+      init_base();
+      init_configuracoes();
+      init_config();
+      init_constantes();
+      init_estado();
+      AUTOS = [
+        ["potion", "stamina3", "potion", () => "Bebe quando a stamina fica abaixo de " + cfg.potionBelow + ", até " + cfg.potionLimit + " por vez."],
+        ["sell", "goldpile", "sell", () => "Vende as novas com genes abaixo de " + cfg.sellBelow + "% e mantém " + cfg.freeSlots + " vagas livres."],
+        ["evolve", "up", "master", () => "Sobe o tier de quem está pronta, consumindo as cópias."],
+        ["care", "daycare", "care", () => "Confirma os níveis para a creche não travar."],
+        ["fuse", "summonscroll3", "fuse", () => "Junta os pergaminhos iguais até " + SCROLL_NAMES[cfg.fuseMaxTier] + "."],
+        ["open", "summonscroll5", "scroll", () => "Abre a partir de " + SCROLL_NAMES[cfg.openTier] + "."],
+        ["quest", "quest", "potion", () => "Pega as recompensas prontas e troca a task de caça."]
+      ];
     }
   });
 
@@ -4612,139 +4444,900 @@
     }
   });
 
-  // mod/src/inventario/itens.js
-  async function rankItems(status, mine) {
-    const sim = engine();
-    const p = player();
-    const byId = (all, id) => all.find((x) => String(x.id) === String(id));
-    const known2 = Object.entries(loadTeams()).filter(([roomId]) => openRooms().some((x) => x.id === roomId));
-    const jobs = [];
-    for (const [roomId, teams] of known2) {
-      const team = (teams[0] || []).map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
-      if (team.length && team.every((x) => x.m)) jobs.push({ roomId, team });
+  // mod/src/janelas/maestria.js
+  function copyOdds(x) {
+    if (!x.missing) return x.done ? "" : "Não falta nenhuma cópia.";
+    const name = RARITY_NAMES[x.rarity];
+    const better = player().monsters.some((m) => m.gameId === x.m.gameId && m.id !== x.m.id && genesOf(m) > genesOf(x.m)) ? " Você tem outra com genes melhores que esta." : "";
+    const { dice, spare, best, wins, stamina } = copyCost(x);
+    if (spare === x.missing) return "Os dados resolvem as cópias que faltam com as repetidas que você já tem." + better;
+    if (!best) return "Nenhum mapa aberto dá cópias." + lockedText(x) + better;
+    return (dice ? "Com dados, qualquer uma que cair serve" + (spare ? " e " + spare + " já dá(ão) para rolar" : "") + ": " : "Cópia " + name + ": ") + pct(best.chance) + " a cada vitória em " + roomName(best.room.id) + (best.boosted ? " (boosted)" : "") + ". Em média " + big(wins) + " vitórias, " + big(stamina) + " de stamina." + better;
+  }
+  function wayText(c, dice) {
+    if (!c.missing) return "Você já tem todas as cópias.";
+    if (dice && c.dice === null) return "Você não tem dados que sirvam.";
+    if (c.stamina === null) return "Nenhum mapa aberto dá esta criatura.";
+    return (c.wins ? "~" + big(c.wins) + " vitórias, ~" + big(c.stamina) + " de stamina" : "Sem gastar stamina") + (dice ? ", ~" + big(c.dice) + " dados." : ", nenhum dado.");
+  }
+  function masterForm(selected) {
+    const plans = masteryList();
+    if (!plans.length) throw new Halt("Nenhuma criatura para masterizar.");
+    const row2 = make("label", "row", "Qual");
+    const pick = make("select", "pick");
+    for (const [value, text] of [...plans.map((x) => [x.m.id, title(x)]), [QUEUE, "Todas, na ordem das melhores"]]) {
+      const o = make("option", "", text);
+      o.value = value;
+      pick.append(o);
     }
-    if (!jobs.length) throw new Halt("Ainda não conheço nenhum time seu. Use Melhor time em um ou mais mapas antes.");
-    const found = /* @__PURE__ */ new Map();
-    let sliceEnd = 0;
-    for (const [i, { roomId, team }] of jobs.entries()) {
-      status("Testando os itens em " + roomName(roomId) + " (" + (i + 1) + " de " + jobs.length + ")...");
-      if (!estado.busy) estado.doing = "itens: testando em " + roomName(roomId);
-      const place2 = sim.arena(roomId);
-      const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
-      const test = async (list) => {
-        let wins = 0;
-        let points = 0;
-        for (const seed of seeds) {
-          if (performance.now() > sliceEnd) {
-            await pause();
-            checkEpoch(mine);
-            sliceEnd = performance.now() + 12;
-          }
-          const f = sim.fight(place2, list, seed);
-          wins += f.won ? 1 : 0;
-          points += f.won ? 1 + 0.3 * (1 - f.ticks / place2.maxTicks) : 0.3 * (1 - f.foesLeft);
-        }
-        return { wins: wins / seeds.length, points: points / seeds.length };
-      };
-      const base = await test(team);
-      for (const x of team) {
-        if (!x.e || x.e.tier >= 5) continue;
-        const better = await test(team.map((y) => y === x ? { ...y, e: { ...y.e, tier: y.e.tier + 1 } } : y));
-        const item = found.get(x.e.id) || { e: x.e, gain: 0, rooms: 0, best: null };
-        const gain = better.points - base.points;
-        item.gain += gain;
-        item.rooms++;
-        if (!item.best || gain > item.best.gain) item.best = { gain, roomId, from: base.wins, to: better.wins };
-        found.set(x.e.id, item);
-      }
-    }
-    return [...found.values()].sort((a, b) => b.gain - a.gain);
-  }
-  function forgePair(e) {
-    const p = player();
-    const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
-    for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
-    return p.equips.filter((x) => x.id !== e.id && x.gameId === e.gameId && x.tier === e.tier && !used.has(String(x.id))).sort((a, b) => Number(b.stat === e.stat) - Number(a.stat === e.stat))[0] ?? null;
-  }
-  function itemSpots(gameId) {
-    const boosted = contextOf("daily")?.boostedMap;
-    return openRooms().map((room) => {
-      if (room.id === boosted?.roomId) return { room, boosted: true, stat: boosted.equipStat, chance: boosted.equipId === gameId ? room.staminaCost * 2 / 720 : 0 };
-      const pool = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false && v.equip).map((v) => v.equip.gameId);
-      return { room, chance: pool.length ? room.staminaCost / 720 * pool.filter((x) => x === gameId).length / pool.length : 0 };
-    }).filter((x) => x.chance > 0).sort((a, b) => b.chance / b.room.staminaCost - a.chance / a.room.staminaCost);
-  }
-  async function forge(idA, idB, mine) {
-    const p = player();
-    const a = p.equips.find((x) => x.id === idA);
-    const b = a && forgePair(a);
-    if (!b || b.id !== idB || a.tier >= 5) throw new Halt("Seus itens mudaram. Abra a janela de novo.");
-    if (!hasFlag("forge")) throw new Halt("A forja ainda não está liberada na sua conta.");
-    if ((p.dust || 0) < forgeCost(a.tier)) throw new Halt("Falta poeira: " + (p.dust || 0) + " de " + forgeCost(a.tier) + ".");
-    const reply = await api("inventory.forgeEquips", { equipA: idA, equipB: idB }, mine);
-    if (!reply.nextEquip?.id || !Number.isFinite(Number(reply.dustDiff))) throw new Halt("Resposta inesperada da forja. Recarregue o jogo para conferir.");
-    const gone = [idA, idB];
-    const next = reply.nextEquip;
-    updatePlayer((prev) => ({
-      ...prev,
-      dust: Math.max(0, (prev.dust || 0) + Number(reply.dustDiff)),
-      equips: [...prev.equips.filter((x) => !gone.includes(x.id)), next],
-      // Como o jogo faz: os times salvos perdem o item que não existe mais.
-      boardConfigs: Object.fromEntries(Object.entries(prev.boardConfigs || {}).map(([k, list]) => [k, Array.isArray(list) ? list.map((x) => gone.includes(x?.equipId) ? { ...x, equipId: void 0 } : x) : list]))
-    }));
-    try {
-      const teams = loadTeams();
-      for (const list of Object.values(teams)) for (const team of list) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
-      localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
-    } catch (_) {
-    }
-    act("item", "Item melhorado: 2x " + itemName(a) + " viraram " + itemName(next) + " por " + -reply.dustDiff + " de poeira.");
-  }
-  async function farmItem(gameId, status, mine) {
-    const count2 = () => player().equips.filter((e) => e.gameId === gameId).length;
-    const start = count2();
-    const [spot] = itemSpots(gameId);
-    if (!spot) throw new Halt("Nenhum mapa aberto dá este item.");
-    const battles = await fightUntil({ room: spot.room, done: () => count2() > start, what: "buscar item", status, mine });
-    log("O item caiu depois de " + battles + " batalha(s)!", "good");
-  }
-  function spareEquips() {
-    const p = player();
-    const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
-    for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
-    for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
-    const free = p.equips.filter((e) => !used.has(String(e.id)));
-    return free.filter((e) => {
-      if (!(e.tier <= 2) || /santa hat/i.test(itemName(e))) return false;
-      const same2 = p.equips.filter((x) => x.gameId === e.gameId && x.id !== e.id);
-      if (same2.some((x) => used.has(String(x.id)) && x.tier === e.tier)) return false;
-      return same2.some((x) => x.tier > e.tier || x.tier === e.tier && String(x.id) > String(e.id));
+    if (plans.some((x) => x.m.id === selected)) pick.value = selected;
+    row2.append(pick);
+    const hero = make("div", "hero");
+    const info = make("p");
+    const meter = make("div", "meter");
+    const path = make("div", "here path");
+    const ways = make("div", "cards");
+    const odds = make("p", "off");
+    const warn = make("p", "off");
+    const near = make("div", "nears");
+    const one = make("div");
+    const wayNotes = [1, 0].map((dice) => {
+      const card2 = make("label", "card");
+      const input = make("input");
+      Object.assign(input, { type: "radio", name: "dados", value: dice, checked: cfg.diceCopies === dice });
+      input.addEventListener("change", () => {
+        cfg.diceCopies = dice;
+        saveConfig();
+        show();
+      });
+      const note = make("span");
+      card2.append(input, ico(dice ? "mini-dicemanipulator" : "monster-list"), make("b", "", dice ? "Com dados" : "Sem dados"), note);
+      ways.append(card2);
+      return [note, dice];
     });
+    const diceHave = () => Array.from({ length: cfg.diceCopyTier }, (_, i) => stock("diceManipulator" + (i + 1))).reduce((a, b) => a + b, 0);
+    const current2 = () => plans.find((x) => x.m.id === pick.value);
+    const again = () => {
+      if (windows.goal) windows.goal.reopen?.(pick.value);
+    };
+    const up = make("button", "btn", "Subir tier agora", () => {
+      const x = current2();
+      const ids = x.copies.map((c) => c.id);
+      confirmAction(
+        "Subir tier",
+        speciesName(x.m) + " vai para o tier " + (x.tier + 1) + ". Estas criaturas serão consumidas e não voltam:",
+        x.copies.map((c) => creatureLine(c, speciesName(c) + " nv " + globalThis.state.utils.expToCurrentLevel(c.exp) + " - " + genesOf(c) + "% de genes")),
+        "Consumir " + ids.length,
+        () => runQuick("Subir tier", (mine) => upgradeTier(x.m.id, ids, mine)).then(again)
+      );
+    });
+    const extra = make("button", "btn", "Vender sobras dela", () => {
+      const x = current2();
+      const list = leftovers(x);
+      const ids = list.map((m) => String(m.id));
+      confirmAction(
+        "Vender sobras",
+        "Repetidas de " + speciesName(x.m) + " que não servem de cópia para os próximos tiers. Confira a lista:",
+        list.map((m) => creatureLine(m, speciesName(m) + " nv " + globalThis.state.utils.expToCurrentLevel(m.exp) + " - " + genesOf(m) + "% de genes")),
+        "Vender " + ids.length,
+        () => runQuick("Venda", (mine) => sellCreatures(ids, ids.length, mine, 101)).then(again)
+      );
+    });
+    function show() {
+      const x = current2();
+      one.hidden = !x;
+      up.hidden = !x?.ready;
+      extra.hidden = !x || !leftovers(x).length;
+      const costs = x ? wayNotes.map(([note, dice]) => {
+        const c = pathCost(x, dice);
+        note.textContent = wayText(c, dice);
+        return c;
+      }) : (wayNotes.forEach(([note, dice]) => {
+        note.textContent = dice ? "Fecham as cópias por último." : "Só cópia que cair na cor certa.";
+      }), null);
+      warn.textContent = (x ? "Consome cópias de " + speciesName(x.m) : "Uma depois da outra: primeiro quem já está pronta, depois a sequência das melhores. Consome cópias") + " sem perguntar de novo. Ficam de fora: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com " + cfg.protectGenes + "% de genes ou mais.";
+      for (const n of near.children) n.classList.toggle("on", n.dataset.id === pick.value);
+      if (!x) return;
+      const { m } = x;
+      const floor = x.tier ? globalThis.state.utils.expAtLevel(engine().caps[x.tier - 1]) : 0;
+      const fill = make("i");
+      fill.style.width = Math.round(100 * Math.min(1, Math.max(0, (m.exp - floor) / Math.max(1, m.exp + x.expLeft - floor)))) + "%";
+      meter.replaceChildren(fill);
+      hero.replaceChildren(face(m.gameId, genesOf(m), m.shiny), info);
+      info.textContent = "Agora " + missingText(x) + ".";
+      odds.textContent = copyOdds(x);
+      const short = cfg.diceCopies && costs[0].dice > Math.min(cfg.diceMax, diceHave());
+      path.replaceChildren(...pathOf(x).map((s) => make("div", "", pathLine(s))), ...short ? [make("div", "off", "Dados que servem: " + big(diceHave()) + ", até " + cfg.diceMax + " por vez. Quando acabarem, sigo sem dados.")] : []);
+    }
+    pick.addEventListener("change", show);
+    for (const x of plans.slice(0, 4)) {
+      const b = make("button", "near", null, () => {
+        pick.value = x.m.id;
+        show();
+      });
+      b.dataset.id = x.m.id;
+      b.title = title(x) + ": " + missingText(x);
+      b.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), speciesName(x.m));
+      near.append(b);
+    }
+    one.append(hero, meter, path);
+    show();
+    return {
+      nodes: [make("p", "label", "Mais perto de evoluir"), near, row2, one, ways, warn],
+      more: [odds, up, extra],
+      goal: () => ({ kind: "masterizar", id: pick.value === QUEUE ? null : pick.value })
+    };
   }
-  async function disenchant(ids, mine) {
-    const spare = new Set(spareEquips().map((e) => e.id));
-    if (!ids.length || ids.some((id) => !spare.has(id))) throw new Halt("Seus itens mudaram. Abra o roteiro de novo.");
-    const names = player().equips.filter((e) => ids.includes(e.id)).map(itemName).join(", ");
-    const { dustDiff } = await api("game.equipsToDust", ids, mine);
-    if (!Number.isFinite(Number(dustDiff))) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
-    updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(dustDiff), equips: prev.equips.filter((e) => !ids.includes(e.id)) }));
-    act("item", "Desencantou " + ids.length + " item(ns) por " + dustDiff + " de poeira: " + names + ".");
-  }
-  var forgeCost, dustOf;
-  var init_itens = __esm({
-    "mod/src/inventario/itens.js"() {
+  var pathLine, QUEUE;
+  var init_maestria2 = __esm({
+    "mod/src/janelas/maestria.js"() {
       init_erros();
-      init_farmar();
       init_motor();
-      init_times();
-      init_batalhas();
-      init_estado();
+      init_venda();
+      init_base();
+      init_config();
+      init_constantes();
+      init_formato();
+      init_jogo();
+      init_tarefas();
+      init_maestria();
+      init_copias();
+      pathLine = (s) => (s.need ? "Tier " + s.tier + " para " + (s.tier + 1) + ": " : "Tier 4: ") + (s.xp ? shortExp(s.xp) + " de XP até o nível " + s.cap : "nível " + s.cap + " ok") + (s.need ? ", " + s.have + " de " + s.need + " cópias " + RARITY_MANY[s.rarity] : "");
+      QUEUE = "fila";
+    }
+  });
+
+  // mod/src/janelas/batalhar.js
+  function field(key) {
+    const [, label, fallback, min, max] = Object.values(FIELDS).flat().find(([name]) => name === key);
+    const row2 = make("label", "row");
+    const choices = CHOICES[key];
+    const input = make(choices ? "select" : "input");
+    if (choices) for (let n = min; n <= max; n++) {
+      const o = make("option", "", choices === YES_NO ? choices[n] : n + " - " + choices[n]);
+      o.value = n;
+      input.append(o);
+    }
+    else Object.assign(input, { type: "number", min, max });
+    input.name = key;
+    input.value = cfg[key];
+    input.title = "De " + min + " a " + max + ". Padrão: " + fallback + ".";
+    input.addEventListener("change", () => {
+      const n = Number(input.value);
+      const ok = input.value !== "" && Number.isInteger(n) && n >= min && n <= max;
+      input.setAttribute("aria-invalid", String(!ok));
+      if (!ok) return log("Valor fora do permitido (de " + min + " a " + max + ").", "bad");
+      cfg[key] = n;
+      saveConfig();
+    });
+    row2.append(make("span", "", label), input);
+    return row2;
+  }
+  function openGoal(kind, choice) {
+    if (!player()) return log("Estado do jogo indisponível.", "bad");
+    const [, , name] = GOALS2.find(([key]) => key === kind);
+    let form;
+    try {
+      form = FORMS[kind](choice);
+    } catch (error) {
+      if (!(error instanceof Halt)) console.error("[BestiaryBot NG]", error);
+      return log(name + ": " + (error instanceof Halt ? error.message : "não consegui ler a sua conta."), "warn");
+    }
+    const win = openPanel("goal", name, (body) => {
+      const chips = make("div", "chips");
+      for (const [key, on] of helpers(kind)) {
+        const chip = make("label", "chip");
+        const box = make("input");
+        Object.assign(box, { type: "checkbox", checked: on, name: "ligar-" + key });
+        box.addEventListener("change", () => {
+          setHelper(key, box.checked);
+          saveConfig();
+        });
+        chip.append(box, HELP[key]);
+        chips.append(chip);
+      }
+      const more = make("details", "more");
+      const sum = make("summary", "", "Mais opções");
+      more.append(sum, ...form.more ?? [], ...MORE[kind].map(field), button("btn", "upgrades", "Todas as configurações", () => openSettings(SETTINGS[kind])));
+      const end = make("div", "end stick");
+      end.append(button("btn go wide", "fight", "Começar", () => {
+        const goal = form.goal();
+        if (!goal) return;
+        closeWindow("goal");
+        begin(goal);
+      }));
+      body.append(...form.nodes, make("p", "label", "Ligo sozinho e volto ao normal no fim"), chips, more, end);
+    });
+    win.reopen = (id) => openGoal(kind, id);
+  }
+  var GOALS2, HELP, MORE, SETTINGS, FORMS, openMastery;
+  var init_batalhar = __esm({
+    "mod/src/janelas/batalhar.js"() {
+      init_memoria();
+      init_fases();
+      init_base();
+      init_configuracoes();
+      init_iniciar2();
+      init_maestria2();
+      init_config();
+      init_constantes();
+      init_erros();
       init_jogo();
       init_registro();
-      init_servidor();
+      init_objetivos();
+      init_grupo();
+      init_maestria();
+      GOALS2 = [
+        ["upar", "creature", "Upar", "Mais XP para várias"],
+        ["masterizar", "star-tier-4", "Masterizar", "Uma criatura até o máximo"],
+        ["farmar", "goldpile", "Farmar", "Criatura, item, gold ou poeira"],
+        ["zerar", "map", "Zerar mapas", "Vencer as fases que faltam"]
+      ];
+      HELP = { potion: "Beber poção", sell: "Vender as fracas", evolve: "Subir tier e consumir cópias", fuse: "Juntar pergaminhos", care: "Cuidar da creche" };
+      MORE = {
+        upar: ["masterBattles", "masterChance"],
+        masterizar: ["masterBattles", "masterChance", "copyChance", "diceMax", "diceCopyTier"],
+        farmar: ["masterBattles", "copyChance"],
+        zerar: ["clearBattles", "clearChance", "clearTries"]
+      };
+      SETTINGS = { upar: "master", masterizar: "master", farmar: "battle", zerar: "clear" };
+      FORMS = {
+        upar() {
+          const order = groupOrder();
+          if (!order.length) throw new Halt("Todas as criaturas estão no nível máximo do tier delas.");
+          const box = make("div", "list teams");
+          box.append(make("div", "head", order.length + " precisam de XP"), ...order.map(({ x, why }) => creatureLine(x.m, title(x) + ": " + why)));
+          const last3 = lastRoom("grupo");
+          return {
+            nodes: [make("p", "", "Todas do time ganham a XP inteira da batalha. Escolho o mapa e o time que mais rendem e troco quem chega ao máximo." + (last3 ? " Começo na hora pelo último treino, em " + roomName(last3) + "." : "")), box],
+            goal: () => ({ kind: "upar" })
+          };
+        },
+        masterizar: (selected) => masterForm(selected),
+        farmar(first) {
+          const area = make("div");
+          const info = make("p", "here");
+          let what = FARM[first] ? first : FARM[cfg.farmWhat] ? cfg.farmWhat : "criatura";
+          const picked = () => ({ kind: "farmar", what, id: what === "criatura" ? cfg.farmCreature : what === "item" ? cfg.farmItem : null, amount: cfg.farmCount });
+          const show = () => {
+            info.textContent = farmText(picked());
+            saveConfig();
+          };
+          const { bar, pick } = tabs(Object.entries(FARM).map(([key, x]) => [key, x.icon, x.name]), (key) => {
+            what = cfg.farmWhat = key;
+            area.replaceChildren();
+            if (FARM[key].counted) {
+              const slot = key === "item" ? "farmItem" : "farmCreature";
+              const list = farmChoices(key);
+              if (!list.some((x) => x.id === cfg[slot])) cfg[slot] = key === "criatura" && masteryList().find((x) => x.missing && list.some((c) => c.id === x.m.gameId))?.m.gameId || list[0]?.id || 0;
+              const row2 = make("label", "row");
+              const select = make("select", "pick");
+              for (const x of list) {
+                const o = make("option", "", x.name);
+                o.value = x.id;
+                select.append(o);
+              }
+              select.value = cfg[slot];
+              select.addEventListener("change", () => {
+                cfg[slot] = Number(select.value);
+                show();
+              });
+              row2.append(make("span", "", key === "item" ? "Qual item" : "Qual criatura"), select);
+              const many = make("label", "row");
+              const count2 = make("input");
+              Object.assign(count2, { type: "number", min: 1, max: 99, value: cfg.farmCount, name: "farmCount" });
+              count2.addEventListener("change", () => {
+                cfg.farmCount = Math.max(1, Math.min(99, Math.round(Number(count2.value)) || 1));
+                count2.value = cfg.farmCount;
+                show();
+              });
+              many.append(make("span", "", "Quantas"), count2);
+              area.append(row2, many);
+            }
+            show();
+          });
+          bar.classList.add("wrap");
+          pick(what);
+          return {
+            nodes: [bar, area, info],
+            more: [button("btn", "fight", "Lutar no mapa aberto no jogo", openStart)],
+            goal: () => {
+              const goal = picked();
+              if (what !== "task" && FARM[what].spots(goal.id).length) return goal;
+              if (what === "task" && FARM.task.spots().length) return goal;
+              log("Farmar: " + farmText(goal), "warn");
+              return null;
+            }
+          };
+        },
+        zerar() {
+          const rooms = pendingRooms();
+          if (!rooms.length) throw new Halt("Nenhuma fase aberta por zerar. Raids e mapas de vários andares ficam de fora.");
+          const box = make("div", "list");
+          box.append(make("div", "head", rooms.length + " por zerar"), ...rooms.map((x) => make("div", "", roomName(x.id) + ": " + x.staminaCost + " de stamina")));
+          return { nodes: [make("p", "", "Acho um time para cada fase e luto se a chance for de " + cfg.clearChance + "% ou mais. As próximas vão abrindo."), box], goal: () => ({ kind: "zerar" }) };
+        }
+      };
+      openMastery = (id) => openGoal("masterizar", id);
+    }
+  });
+
+  // mod/src/janelas/confirmacoes.js
+  function askSell() {
+    const { keep, mastered } = herdNeeds();
+    const found = [.../* @__PURE__ */ new Set([...sellable().filter((m) => !keep.has(String(m.id))), ...cfg.sellMastered ? sellable(null, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))) : []])].sort((a, b) => genesOf(a) - genesOf(b)).slice(0, cfg.sellLimit);
+    if (!found.length) return log("Nenhuma criatura se encaixa nas regras de venda.", "warn");
+    const ids = found.map((m) => String(m.id));
+    confirmAction(
+      "Vender criaturas",
+      "Confira a lista. Só estas serão vendidas." + (daycareKnown() ? "" : " ATENÇÃO: não consegui conferir quais estão na creche."),
+      found.map((m) => creatureLine(m, speciesName(m) + " - " + genesOf(m) + "% de genes")),
+      "Vender " + ids.length,
+      () => runQuick("Venda", (mine) => sellCreatures(ids, ids.length, mine, 101))
+    );
+  }
+  function askFuse() {
+    const plan = planFusions();
+    if (!plan.length) return log("Não há pergaminhos suficientes para juntar.", "warn");
+    const total = plan.reduce((sum, f) => sum + f.amount, 0);
+    const seconds = Math.ceil(total * API_GAP_MS / 1e3);
+    const pace = hasGenie() ? "" : " São " + total + " fusões, uma por vez: cerca de " + (seconds < 60 ? seconds + " segundos." : Math.ceil(seconds / 60) + " minutos.");
+    confirmAction(
+      "Juntar pergaminhos",
+      "A fusão não pode ser desfeita." + pace,
+      plan.map((f) => f.uses + " " + SCROLL_NAMES[f.tier] + " viram " + f.amount + " " + SCROLL_NAMES[f.tier + 1]),
+      "Juntar",
+      () => runQuick("Fusão", fuseScrolls)
+    );
+  }
+  function askScrolls() {
+    const amount = Math.min(cfg.scrollCount, stock("summonScroll" + cfg.scrollTier));
+    if (!amount) return log("Você não tem pergaminhos " + SCROLL_NAMES[cfg.scrollTier] + ".", "warn");
+    confirmAction(
+      "Usar pergaminhos",
+      "Usar até " + amount + " " + SCROLL_NAMES[cfg.scrollTier] + "? Para antes se sair um shiny" + (splitNames(cfg.scrollWanted).length ? " ou uma criatura procurada" : "") + ".",
+      [],
+      "Usar",
+      () => runQuick("Pergaminhos", useScrolls)
+    );
+  }
+  var init_confirmacoes = __esm({
+    "mod/src/janelas/confirmacoes.js"() {
+      init_pergaminhos();
+      init_venda();
+      init_base();
+      init_config();
+      init_constantes();
+      init_jogo();
+      init_registro();
       init_tarefas();
-      forgeCost = (tier) => 50 * Math.max(tier, 1);
-      dustOf = (tier) => tier === 1 ? 25 : Math.round(20 * tier * (tier - 1));
+    }
+  });
+
+  // mod/src/janelas/dados-criatura.js
+  function oneCreature(selected) {
+    const pick = make("select", "pick");
+    const hero = make("div", "hero");
+    const dice = make("div", "dice");
+    const genes = make("div", "genes");
+    const result = make("div", "result");
+    const info = make("p");
+    const goal = make("input");
+    Object.assign(goal, { type: "number", min: 1, max: 100, name: "diceGoal" });
+    const rolls = make("div", "list rolls");
+    const one = button("btn go", "mini-dicemanipulator", "Rodar 1 dado", () => ask(false));
+    const many = button("btn", "autoplay", "Rodar até chegar", () => ask(true));
+    const stop = make("button", "btn stop", "Parar", () => {
+      stopping = true;
+    });
+    let tier = 5;
+    let chosen = [];
+    let manual = false;
+    let delta = null;
+    let rolling = false;
+    let stopping = false;
+    let number = 0;
+    let agreed = false;
+    const current2 = () => player().monsters.find((m) => String(m.id) === pick.value);
+    const weakest = (m) => [...GENES].sort((a, b) => m[a] - m[b]).slice(0, dicePower(tier));
+    function fillPick(wanted) {
+      const inCare = new Set(player().daycareSlots?.map((d) => String(d?.monsterId)));
+      const all = player().monsters.filter((m) => canRoll(m) && !inCare.has(String(m.id))).sort((a, b) => speciesName(a).localeCompare(speciesName(b)) || genesOf(b) - genesOf(a));
+      pick.replaceChildren(...all.map((m) => {
+        const o = make("option", "", speciesName(m) + " nv " + globalThis.state.utils.expToCurrentLevel(m.exp) + " (" + genesOf(m) + "%)");
+        o.value = m.id;
+        return o;
+      }));
+      if (all.some((m) => String(m.id) === String(wanted))) pick.value = wanted;
+    }
+    function draw() {
+      const m = current2();
+      for (const x of [dice, genes, result, info, goal.parentNode, one, many, stop, rolls]) x.hidden = !m;
+      if (!m) {
+        hero.replaceChildren(make("p", "", "Nenhuma criatura para rolar agora. Travadas, shinies, despertadas, na creche ou já em 100% ficam de fora."));
+        return;
+      }
+      if (!manual) chosen = weakest(m);
+      const total = genesOf(m);
+      const text = make("div");
+      text.append(make("b", "", speciesName(m)), make("p", "", "Genes: " + total + "%"));
+      hero.replaceChildren(face(m.gameId, total, m.shiny), text);
+      dice.replaceChildren(...[1, 2, 3, 4, 5].map((t) => {
+        const b = make("button", "", null, () => {
+          tier = last.tier = t;
+          manual = false;
+          draw();
+        });
+        b.append(make("b", "", DICE_NAMES[t]), "roda " + dicePower(t) + (t < 5 ? " genes" : " gene"), make("br"), "tem " + have(t));
+        b.setAttribute("aria-pressed", String(t === tier));
+        b.disabled = rolling || !have(t);
+        return b;
+      }));
+      genes.replaceChildren(...GENES.map((g) => {
+        const on = chosen.includes(g);
+        const row2 = make("button", "gene", null, () => toggle(g));
+        row2.setAttribute("aria-pressed", String(on));
+        row2.disabled = rolling;
+        row2.dataset.gene = g;
+        const meter = make("div", "meter");
+        const fill = make("i");
+        fill.style.width = m[g] * 5 + "%";
+        meter.append(fill);
+        const change = delta && g in delta ? delta[g] : null;
+        row2.append(ico(GENE_ICONS[g]), GENE_NAMES[g], meter, make("b", "", m[g]), make("span", tone(change), change === null ? "" : signed(change)), make("em", "", on ? "vai rodar" : ""));
+        return row2;
+      }));
+      const missing = dicePower(tier) - chosen.length;
+      const step = missing ? null : bestRoll(m, total + 1, 100, [tier], chosen);
+      const want = Number(goal.value);
+      const reach = missing ? null : bestRoll(m, want, 100, [tier], chosen);
+      info.textContent = missing ? "O dado " + DICE_NAMES[tier] + " roda " + dicePower(tier) + " gene(s). " + (missing > 0 ? "Marque mais " + missing + "." : "Desmarque " + -missing + ".") : !have(tier) ? "Acabaram os dados " + DICE_NAMES[tier] + ". Escolha outro." : "Neste dado: " + pct(step?.better ?? 0) + " de melhorar" + (total >= want ? ". A meta de " + want + "% já foi alcançada." : reach ? ", " + pct(reach.chance) + " de chegar em " + want + "%." : ". Com estes genes não dá para chegar em " + want + "%.") + " O resultado novo sempre fica, mesmo pior.";
+      pick.disabled = goal.disabled = rolling;
+      one.disabled = rolling || !!missing || !have(tier);
+      many.disabled = one.disabled || !reach || total >= want;
+      stop.hidden = !rolling;
+      one.hidden = many.hidden = rolling;
+    }
+    function toggle(g) {
+      const m = current2();
+      if (!m) return restart();
+      manual = true;
+      if (chosen.includes(g)) chosen = chosen.filter((x) => x !== g);
+      else {
+        if (chosen.length >= dicePower(tier)) chosen = [...chosen].sort((a, b) => m[a] - m[b]).slice(0, dicePower(tier) - 1);
+        chosen = [...chosen, g];
+      }
+      draw();
+    }
+    function restart() {
+      if (!current2()) fillPick(pick.value);
+      const m = current2();
+      last.id = m?.id ?? null;
+      delta = null;
+      manual = agreed = false;
+      number = 0;
+      rolls.replaceChildren(make("div", "off", "Cada dado que você rodar aparece aqui."));
+      result.className = "result";
+      result.textContent = "Clique num gene para trocar qual vai rodar.";
+      if (m) {
+        if (!have(tier)) tier = [5, 4, 3, 2, 1].find(have) ?? 5;
+        goal.value = Math.min(100, genesOf(m) + 5);
+      }
+      draw();
+    }
+    function ask(until) {
+      const m = current2();
+      if (!m) return restart();
+      const want = Number(goal.value);
+      if (until && (!Number.isInteger(want) || want > 100)) return log("Escolha uma meta de genes de 1 a 100.", "warn");
+      if (!until && agreed) return roll(m.id, false);
+      const which = chosen.map((g) => GENE_NAMES[g]).join(", ");
+      confirmAction(
+        "Rodar stats",
+        until ? speciesName(m) + " tem " + genesOf(m) + "%. Vou rodar " + (manual ? which : dicePower(tier) < 5 ? "sempre os genes mais baixos" : "todos os genes") + " até " + want + "% ou mais, só com dados " + DICE_NAMES[tier] + ", no máximo " + Math.min(cfg.diceMax, have(tier)) + ". ATENÇÃO: cada dado troca os genes na hora, e não dá para voltar. Se os dados acabarem antes, ela pode ficar pior do que está." : "Vou rodar " + which + " de " + speciesName(m) + " com 1 dado " + DICE_NAMES[tier] + ". ATENÇÃO: o resultado novo sempre fica, mesmo pior, e não dá para voltar. Não pergunto de novo enquanto você estiver nesta criatura.",
+        [creatureLine(m, GENES.map((g) => GENE_NAMES[g] + " " + m[g]).join(", "))],
+        "Rodar",
+        () => {
+          agreed = true;
+          roll(m.id, until);
+        }
+      );
+    }
+    function showRoll({ before, after, tier: used, stats }) {
+      const from = genesOf(before);
+      const to = genesOf(after);
+      delta = Object.fromEntries(stats.map((g) => [g, after[g] - before[g]]));
+      result.className = "result " + (to > from ? "good" : to < from ? "bad" : "");
+      result.replaceChildren(make("b", tone(to - from), to > from ? "Melhorou " : to < from ? "Piorou " : "Ficou igual "), from + "% para " + to + "% (" + signed(to - from) + ")");
+      if (!number) rolls.replaceChildren();
+      const line = make("div", tone(to - from), ++number + ". " + DICE_NAMES[used] + ": " + from + "% para " + to + "%. " + stats.map((g) => GENE_NAMES[g] + " " + before[g] + " para " + after[g]).join(", "));
+      rolls.prepend(line);
+      draw();
+    }
+    async function roll(id, until) {
+      if (rolling || String(id) !== pick.value) return;
+      rolling = true;
+      stopping = false;
+      estado.handRolled.add(String(id));
+      draw();
+      const dado = tier;
+      const from = genesOf(current2());
+      let used = 0;
+      const got = (x) => {
+        used++;
+        showRoll(x);
+      };
+      const ok = await runQuick("Dados", async (mine) => {
+        if (!until) {
+          got(await rollSingle(id, dado, [...chosen], mine));
+          return log(speciesName(current2()) + ": " + result.textContent + " com 1 dado " + DICE_NAMES[dado] + ".", genesOf(current2()) > from ? "good" : "warn");
+        }
+        const r = await rollUntil(id, Number(goal.value), 100, [dado], cfg.diceMax, mine, { chosen: manual ? [...chosen] : void 0, allowed: () => !stopping && stop.isConnected, onRoll: got });
+        const why = r.done ? "Meta alcançada" : r.kept ? "Parado por você" : r.why.replace(/\.$/, "");
+        log(speciesName(current2()) + " foi de " + from + "% para " + r.genes + "% com " + r.used + " dado(s)." + (r.done ? "" : " " + why + "."), r.done ? "good" : "warn");
+        result.className = "result " + (r.genes > from ? "good" : r.genes < from ? "bad" : "");
+        result.textContent = why + ". De " + from + "% para " + r.genes + "% com " + r.used + " dado(s).";
+      });
+      rolling = false;
+      if (!ok) {
+        result.className = "result bad";
+        result.textContent = "Parou depois de " + used + " dado(s). O motivo está no registro da janela principal.";
+      }
+      const m = current2();
+      if (!m || !canRoll(m)) {
+        const why = result.textContent;
+        fillPick();
+        restart();
+        result.textContent = why;
+        return;
+      }
+      fillPick(id);
+      draw();
+    }
+    pick.addEventListener("change", restart);
+    goal.addEventListener("input", draw);
+    if ([1, 2, 3, 4, 5].includes(last.tier)) tier = last.tier;
+    fillPick(selected ?? last.id);
+    const who = make("label", "row", "Criatura");
+    who.append(pick);
+    const aim = make("label", "row", "Meta de genes (%)");
+    aim.append(goal);
+    const end = make("div", "end");
+    end.append(stop, many, one);
+    restart();
+    return [who, hero, dice, genes, result, info, aim, end, make("p"), rolls];
+  }
+  var have, signed, tone, last;
+  var init_dados_criatura = __esm({
+    "mod/src/janelas/dados-criatura.js"() {
+      init_dados_stats();
+      init_base();
+      init_config();
+      init_constantes();
+      init_estado();
+      init_formato();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+      have = (tier) => stock("diceManipulator" + tier);
+      signed = (n) => n > 0 ? "+" + n : String(n);
+      tone = (n) => n > 0 ? "up" : n < 0 ? "down" : "off";
+      last = { id: null, tier: null };
+    }
+  });
+
+  // mod/src/janelas/dados-stats.js
+  function copies(refreshStock) {
+    const list = make("div", "list teams");
+    const now = make("div", "result", "O resultado de cada cópia aparece aqui.");
+    const done = make("div", "list rolls");
+    done.hidden = true;
+    let rolling = false;
+    const draw = () => {
+      list.replaceChildren();
+      let plans = [];
+      try {
+        plans = masteryList().filter((x) => x.missing && rollable(x).length);
+      } catch (error) {
+        log("Dados: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
+      }
+      if (!plans.length) list.append(make("div", "off", "Nenhuma repetida para rolar agora."));
+      for (const x of plans) {
+        const spare = rollable(x);
+        const uses = Math.min(spare.length, x.missing);
+        const roll = bestRoll(spare[0], RARITY_FROM[x.rarity], rarityTop(x.rarity), copyTiers());
+        const row2 = make("button", "near", null, () => {
+          if (!roll) return log("Você não tem dados do tipo permitido em Configurações > Dados.", "warn");
+          confirmAction(
+            "Rodar cópias",
+            "Vou rolar " + speciesName(x.m) + " até " + uses + " ficar(em) " + RARITY_NAMES[x.rarity] + ". Gasta em média " + big(Math.ceil(uses / roll.chance)) + " dados, no máximo " + cfg.diceMax + ". Os genes antigos se perdem. A principal (" + genesOf(x.m) + "%) não é rolada.",
+            spare.slice(0, uses).map((c) => creatureLine(c, speciesName(c) + " - " + genesOf(c) + "% de genes")),
+            "Rodar",
+            () => start(x)
+          );
+        });
+        row2.disabled = rolling;
+        row2.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ": " + uses + " de " + x.missing + " " + RARITY_NAMES[x.rarity] + "(s) que faltam, " + (roll ? pct(roll.chance) + " por dado" : "sem dados"));
+        list.append(row2);
+      }
+    };
+    async function start(x) {
+      if (rolling) return;
+      rolling = true;
+      let used = 0;
+      done.replaceChildren();
+      now.className = "result";
+      now.textContent = "Começando...";
+      draw();
+      const ok = await runQuick("Dados", (mine) => rollCopies(x.m.id, cfg.diceMax, mine, {
+        onRoll: ({ before, after }) => {
+          used++;
+          refreshStock();
+          now.textContent = "Dado " + used + ": " + speciesName(after) + " de " + genesOf(before) + "% para " + genesOf(after) + "%";
+        },
+        onCopy: (c) => {
+          done.hidden = false;
+          done.prepend(creatureLine(c.m, speciesName(c.m) + ": " + c.from + "% para " + c.to + "% com " + c.used + " dado(s), " + ENDS[c.how]));
+        }
+      }));
+      rolling = false;
+      now.className = "result " + (ok ? "good" : "bad");
+      now.textContent = (ok ? "Terminou. " : "Parou. ") + used + " dado(s) usado(s).";
+      draw();
+    }
+    draw();
+    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list];
+  }
+  function openDice(selected) {
+    openPanel("dice", "Rodar stats", (body) => {
+      const have2 = make("div", "gauges");
+      const refreshStock = () => {
+        have2.replaceChildren();
+        for (let t = 1; t <= 5; t++) {
+          const g = make("span");
+          g.title = DICE_NAMES[t] + ": rola " + dicePower(t) + (t < 5 ? " genes" : " gene");
+          g.append(ico("mini-dicemanipulator"), DICE_NAMES[t] + " " + stock("diceManipulator" + t));
+          have2.append(g);
+        }
+      };
+      const area = make("div");
+      const nav = tabs([["uma", "creature", "Uma criatura"], ["copias", "star-tier-4", "Cópias para o tier"]], (key) => {
+        lastTab = key;
+        have2.hidden = key === "uma";
+        refreshStock();
+        area.replaceChildren(...key === "uma" ? oneCreature(selected) : copies(refreshStock));
+      });
+      body.append(nav.bar, have2, area);
+      nav.pick(selected ? "uma" : lastTab);
+    });
+  }
+  var ENDS, lastTab;
+  var init_dados_stats2 = __esm({
+    "mod/src/janelas/dados-stats.js"() {
+      init_erros();
+      init_dados_stats();
+      init_base();
+      init_dados_criatura();
+      init_config();
+      init_constantes();
+      init_formato();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+      init_maestria();
+      ENDS = { pronta: "pronta", guardada: "guardada para um tier mais alto", faltou: "ainda não serve" };
+      lastTab = "uma";
+    }
+  });
+
+  // mod/src/janelas/shiny.js
+  function openShiny() {
+    if (!player() || !globalThis.state.utils?.ROOMS) return log("Estado do jogo indisponível.", "bad");
+    const { getBoardMonstersFromRoomId } = globalThis.state.utils;
+    const species = /* @__PURE__ */ new Map();
+    for (const room of openRooms()) try {
+      for (const v of getBoardMonstersFromRoomId(room.id)) if (v.villain !== false) species.set(v.gameId, speciesName(v));
+    } catch (_) {
+    }
+    openPanel("shiny", "Caça a shiny", (body) => {
+      const mine = player().monsters.filter((m) => m.shiny);
+      const have2 = make("div", "hero");
+      have2.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? "Você tem " + mine.length + " shiny. O bot nunca vende nem consome." : "Você ainda não tem shiny.");
+      const scrolls = shinyScrolls();
+      const chance = 1 - (1 - SHINY.scroll) ** scrolls;
+      const more = shinyAfterFusing();
+      const best = make("p", "", "Só o pergaminho Exceptional (amarelo) pode dar shiny: 1 em 100 cada. Você tem " + scrolls + (scrolls ? ": " + pct(chance) + " de sair pelo menos um." : ".") + (more > scrolls ? " Juntando os outros, daria " + more + "." : " Junte os outros até chegar nele."));
+      const row2 = make("label", "row", "Procurar uma espécie");
+      const pick = make("select", "pick");
+      for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) {
+        const o = make("option", "", name);
+        o.value = id;
+        pick.append(o);
+      }
+      row2.append(pick);
+      const hero = make("div", "hero");
+      const show = () => {
+        const id = Number(pick.value);
+        const [spot] = dropSpots(id);
+        if (!spot) return hero.replaceChildren();
+        const wins = 1 / (spot.chance * SHINY.battle);
+        hero.replaceChildren(face(id, 0, true), make("p", "", "Melhor mapa: " + roomName(spot.room.id) + ", " + pct(spot.chance) + " de cair por vitória. Shiny em batalha é 1 em 100 mil drops: em média " + big(wins) + " vitórias e " + big(wins * spot.room.staminaCost) + " de stamina. Trate como sorte enquanto você upa."));
+      };
+      pick.addEventListener("change", show);
+      const won = data.batalhas.filter((b) => b.d);
+      const luck = make("p", "off", "Até agora: " + won.length + " drops e " + data.eventos.filter((e) => e.tipo === "pergaminho").length + " pergaminhos guardados, " + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === "pergaminho" && e.s).length) + " shiny. Raids dão 1 em 10 mil.");
+      const go = button("btn", "mini-summonscroll-shiny", "Usar Exceptional até sair", askShiny);
+      go.disabled = !scrolls;
+      const end = make("div", "end");
+      end.append(button("btn", "summonscroll3", "Juntar", askFuse), button("btn", "upgrades", "Configurar", () => openSettings("shiny")), go);
+      body.append(have2, best, row2, hero, luck, end);
+      show();
+    });
+  }
+  function askShiny() {
+    const total = Math.min(shinyScrolls(), cfg.shinyMax);
+    if (!total) return log("Você não tem pergaminho Exceptional. Junte os outros antes.", "warn");
+    const room = bestiary();
+    confirmAction("Caça a shiny", "Usar até " + total + " pergaminhos Exceptional, parando no primeiro shiny? A chance total é de " + pct(1 - (1 - SHINY.scroll) ** total) + ". Pergaminho usado não volta." + (room && room.size - room.have < total ? " Só há " + (room.size - room.have) + " vagas no bestiário; paro quando encher." : ""), [], "Usar", () => runQuick("Caça a shiny", huntShiny));
+  }
+  var init_shiny = __esm({
+    "mod/src/janelas/shiny.js"() {
+      init_batalhas();
+      init_chances();
+      init_pergaminhos();
+      init_base();
+      init_configuracoes();
+      init_confirmacoes();
+      init_config();
+      init_formato();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+    }
+  });
+
+  // mod/src/janelas/historico.js
+  function openData(first = "mapas") {
+    let current2 = first;
+    let kind = "";
+    const win = openPanel("data", "Dados", (body) => {
+      const sum = make("div", "sum");
+      const list = make("div", "list wide");
+      const note = make("p", "off");
+      const draw = () => {
+        const all = data.batalhas;
+        const drops = all.filter((b) => b.d && b.d.q !== null);
+        const box = (value, label) => {
+          const d = make("div");
+          d.append(make("b", "", value), label);
+          return d;
+        };
+        const stamina = all.reduce((n, b) => n + b.c, 0);
+        sum.replaceChildren(
+          box(big(all.length), "batalhas"),
+          box(all.length ? Math.round(100 * averages(all.map((b) => b.w))) + "%" : "-", "vitórias"),
+          box(big(stamina), "de stamina"),
+          box(drops.length ? Math.round(averages(drops.map((b) => b.d.q))) + "%" : "-", "genes, em média")
+        );
+        const top = list.scrollTop;
+        list.replaceChildren(...all.length || current2 === "historico" ? views[current2](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
+        list.scrollTop = top;
+        note.textContent = { mapas: "Ordenado por XP por stamina. A XP é por criatura do time.", genes: "O esperado vem da regra de genes do jogo para os mapas onde você lutou.", historico: "Tudo o que o bot gastou, vendeu, consumiu ou ganhou neste aparelho." }[current2];
+      };
+      const views = {
+        mapas: () => {
+          const table = make("table");
+          const row2 = (cells, tag) => {
+            const tr = make("tr");
+            tr.append(...cells.map((c) => make(tag, "", c)));
+            return tr;
+          };
+          table.append(row2(["Mapa", "Lutas", "Vitórias", "XP/st.", "Gold/st.", "Criaturas"], "th"));
+          const per = (value, s) => s.stamina ? big(value / s.stamina) : "-";
+          for (const s of [...roomStats().values()].sort((a, b) => b.xp / (b.stamina || 1) - a.xp / (a.stamina || 1))) {
+            table.append(row2([roomName(s.id) + (s.boosted ? " (boosted)" : ""), s.n, Math.round(100 * s.wins / s.n) + "%", per(s.xp, s), per(s.gold, s), s.drops], "td"));
+          }
+          return [table];
+        },
+        genes: (drops) => {
+          const got = [0, 0, 0, 0, 0, 0];
+          const hoped = [0, 0, 0, 0, 0, 0];
+          for (const b of drops) {
+            got[rarityOf(b.d.q)]++;
+            let foes = [];
+            try {
+              foes = globalThis.state.utils.getBoardMonstersFromRoomId(b.m).filter((v) => v.gameId === b.d.g && v.villain !== false);
+            } catch (_) {
+            }
+            for (const v of foes.length ? foes : [{ level: 0 }]) geneOdds(v.level || 0, !!b.b).forEach((p, i) => {
+              hoped[i] += p / (foes.length || 1);
+            });
+          }
+          const most = Math.max(1, ...got, ...hoped);
+          const box = make("div", "bars");
+          ["abaixo de 40%", ...RARITY_NAMES.slice(1)].forEach((name, i) => {
+            const line = make("div");
+            const meter = make("span", "meter");
+            const fill = make("i");
+            fill.style.width = 100 * got[i] / most + "%";
+            meter.append(fill);
+            line.append(make("span", "", name), meter, make("span", "", got[i] + " (esperado: " + hoped[i].toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + ")"));
+            box.append(line);
+          });
+          const best = [...drops].sort((a, b) => b.d.s - a.d.s || b.d.q - a.d.q).slice(0, 20);
+          return [box, make("div", "head", "Melhores que caíram"), ...best.map((b) => {
+            const line = make("div", "line");
+            line.append(face(b.d.g, b.d.q, b.d.s), speciesName({ gameId: b.d.g }) + " " + b.d.q + "%" + (b.d.s ? " SHINY" : "") + ", " + roomName(b.m) + ", " + when(b.t));
+            return line;
+          })];
+        },
+        historico: () => {
+          const today = data.eventos.filter((e) => new Date(e.t).toDateString() === (/* @__PURE__ */ new Date()).toDateString());
+          const sold = today.filter((e) => e.tipo === "venda");
+          const gold = sold.reduce((n, e) => n + (e.o || 0), 0);
+          const pick = make("select");
+          pick.setAttribute("aria-label", "O que mostrar");
+          for (const [key, name] of [["", "Tudo"], ...KINDS]) {
+            const o = make("option", "", name);
+            o.value = key;
+            pick.append(o);
+          }
+          pick.value = kind;
+          pick.addEventListener("change", () => {
+            kind = pick.value;
+            draw();
+          });
+          const head = make("div", "row");
+          head.append(make("b", "head", "Hoje: " + sold.length + " vendida(s)" + (gold ? " por " + big(gold) + " gold" : "") + ", " + today.filter((e) => e.tipo === "consumo").length + " consumida(s)"), pick);
+          const lines = data.eventos.filter((e) => !kind || e.tipo === kind).reverse().slice(0, 300).map((e) => {
+            const line = make("div", "line");
+            line.append(e.g ? face(e.g, e.q, e.s) : ico(KINDS.find(([k]) => k === e.tipo)?.[2] ?? "info"), when(e.t) + " " + eventText(e));
+            return line;
+          });
+          return [head, ...lines.length ? lines : [make("div", "off", "Nada disso ainda.")]];
+        }
+      };
+      const nav = tabs([["mapas", "map", "Mapas"], ["genes", "grade", "Genes"], ["historico", "hourglass", "Histórico"]], (key) => {
+        current2 = key;
+        draw();
+      });
+      const end = make("div", "end");
+      end.append(button("btn", "shiny-star", "Caça a shiny", () => openShiny()), button("btn", "graph", "Exportar CSV", exportData));
+      body.append(nav.bar, sum, list, note, end);
+      nav.pick(first);
+      body.draw = draw;
+    });
+    win.redraw = win.querySelector(".body").draw;
+  }
+  var KINDS, OLD_NAMES, eventText, averages;
+  var init_historico = __esm({
+    "mod/src/janelas/historico.js"() {
+      init_batalhas();
+      init_chances();
+      init_exportar();
+      init_base();
+      init_shiny();
+      init_constantes();
+      init_formato();
+      init_jogo();
+      KINDS = [
+        ["venda", "Vendas", "goldpile"],
+        ["espremida", "Espremidas", "goldpile"],
+        ["consumo", "Consumidas no tier", "up"],
+        ["tier", "Subidas de tier", "up"],
+        ["dado", "Dados", "mini-dicemanipulator"],
+        ["pergaminho", "Pergaminhos abertos", "summonscroll5"],
+        ["juntou", "Pergaminhos juntados", "summonscroll3"],
+        ["poção", "Poções", "stamina3"],
+        ["creche", "Creche", "daycare"],
+        ["item", "Itens", "equips"],
+        ["runa", "Runas e pedras", "star-tier-awaken"],
+        ["compra", "Loja", "goldpile"],
+        ["recompensa", "Recompensas", "quest"]
+      ];
+      OLD_NAMES = { venda: "Vendeu", consumo: "Consumiu", pergaminho: "Pergaminho virou" };
+      eventText = (e) => e.x ?? OLD_NAMES[e.tipo] + " " + speciesName({ gameId: e.g }) + (e.n ? " nv " + e.n : "") + " " + (e.q ?? "?") + "%" + (e.s ? " SHINY" : "");
+      averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
     }
   });
 
@@ -4759,9 +5352,9 @@
         status.textContent = text;
       };
       let ranked = [];
-      let current = null;
+      let current2 = null;
       const up = button("btn", "up", "Melhorar", () => {
-        const { e } = current;
+        const { e } = current2;
         const pair = forgePair(e);
         confirmAction(
           "Melhorar item",
@@ -4773,9 +5366,9 @@
           })
         );
       });
-      const farm = button("btn", "fight", "Buscar o par", () => runTask("Buscar item", (mine) => farmItem(current.e.gameId, say, mine)).then((ok) => say(ok ? "Pronto. Analise de novo." : "Parou. Veja o log.")));
+      const farm = button("btn", "fight", "Buscar o par", () => runTask("Buscar item", (mine) => farmItem(current2.e.gameId, say, mine)).then((ok) => say(ok ? "Pronto. Analise de novo." : "Parou. Veja o log.")));
       const pick = (item) => {
-        current = item;
+        current2 = item;
         const { e } = item;
         const pair = forgePair(e);
         const cost = forgeCost(e.tier);
@@ -4993,7 +5586,7 @@
     });
   }
   var EACH_SECONDS, known;
-  var init_mapas = __esm({
+  var init_mapas2 = __esm({
     "mod/src/janelas/mapas.js"() {
       init_analise();
       init_times();
@@ -5006,177 +5599,6 @@
       init_tarefas();
       EACH_SECONDS = 8;
       known = (room, maps) => maps[room.id]?.v ?? null;
-    }
-  });
-
-  // mod/src/janelas/maestria.js
-  function copyOdds(x) {
-    if (!x.missing) return x.done ? "" : "Não falta nenhuma cópia.";
-    const name = RARITY_NAMES[x.rarity];
-    const better = player().monsters.some((m) => m.gameId === x.m.gameId && m.id !== x.m.id && genesOf(m) > genesOf(x.m)) ? " Você tem outra com genes melhores que esta." : "";
-    const { dice, spare, best, wins, stamina } = copyCost(x);
-    if (spare === x.missing) return "Os dados resolvem as cópias que faltam com as repetidas que você já tem." + better;
-    if (!best) return "Nenhum mapa aberto dá cópias." + lockedText(x) + better;
-    return (dice ? "Com dados, qualquer uma que cair serve" + (spare ? " e " + spare + " já dá(ão) para rolar" : "") + ": " : "Cópia " + name + ": ") + pct(best.chance) + " a cada vitória em " + roomName(best.room.id) + (best.boosted ? " (boosted)" : "") + ". Em média " + big(wins) + " vitórias, " + big(stamina) + " de stamina." + better;
-  }
-  function wayText(c, dice) {
-    if (!c.missing) return "Você já tem todas as cópias.";
-    if (dice && c.dice === null) return "Você não tem dados que sirvam.";
-    if (c.stamina === null) return "Nenhum mapa aberto dá esta criatura.";
-    return (c.wins ? "~" + big(c.wins) + " vitórias, ~" + big(c.stamina) + " de stamina" : "Sem gastar stamina") + (dice ? ", ~" + big(c.dice) + " dados." : ", nenhum dado.");
-  }
-  function openMastery(selected) {
-    let plans;
-    try {
-      plans = masteryList();
-    } catch (error) {
-      return log("Masterizar: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
-    }
-    if (!plans.length) return log("Nenhuma criatura para masterizar.", "warn");
-    openPanel("mastery", "Masterizar criatura", (body) => {
-      const row2 = make("label", "row", "Criatura");
-      const pick = make("select", "pick");
-      for (const x of plans) {
-        const o = make("option", "", title(x));
-        o.value = x.m.id;
-        pick.append(o);
-      }
-      if (plans.some((x) => x.m.id === selected)) pick.value = selected;
-      row2.append(pick);
-      const hero = make("div", "hero");
-      const info = make("p");
-      const meter = make("div", "meter");
-      const odds = make("p", "off");
-      const status = make("p", "off");
-      const list = make("div", "list teams near-list");
-      const path = make("div", "here path");
-      const ways = make("div", "cards");
-      const wayNotes = [1, 0].map((dice) => {
-        const card2 = make("label", "card");
-        const input = make("input");
-        Object.assign(input, { type: "radio", name: "dados", value: dice, checked: cfg.diceCopies === dice });
-        input.addEventListener("change", () => {
-          cfg.diceCopies = dice;
-          saveConfig();
-          show();
-        });
-        const note = make("span");
-        card2.append(input, ico(dice ? "mini-dicemanipulator" : "monster-list"), make("b", "", dice ? "Com dados" : "Sem dados"), note);
-        ways.append(card2);
-        return [note, dice];
-      });
-      const diceHave = () => Array.from({ length: cfg.diceCopyTier }, (_, i) => stock("diceManipulator" + (i + 1))).reduce((a, b) => a + b, 0);
-      const up = make("button", "btn", "Subir tier", () => {
-        const x = current();
-        const ids = x.copies.map((c) => c.id);
-        confirmAction(
-          "Subir tier",
-          speciesName(x.m) + " vai para o tier " + (x.tier + 1) + ". Estas criaturas serão consumidas e não voltam:",
-          x.copies.map((c) => creatureLine(c, speciesName(c) + " nv " + globalThis.state.utils.expToCurrentLevel(c.exp) + " - " + genesOf(c) + "% de genes")),
-          "Consumir " + ids.length,
-          () => runQuick("Subir tier", (mine) => upgradeTier(x.m.id, ids, mine)).then(() => openMastery(x.m.id))
-        );
-      });
-      const say = (text) => {
-        status.textContent = text;
-      };
-      const start = async (name, fn) => {
-        const id = pick.value;
-        const ok = await runTask(name, (mine) => fn(id, say, mine));
-        if (!ok) say("Parou. Veja o log.");
-        return ok;
-      };
-      const go = make("button", "btn", "Só treinar", () => start("Treinar", train));
-      const all = button("btn go", "star-tier-4", "Focar nela", () => {
-        const x = current();
-        confirmAction(
-          "Focar em " + speciesName(x.m),
-          "Vou treinar " + speciesName(x.m) + " com vaga fixa no time, caçar as cópias dela e subir o tier em sequência, até o nível 50. As outras vagas treinam quem precisa de XP. Gasta stamina" + (cfg.diceCopies ? ", dados (até " + cfg.diceMax + ") nas repetidas" : "") + " e CONSOME cópias de " + speciesName(x.m) + " sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com " + cfg.protectGenes + "% de genes ou mais.",
-          ["Agora: " + missingText(x), "Limite: " + cfg.masterBattles + " batalhas"],
-          "Começar",
-          () => start("Masterizar", masterFully).then((ok) => {
-            if (ok) openMastery(x.m.id);
-          })
-        );
-      });
-      const extra = make("button", "btn", "Vender sobras", () => {
-        const x = current();
-        const list2 = leftovers(x);
-        const ids = list2.map((c) => String(c.id));
-        confirmAction(
-          "Vender sobras",
-          "Estas " + speciesName(x.m) + " não servem mais para subir o tier da principal:",
-          list2.map((c) => creatureLine(c, speciesName(c) + " nv " + globalThis.state.utils.expToCurrentLevel(c.exp) + " - " + genesOf(c) + "% de genes")),
-          "Vender " + ids.length,
-          () => runQuick("Venda", (mine) => sellCreatures(ids, ids.length, mine, 101)).then(() => openMastery(x.m.id))
-        );
-      });
-      const current = () => plans.find((x) => x.m.id === pick.value);
-      const show = () => {
-        const x = current();
-        const { m } = x;
-        const floor = x.tier ? globalThis.state.utils.expAtLevel(engine().caps[x.tier - 1]) : 0;
-        const goalExp = m.exp + x.expLeft;
-        const fill = make("i");
-        fill.style.width = Math.round(100 * Math.min(1, Math.max(0, (m.exp - floor) / Math.max(1, goalExp - floor)))) + "%";
-        meter.replaceChildren(fill);
-        hero.replaceChildren(face(m.gameId, genesOf(m), m.shiny), info);
-        odds.textContent = "Agora: " + copyOdds(x);
-        const costs = wayNotes.map(([note, dice]) => {
-          const c = pathCost(x, dice);
-          note.textContent = wayText(c, dice);
-          return c;
-        });
-        const short = cfg.diceCopies && costs[0].dice > Math.min(cfg.diceMax, diceHave());
-        path.replaceChildren(...pathOf(x).map((s) => make("div", "", pathLine(s))), ...short ? [make("div", "off", "Você tem " + big(diceHave()) + " dados que servem, e o limite por vez é " + cfg.diceMax + " (Configurações, Dados). Quando acabar, sigo sem dados.")] : []);
-        info.textContent = title(x) + ": " + missingText(x) + "." + (x.need ? " Cópias " + RARITY_NAMES[x.rarity] + "s: " + x.copies.length + " de " + x.need + "." : "");
-        up.disabled = !x.ready;
-        go.disabled = x.ready;
-        extra.disabled = !leftovers(x).length;
-      };
-      pick.addEventListener("change", show);
-      list.append(make("div", "head", "Mais perto de evoluir"));
-      for (const x of plans.slice(0, 12)) {
-        const near = make("button", "near " + (x.ready ? "on" : ""), null, () => {
-          pick.value = x.m.id;
-          show();
-        });
-        near.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ": " + missingText(x));
-        list.append(near);
-      }
-      const end = make("div", "end");
-      const queue = make("button", "btn", "Todas em fila", () => {
-        confirmAction(
-          "Masterizar em fila",
-          "Vou na ordem da sequência das melhores criaturas: treino, junto cópias e subo o tier, uma depois da outra. Gasta stamina" + (cfg.diceCopies ? ", dados (até " + cfg.diceMax + ") nas repetidas" : "") + " e CONSOME cópias repetidas sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com " + cfg.protectGenes + "% de genes ou mais.",
-          [...sequence().filter((x) => x.plan && !x.blocked).slice(0, 6).map(({ plan }) => creatureLine(plan.m, title(plan) + ": " + missingText(plan))), "Limite: " + cfg.masterBattles + " batalhas"],
-          "Começar",
-          () => runTask("Masterizar em fila", (mine) => masterFully(null, say, mine)).then(() => say("Parou. Veja o log."))
-        );
-      });
-      end.append(extra, up, queue, go, all);
-      body.append(row2, hero, meter, path, make("p", "off", "Como juntar as cópias (custo médio até o tier 4; vale também para a evolução automática):"), ways, odds, list, status, end);
-      show();
-    });
-  }
-  var pathLine;
-  var init_maestria2 = __esm({
-    "mod/src/janelas/maestria.js"() {
-      init_erros();
-      init_motor();
-      init_venda();
-      init_base();
-      init_config();
-      init_constantes();
-      init_formato();
-      init_jogo();
-      init_registro();
-      init_tarefas();
-      init_maestria();
-      init_copias();
-      init_ranking();
-      init_treino();
-      pathLine = (s) => (s.need ? "Tier " + s.tier + " para " + (s.tier + 1) + ": " : "Tier 4: ") + (s.xp ? shortExp(s.xp) + " de XP até o nível " + s.cap : "nível " + s.cap + " ok") + (s.need ? ", " + s.have + " de " + s.need + " cópias " + RARITY_NAMES[s.rarity] + "s" : "");
     }
   });
 
@@ -5263,9 +5685,7 @@
           const step = evolveStep(x);
           const go = step.action && button("btn", null, step.action.label, () => {
             const { run: run2, text, lines, label } = step.action;
-            const start = () => runTask(step.title, (epoch) => run2(epoch, (t) => {
-              status.textContent = t;
-            })).then(() => {
+            const start = () => launch(x.plan ? "masterizar" : "farmar", { name: step.title, run: (say, epoch) => run2(epoch, say) }).then(() => {
               if (windows.ranking) openRanking();
             });
             if (text) confirmAction(step.title, text, lines, label, start);
@@ -5311,7 +5731,7 @@
       init_base();
       init_jogo();
       init_registro();
-      init_tarefas();
+      init_objetivos();
       init_evoluir();
       init_ranking();
       STAGES2 = [["Começo de conta (nível 30)", 0], ["Meio (nível 40)", 0.5], ["Fim (nível 50)", 1]];
@@ -5682,9 +6102,7 @@
         if (s.open) act2 = button("btn", null, "Abrir", OPEN[s.open]);
         if (s.action) act2 = button("btn", null, s.action.label, () => {
           const { long, run: run2, text, lines } = s.action;
-          const start = () => (long ? runTask(s.title, (mine) => run2(mine, (t) => {
-            status.textContent = t;
-          })) : runQuick(s.title, (mine) => run2(mine))).then(again);
+          const start = () => (long ? launch(s.id === "evoluir" ? "masterizar" : "farmar", { name: s.title, run: (say, mine) => run2(mine, say) }) : runQuick(s.title, (mine) => run2(mine))).then(again);
           if (text) confirmAction(s.title, text, lines, s.action.label, start);
           else start();
         });
@@ -5742,12 +6160,10 @@
       init_constantes();
       init_automaticos();
       init_base();
-      init_confirmacoes();
+      init_batalhar();
       init_dados_stats2();
-      init_grupo2();
       init_itens2();
-      init_mapas();
-      init_maestria2();
+      init_mapas2();
       init_ranking2();
       init_erros();
       init_estado();
@@ -5755,6 +6171,7 @@
       init_jogo();
       init_registro();
       init_tarefas();
+      init_objetivos();
       init_despertar();
       init_loja();
       init_passos();
@@ -5767,7 +6184,7 @@
           return null;
         }
       };
-      OPEN = { ranking: () => openRanking(), maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
+      OPEN = { ranking: () => openRanking(), maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: () => openGoal("upar"), items: openItems, clear: () => openGoal("zerar"), dice: () => openDice() };
     }
   });
 
@@ -5838,42 +6255,7 @@
       });
       menu.append(entry);
     }
-    const tools = make("div", "tools");
-    const tool = (icon, name, action, autoKey, short = name) => {
-      const node = make("button", "tool", null, () => {
-        closeMenu();
-        action();
-      });
-      node.title = name;
-      node.setAttribute("aria-label", name);
-      if (autoKey) node.dataset.auto = autoKey;
-      node.append(ico(icon), make("small", "", short));
-      return node;
-    };
-    const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + " (liga e desliga)", () => setAuto(key, !auto[key]), key, SHORT[key]);
-    const group = (label, ...nodes) => {
-      const g = make("div", "group");
-      g.append(make("span", "", label), ...nodes);
-      return g;
-    };
-    tools.append(
-      group("Automáticos", toggle("stamina3", "potion"), toggle("summonscroll3", "fuse"), toggle("summonscroll5", "open"), toggle("goldpile", "sell"), toggle("daycare", "care"), toggle("up", "evolve"), toggle("quest", "quest")),
-      group("Caça", tool("boosted-map", "Farmar o boosted", farmBoosted, void 0, "Boosted"), tool("map", "Zerar fases", askClear), tool("creature", "Treinar em grupo", openGroup, void 0, "Em grupo"), tool("star-tier-4", "Melhores criaturas", openRanking, void 0, "Melhores")),
-      group("Coleção", tool("mini-dicemanipulator", "Rodar stats (dados)", () => openDice(), void 0, "Dados"), tool("equips", "Melhorar itens", openItems, void 0, "Itens"), tool("shiny-star", "Caça a shiny", openShiny, void 0, "Shiny")),
-      group("Bot", tool("graph", "Dados", () => openData(), void 0, "Histórico"), tool("upgrades", "Configurações", () => openSettings(), void 0, "Ajustes"))
-    );
     const main = make("div", "main");
-    const big2 = (className, icon, label, action) => {
-      const node = button("big " + className, icon, label, () => {
-        closeMenu();
-        action();
-      });
-      main.append(node);
-    };
-    big2("go", "fight", "Iniciar", openStart);
-    big2("", "quest", "Roteiro", openPlan);
-    big2("", "autosetup", "Melhor time", () => openTeams());
-    big2("", "map", "Mapas", openMaps);
     const gauges = make("div", "gauges");
     for (const [key, icon, name] of [["stamina", "stamina", "Stamina"], ["bestiary", "creature", "Vagas no bestiário"], ["scrolls", "summonscroll1", "Pergaminhos (tipos 1 a 5)"], ["potions", "stamina1", "Poções (tipos 1 a 5)"], ["gold", "goldpile", "Gold"], ["where", "map", "Mapa aberto"]]) {
       const g = make("span");
@@ -5882,12 +6264,41 @@
       gauges.append(g);
     }
     const strip = make("div", "strip keep");
-    strip.append(make("i", "led"), make("div", "off"), make("button", "btn stop", "STOP", () => stopAll()));
+    strip.append(make("i", "led"), make("div", "off"), make("button", "btn stop", "STOP", () => stopAll(void 0, keepOnStop())));
     const box = make("div", "list log");
     box.setAttribute("role", "log");
     win.style.width = "512px";
-    win.append(menu, main, tools, strip, box, gauges);
+    win.append(menu, main, strip, box, gauges);
+    drawMain();
     place(win, cfg.left, cfg.top);
+  }
+  function home() {
+    const tiles = make("div", "tiles");
+    for (const [kind, icon, name, why] of GOALS2) {
+      const tile = button("big", icon, "", () => {
+        closeMenu();
+        openGoal(kind);
+      });
+      const text = make("span");
+      text.append(make("b", "", name), make("small", "", why));
+      tile.append(text);
+      tiles.append(tile);
+    }
+    const side = make("div", "side");
+    for (const [icon, name, action] of [["quest", "Roteiro", openPlan], ["star-tier-4", "Melhores", openRanking], ["autoplay", "Automáticos", openAutos], ["graph", "Histórico", () => openData()]]) side.append(button("btn", icon, name, () => {
+      closeMenu();
+      action();
+    }));
+    return [make("p", "label", "Batalhar para..."), tiles, side];
+  }
+  function drawMain() {
+    const main = windows.main?.querySelector(".main");
+    if (!main) return;
+    const task = current();
+    if (task) main.replaceChildren(progressPanel(task, drawMain));
+    else if (shown !== main) main.replaceChildren(...home());
+    shown = task ? null : main;
+    if (small() && !windows.main.classList.contains("rolled")) place(windows.main, 0, innerHeight);
   }
   function logLine({ level: level2, text }) {
     const [, time, rest] = /^(\d\d:\d\d:\d\d )?(.*)$/s.exec(text);
@@ -5904,13 +6315,17 @@
   function refresh() {
     const line = windows.main?.querySelector(".strip div");
     if (!line) return;
-    const active = [auto.potion && "poção", auto.fuse && "juntar", auto.open && "abrir", auto.sell && "venda", auto.care && "creche", auto.evolve && "evolução", auto.quest && "quests", run.phase !== "idle" && "batalha", estado.testing ? "teste no sandbox" : estado.busy && estado.doing, worker && "calculando"].filter(Boolean);
-    line.textContent = active.length ? "Ativo: " + active.join(", ") : "Parado";
+    const board = current();
+    const full = windows.main.classList.contains("rolled") || !board || !!board.ended;
+    const active = [...Object.keys(auto).filter((key) => auto[key]).map((key) => SHORT[key]), full && run.phase !== "idle" && "batalha", estado.testing ? "teste no sandbox" : full && estado.busy && estado.doing, worker && "calculando"].filter(Boolean);
+    const busy = estado.busy || run.phase !== "idle";
+    line.textContent = active.length ? (full ? "Ativo: " : "Ligados: ") + active.join(", ") : busy ? "Rodando" : "Parado";
     line.title = line.textContent;
-    line.className = active.length ? "on" : "off";
-    windows.main.querySelector(".led").classList.toggle("lit", active.length > 0);
+    line.className = active.length || busy ? "on" : "off";
+    windows.main.querySelector(".led").classList.toggle("lit", active.length > 0 || busy);
     windows.start?.redraw?.();
-    for (const node of windows.main.querySelectorAll("[data-auto]")) node.setAttribute("aria-pressed", String(auto[node.dataset.auto]));
+    showAutos();
+    drawMain();
     const s = readState();
     const show = (v) => v ?? "?";
     const space = bestiary();
@@ -5939,11 +6354,13 @@
       "Vendidas: " + count.sold + " por " + count.gold + " gold"
     ]).map((t) => make("div", "", t)));
   }
-  var MENUS, SHORT;
+  var about, MENUS, shown;
   var init_principal = __esm({
     "mod/src/janelas/principal.js"() {
       init_automaticos();
-      init_boosted();
+      init_andamento();
+      init_automaticos2();
+      init_batalhar();
       init_exportar();
       init_avisos();
       init_pocoes();
@@ -5951,12 +6368,10 @@
       init_configuracoes();
       init_confirmacoes();
       init_dados_stats2();
-      init_grupo2();
       init_historico();
       init_iniciar2();
       init_itens2();
-      init_mapas();
-      init_maestria2();
+      init_mapas2();
       init_melhor_time();
       init_ranking2();
       init_roteiro();
@@ -5967,67 +6382,60 @@
       init_jogo();
       init_registro();
       init_tarefas();
+      init_objetivos();
+      about = () => openPanel("about", "Sobre", (body) => {
+        body.append(
+          make("p", "", "BestiaryBot NG " + VERSION + ". Homenagem ao TibiaBot NG, sem ligação com ele nem com o jogo."),
+          make("p", "", "Funções adaptadas do Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad), licença MIT. Ícones e retratos são os do próprio jogo."),
+          make("p", "", "STOP para o objetivo e deixa ligado o que você já tinha ligado. Outro STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.")
+        );
+      });
       MENUS = {
-        Main: () => [
+        Batalhar: () => [
+          ...GOALS2.map(([kind, icon, name]) => [name + "...", () => openGoal(kind), void 0, icon]),
+          null,
+          ["Roteiro...", openPlan, void 0, "quest"],
+          ["Iniciar batalha...", openStart, void 0, "fight"],
+          ["Melhor time...", () => openTeams(), void 0, "autosetup"],
+          ["Meus mapas...", openMaps, void 0, "boosted-map"]
+        ],
+        Criaturas: () => [
+          ["Melhores criaturas...", openRanking, void 0, "star-tier-4"],
+          ["Rodar stats (dados)...", () => openDice(), void 0, "mini-dicemanipulator"],
+          ["Vender criaturas...", askSell, void 0, "goldpile"],
+          ["Despertar e runas...", openAwaken, void 0, "star-tier-awaken"],
+          ["Caça a shiny...", openShiny, void 0, "shiny-star"]
+        ],
+        Itens: () => [
+          ["Melhorar itens...", openItems, void 0, "equips"],
+          ["Loja de melhorias...", openShop, void 0, "goldpile"],
+          null,
+          ["Beber uma poção", () => runQuick("Poção", drinkPotion), void 0, "stamina1"],
+          ["Juntar pergaminhos...", askFuse, void 0, "summonscroll3"],
+          ["Usar pergaminhos...", askScrolls, void 0, "summonscroll1"]
+        ],
+        Bot: () => [
+          ["Automáticos...", openAutos, void 0, "autoplay"],
+          ["Configurações...", () => openSettings(), void 0, "upgrades"],
           ["Dados...", () => openData(), void 0, "graph"],
           ["Status", showStatus, void 0, "monster-list"],
+          null,
           ["Exportar deck...", exportDeck, void 0, "bag"],
           ["Limpar log", () => {
             logLines.length = 0;
             renderLog();
           }, void 0, "refresh"],
-          null,
           ["Restaurar padrões", () => confirmAction("Restaurar padrões", "Todas as configurações voltam ao padrão. Seus dados e times guardados ficam.", [], "Restaurar", () => {
             Object.assign(cfg, defaults, { left: cfg.left, top: cfg.top });
             saveConfig();
             log("Configurações restauradas.");
           }), void 0, "upgrades"],
           null,
+          ["Sobre", about, void 0, "info"],
           ["Sair", () => notify("sair"), void 0, "no"]
-        ],
-        Options: () => [
-          ["Poção automática", () => setAuto("potion", !auto.potion), auto.potion, "stamina3"],
-          ["Juntar pergaminhos", () => setAuto("fuse", !auto.fuse), auto.fuse, "summonscroll3"],
-          ["Abrir pergaminhos (" + SCROLL_NAMES[cfg.openTier] + (cfg.openTier < 5 ? " ou melhor)" : ")"), () => setAuto("open", !auto.open), auto.open, "summonscroll5"],
-          ["Venda automática", () => setAuto("sell", !auto.sell), auto.sell, "goldpile"],
-          ["Creche automática", () => setAuto("care", !auto.care), auto.care, "daycare"],
-          ["Evolução automática", () => setAuto("evolve", !auto.evolve), auto.evolve, "up"],
-          ["Quests automáticas", () => setAuto("quest", !auto.quest), auto.quest, "quest"],
-          null,
-          ["Configurar", SECTIONS.map(([key, icon, name]) => [name + "...", () => openSettings(key), void 0, icon])]
-        ],
-        Tools: () => [
-          ["Iniciar batalha...", openStart, void 0, "fight"],
-          null,
-          ["Roteiro...", openPlan, void 0, "quest"],
-          ["Loja de melhorias...", openShop, void 0, "goldpile"],
-          ["Despertar e runas...", openAwaken, void 0, "star-tier-awaken"],
-          null,
-          ["Melhor time...", () => openTeams(), void 0, "autosetup"],
-          ["Melhores criaturas...", openRanking, void 0, "star-tier-4"],
-          ["Masterizar criatura...", () => openMastery(), void 0, "star-tier-4"],
-          ["Treinar em grupo...", openGroup, void 0, "creature"],
-          ["Rodar stats (dados)...", () => openDice(), void 0, "mini-dicemanipulator"],
-          ["Melhorar itens...", openItems, void 0, "equips"],
-          ["Caça a shiny...", openShiny, void 0, "shiny-star"],
-          null,
-          ["Beber uma poção", () => runQuick("Poção", drinkPotion), void 0, "stamina1"],
-          ["Juntar pergaminhos...", askFuse, void 0, "summonscroll3"],
-          ["Usar pergaminhos...", askScrolls, void 0, "summonscroll1"],
-          ["Vender criaturas...", askSell, void 0, "goldpile"]
-        ],
-        Map: () => [["Meus mapas...", openMaps, void 0, "map"], null, ["Ir para o mapa boosted", goToBoosted, void 0, "boosted-map"], ["Farmar o boosted com o melhor time", farmBoosted, void 0, "autoplay"], null, ["Zerar fases...", askClear, void 0, "map"]],
-        Help: () => [
-          ["Sobre", () => openPanel("about", "Sobre", (body) => {
-            body.append(
-              make("p", "", "BestiaryBot NG " + VERSION + ". Homenagem ao TibiaBot NG, sem ligação com ele nem com o jogo."),
-              make("p", "", "Funções adaptadas do Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad), licença MIT. Ícones e retratos são os do próprio jogo."),
-              make("p", "", "STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.")
-            );
-          }), void 0, "info"]
         ]
       };
-      SHORT = { potion: "Poção", fuse: "Juntar", open: "Abrir", sell: "Venda", care: "Creche", evolve: "Evolução", quest: "Quests" };
+      shown = null;
     }
   });
 
@@ -6047,6 +6455,7 @@
       init_estado();
       init_jogo();
       init_registro();
+      init_objetivos();
       var onOutside = (e) => {
         if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains("drop") || n.classList?.contains("menu"))) closeMenu();
       };
@@ -6090,7 +6499,15 @@
         stopOptimizer();
         closeWindow("confirm");
       });
-      var handle = { cleanup, testes: testResults };
+      var now = () => {
+        const goal = estado.busy && !estado.task?.goal?.once ? estado.task?.goal ?? null : null;
+        return { goal, autos: goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) };
+      };
+      var resume = ({ goal, autos }) => {
+        for (const key of autos) setAuto(key, true);
+        if (goal) begin(goal);
+      };
+      var handle = { cleanup, testes: testResults, atual: now, retomar: resume };
       window.__bestiaryBotNG = handle;
       var style = make("style", "", CSS);
       root.append(style);

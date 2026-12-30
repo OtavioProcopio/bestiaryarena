@@ -21,7 +21,7 @@ async function useRealistic(h, withMap) {
 const boardNow = (h) => h.page.evaluate(() => ({ igual: JSON.stringify([game.ctx.board.mode, game.ctx.board.boardConfig]) === game.antes, fighting: game.ctx.board.gameStarted, stamina: game.stamina, starts: game.starts, modes: game.modes || [], calls: game.calls.length }));
 
 async function calcAndTry(h) {
-  await useRealistic(h, true); await h.menu('Tools', 'Melhor time...'); assert(await h.page.locator('button.try').first().isDisabled());
+  await useRealistic(h, true); await h.menu('Melhor time...'); assert(await h.page.locator('button.try').first().isDisabled());
   await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor(); await h.click('Testar no sandbox');
 }
 

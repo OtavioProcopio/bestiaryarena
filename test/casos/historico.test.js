@@ -4,7 +4,7 @@ const assert = require('assert');
 
 module.exports = (test) => {
 test('exporta o deck sem dados da conta e sem chamar o servidor', {}, async (h) => {
-  const wait = h.page.waitForEvent('download'); await h.menu('Main', 'Exportar deck...'); const file = await wait;
+  const wait = h.page.waitForEvent('download'); await h.menu('Exportar deck...'); const file = await wait;
   assert.equal(file.suggestedFilename(), 'bestiary-deck.json');
   const text = fs.readFileSync(await file.path(), 'utf8'); const d = JSON.parse(text);
   assert.equal(d.formato, 'bestiary-deck/1'); assert.equal(d.criaturas.length, 14); assert(!text.includes('Teste'));

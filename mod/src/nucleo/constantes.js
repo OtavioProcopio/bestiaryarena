@@ -27,4 +27,5 @@ export const STAT_NAMES = { ad: 'ataque', hp: 'vida', ap: 'habilidade' };
 // Regra do jogo (Mountain Fortress): no nível máximo do tier, consome cópias da mesma espécie
 // com a raridade exata: 5 verdes, 4 azuis, 3 roxas e 2 amarelas, do tier 0 ao 3.
 export const RARITY_NAMES = ['', 'cinza', 'verde', 'azul', 'roxa', 'amarela'];
+export const RARITY_MANY = ['', 'cinzas', 'verdes', 'azuis', 'roxas', 'amarelas'];
 export const RARITY_FROM = [0, 40, 50, 60, 70, 80];

@@ -12,6 +12,7 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 | `inventario/` | Poções, pergaminhos, venda, creche, dados de stats, itens e evolução |
 | `roteiro/` | O que fazer agora: recompensas, tasks de caça, loja, runas, despertar e a ordem dos passos |
 | `treino/` | O que falta para evoluir, treino de uma criatura e em grupo |
+| `objetivos/` | Batalhar para...: o que cada objetivo faz, o que falta, o que gastou e de quais automáticos precisa |
 | `janelas/` | Tudo o que aparece na tela, uma janela por arquivo |
 | `automaticos.js` | Liga, desliga e roda os automáticos |
 | `inicio.js` | Liga o bot, bate o relógio de 1 segundo e desliga |
@@ -30,6 +31,7 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 ## Como adicionar uma função
 
 1. A regra vai na pasta do assunto, e a janela em `janelas/`.
-2. O item de menu vai em `janelas/principal.js`; um campo de configuração, em `nucleo/config.js`.
+2. Um objetivo novo entra em `objetivos/objetivos.js` e ganha a tela em `janelas/batalhar.js`. O item de menu vai em `janelas/principal.js`; um campo de configuração, em `nucleo/config.js`.
 3. O teste vai em `test/casos/`, no arquivo do assunto. As situações prontas estão em `test/ajuda/`.
-4. Suba a versão em `package.json`, anote em `CHANGELOG.md` e rode `npm run build` e `npm test`.
+4. Se alguma tela mudou, rode `npm run prints` e ajuste `docs/tutorial.md`.
+5. Suba a versão em `package.json`, anote em `CHANGELOG.md` e rode `npm run build` e `npm test`.

@@ -4,7 +4,7 @@ const { useEngine, board } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 const saved = (h) => h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng-mapas') || '{}'));
-const maps = (h) => h.page.locator('.big', { hasText: 'Mapas' }).click();
+const maps = (h) => h.menu('Meus mapas...');
 
 test('mapas: calcula os que faltam, guarda e mostra a chance', {}, async (h) => {
   await useEngine(h); await maps(h); await h.page.getByText('0 de 1 mapas calculados').waitFor(); await h.page.locator('.btn', { hasText: 'Calcular os 1' }).click(); await h.says('1 mapa(s) calculado(s)', 30000);
@@ -25,6 +25,6 @@ test('mapas: propõe despertar só quando nada mais resolve, e só a criatura qu
 }, { teamSeconds: 2 });
 test('iniciar: mapa já calculado usa o time guardado sem procurar', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => localStorage.setItem('bestiarybot-ng-times', JSON.stringify({ r: [[{ monsterId: 'boa', equipId: null, tileIndex: 5 }]] })));
-  await h.menu('Tools', 'Iniciar batalha...'); await h.click('Começar'); await h.says('Autoplay iniciado', 6000); const b = await board(h); assert.deepEqual(b.allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 5]]);
+  await h.menu('Iniciar batalha...'); await h.click('Começar'); await h.says('Autoplay iniciado', 6000); const b = await board(h); assert.deepEqual(b.allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 5]]);
 }, { teamSeconds: 60 });
 };

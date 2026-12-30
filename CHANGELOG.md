@@ -1,5 +1,13 @@
 # Versões
 
+## 0.20.0
+- Nova organização: "Batalhar para..." com quatro objetivos, Upar, Masterizar, Farmar e Zerar mapas. Cada um abre uma tela com pouca coisa para escolher e o resto em "Mais opções", que vale na hora.
+- Cada objetivo liga sozinho os automáticos de que precisa e devolve como estava no fim ou no STOP.
+- Farmar é novo: criatura ou item na quantidade que você quiser, gold, poeira, task de caça e boosted. A venda não leva as criaturas que você mandou farmar.
+- Enquanto roda, a janela vira o quadro de andamento: o que está fazendo, o que falta e o que gastou.
+- Automáticos ganharam janela própria, com um interruptor para cada. Os menus agora são Batalhar, Criaturas, Itens e Bot.
+- Tutorial com prints em docs/tutorial.md. `npm run prints` refaz todos com criaturas inventadas.
+
 ## 0.19.0
 - Masterizar criatura: o caminho inteiro até o tier 4, tier por tier, e a escolha entre com dados e sem dados, com o custo médio de cada uma.
 - Focar nela (era "Até o máximo"): a escolhida tem vaga fixa enquanto ganha XP, e as outras vagas treinam quem precisa, se o time continuar vencendo com folga.

@@ -1,7 +1,7 @@
 // BestiaryBot NG - mod para o Bestiary Arena, com visual inspirado no antigo TibiaBot NG.
 // Aqui o bot liga, bate o relógio de 1 segundo e desliga. O resto está nas pastas; veja docs/arquitetura.md.
 import './nucleo/instancia-anterior.js'; // tem de vir primeiro
-import { runAutos, runCare, stopAll } from './automaticos.js';
+import { runAutos, runCare, setAuto, stopAll } from './automaticos.js';
 import { watchBattle } from './batalha/autoplay.js';
 import { recordBattle } from './historico/batalhas.js';
 import { closeMenu, closeWindow, host, make, place, root, windows } from './janelas/base.js';
@@ -13,6 +13,7 @@ import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
 import { auto, estado, run, testResults } from './nucleo/estado.js';
 import { findPause, humanCheckVisible, readState, sessionActive } from './nucleo/jogo.js';
 import { log } from './nucleo/registro.js';
+import { begin } from './objetivos/objetivos.js';
 
 const onOutside = (e) => { if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('menu'))) closeMenu(); };
 // Se a janela do navegador encolher, nenhuma janela do bot pode ficar fora da tela.
@@ -51,7 +52,10 @@ listen('sair', cleanup);
 listen('batalha', () => windows.data?.redraw?.());
 listen('parou', () => { stopOptimizer(); closeWindow('confirm'); });
 
-const handle = { cleanup, testes: testResults };
+// Para trocar de versão sem perder o que estava rodando: a nova recebe o que a antiga devolveu em atual().
+const now = () => { const goal = estado.busy && !estado.task?.goal?.once ? estado.task?.goal ?? null : null; return { goal, autos: goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
+const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal) begin(goal); };
+const handle = { cleanup, testes: testResults, atual: now, retomar: resume };
 window.__bestiaryBotNG = handle;
 const style = make('style', '', CSS);
 root.append(style);

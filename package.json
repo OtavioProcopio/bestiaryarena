@@ -1,11 +1,12 @@
 {
   "name": "bestiarybot-ng",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
     "build": "node ferramentas/empacotar.mjs",
     "lint": "eslint . && node ferramentas/conferir-ciclos.mjs",
+    "prints": "node ferramentas/prints.mjs",
     "test": "npm run lint && node ferramentas/empacotar.mjs --conferir && npm test --prefix otimizador && node test/rodar.js",
     "test:mod": "node test/rodar.js"
   },
