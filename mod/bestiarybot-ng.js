@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.5.1';
+  const VERSION = '0.5.2';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -112,7 +112,8 @@
       allies: (board.boardConfig || []).filter((b) => b.type === 'player' || (b.type === 'custom' && !b.villain)).length,
       session: board.autoplay?.state ?? 'initial',
       runs: board.autoplay?.session?.completedRuns ?? 0,
-      result: contextOf('gameTimer')?.state ?? null
+      result: contextOf('gameTimer')?.state ?? null,
+      tick: contextOf('gameTimer')?.currentTick ?? 0
     };
   }
 
@@ -441,8 +442,9 @@
       return;
     }
     if (!sessionActive(s)) return endBattle('Autoplay encerrado pelo jogo após ' + s.runs + ' batalha(s).', 'warn');
-    // SUPOSIÇÃO: pausar deixa a batalha atual terminar. Por isso a pausa sai durante a última.
-    if (s.runs >= cfg.battleMax - 1) return stopBattle('Limite de ' + cfg.battleMax + ' batalha(s).');
+    // Pausar deixa a batalha atual terminar. A pausa sai com a última já em curso:
+    // no intervalo entre duas batalhas, ela impediria a última de começar.
+    if (s.runs >= cfg.battleMax || (s.runs === cfg.battleMax - 1 && s.fighting && s.result === 'initial' && s.tick >= 16)) return stopBattle('Limite de ' + cfg.battleMax + ' batalha(s).');
     if (cfg.battleReserve > 0 && (s.stamina === null || s.cost === null)) return stopBattle('Leitura de stamina perdida.');
     // Com a poção automática ligada, ela repõe a stamina; a reserva continua valendo.
     if (s.stamina !== null && s.cost !== null && cfg.battleReserve > 0 && s.stamina - s.cost < cfg.battleReserve) return stopBattle('Reserva de stamina.');

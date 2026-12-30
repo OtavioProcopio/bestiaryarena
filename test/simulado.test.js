@@ -63,11 +63,11 @@ function fakeGame(opts) {
     return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
   };
   const battle = () => {
-    g.battles++; ctx.board.gameStarted = true; if (ctx.board.mode !== 'sandbox') g.stamina -= 3; draw();
+    g.battles++; ctx.board.gameStarted = true; ctx.gameTimer = { state: 'initial', currentTick: 0 }; setTimeout(() => { ctx.gameTimer.currentTick = 20; }, 300); if (ctx.board.mode !== 'sandbox') g.stamina -= 3; draw();
     setTimeout(() => {
       ctx.board.gameStarted = false; ctx.gameTimer.state = 'victory';
       const a = ctx.board.autoplay; if (a.state !== 'initial') a.session.completedRuns++;
-      if (a.state === 'running') setTimeout(() => a.state === 'running' && battle(), 100);
+      if (a.state === 'running') setTimeout(() => a.state === 'running' && battle(), 1200); // intervalo entre batalhas, como no jogo
       draw();
     }, 1500);
   };
