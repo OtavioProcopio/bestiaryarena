@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.8.4';
+  const VERSION = '0.8.5';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -188,6 +188,7 @@
     saveData();
   }
 
+  const tally = { fights: 0, wins: 0 }; // batalhas terminadas desde que o bot abriu
   let pending = null; // batalha em curso: só entra nos dados depois de terminar
   function recordBattle() {
     const board = contextOf('board');
@@ -205,6 +206,8 @@
   function commitBattle() {
     const { seed, screen, cost, boosted } = pending;
     pending = null;
+    tally.fights++;
+    if (screen.victory) tally.wins++;
     const drop = screen.victory && screen.monsterDrop ? screen.monsterDrop : null;
     const genes = drop?.genes ? genesOf(drop.genes) : null;
     data.batalhas.push({
@@ -576,7 +579,8 @@
   }
 
   // until: no autoplay, para quando esta função devolver true.
-  async function startBattle(until = null) {
+  // max: limite só desta ativação, além do geral.
+  async function startBattle(until = null, max = Infinity) {
     if (run.phase !== 'idle') return;
     const s = readState();
     const problem = battleBlocker(s);
@@ -587,6 +591,7 @@
     }
     Object.assign(run, { phase: 'starting', mode: s.mode, fresh: false, last: null, runs: 0 });
     run.until = until;
+    run.max = Math.min(cfg.battleMax, max);
     findStart().click(); // um clique só; nunca é repetido
     const deadline = Date.now() + WAIT_MS;
     while (Date.now() < deadline) {
@@ -638,7 +643,7 @@
     if (!sessionActive(s)) return endBattle('Autoplay encerrado pelo jogo após ' + s.runs + ' batalha(s).', 'warn');
     // Pausar deixa a batalha atual terminar. A pausa sai com a última já em curso:
     // no intervalo entre duas batalhas, ela impediria a última de começar.
-    if (s.runs >= cfg.battleMax || (s.runs === cfg.battleMax - 1 && s.fighting && s.result === 'initial' && s.tick >= 16)) return stopBattle('Limite de ' + cfg.battleMax + ' batalha(s).');
+    if (s.runs >= run.max || (s.runs === run.max - 1 && s.fighting && s.result === 'initial' && s.tick >= 16)) return stopBattle('Limite de ' + run.max + ' batalha(s).');
     if (cfg.battleReserve > 0 && (s.stamina === null || s.cost === null)) return stopBattle('Leitura de stamina perdida.');
     // Com a poção automática ligada, ela repõe a stamina; a reserva continua valendo.
     if (s.stamina !== null && s.cost !== null && cfg.battleReserve > 0 && s.stamina - s.cost < cfg.battleReserve) return stopBattle('Reserva de stamina.');
@@ -1763,7 +1768,7 @@
 
   const planOf = (id) => { const m = player()?.monsters.find((x) => x.id === id); return m ? mastery(m) : null; };
 
-  async function beginTraining(id, { room, team, forExp }, status, mine) {
+  async function beginTraining(id, { room, team, forExp }, status, mine, max) {
     // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
     const latest = planOf(id);
     if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
@@ -1777,7 +1782,7 @@
     await startBattle(() => {
       const now = planOf(id);
       return !now || (forExp ? now.expLeft === 0 : now.missing === 0 || bestiary()?.full);
-    });
+    }, max);
     return true;
   }
 
@@ -1816,7 +1821,8 @@
         }
       }
       await ensureStamina(spot.room.staminaCost, mine, true);
-      if (!(await beginTraining(plan.m.id, spot, status, mine))) continue;
+      const before = { ...tally };
+      if (!(await beginTraining(plan.m.id, spot, status, mine, cfg.masterBattles - battles))) continue;
       if (run.phase === 'idle') throw new Halt('O treino não começou.');
       for (;;) {
         await sleep(500);
@@ -1826,10 +1832,12 @@
         if (run.phase === 'watching' && auto.potion && s?.session === 'refilling') await ensureStamina(spot.room.staminaCost, mine);
       }
       await sleep(1500);
-      battles += Math.max(1, run.runs);
-      // Uma ativação que não rendeu nenhuma batalha completa é sinal de derrota ou de time recusado.
-      failed = run.runs ? 0 : failed + 1;
-      if (failed >= 3) throw new Halt('O treino parou 3 vezes sem vencer. Confira o time.');
+      const fought = tally.fights - before.fights || run.runs;
+      const won = tally.fights > before.fights ? tally.wins - before.wins : run.runs;
+      battles += Math.max(1, fought);
+      // Várias seguidas sem vencer é sinal de azar grande ou de time recusado.
+      failed = won ? 0 : failed + Math.max(1, fought);
+      if (failed >= 5) throw new Halt('Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.');
     }
   }
 
