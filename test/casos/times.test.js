@@ -46,6 +46,12 @@ test('motor: acha o time e a casa certos, sem servidor, e só põe no mapa quand
   const b = await board(h); assert(b.allies.some((a) => a.tileIndex === 3)); assert(!b.allies.some((a) => a.databaseId === 'creche' || a.tileIndex < 3 || a.tileIndex === 10));
   assert.deepEqual([b.mode, b.stamina, b.starts, (await h.calls()).length], ['manual', 100, 0, 0]);
 }, { teamSeconds: 2 });
+test('King of the Hill: calcula contra o time do rei atual', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.rei = true; }); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
+}, { teamSeconds: 2 });
+test('King of the Hill sem rei: explica em vez de dar erro', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.rei = true; state.utils.getBoardMonstersFromRoomId = () => []; }); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.says('sem inimigos agora');
+});
 test('motor: STOP cancela a procura', {}, async (h) => {
   await useEngine(h); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.page.getByText('Lutando em memória').waitFor(); await h.click('STOP');
   await h.page.getByText('Cálculo interrompido').waitFor(); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(500); assert.equal(await h.page.evaluate(() => lutas), n);

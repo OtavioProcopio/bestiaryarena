@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.12.2. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.12.3. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.12.2";
+      VERSION = "0.12.3";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -133,12 +133,14 @@
         awaken: false,
         equip: v.equip ? { ...v.equip } : null
       }));
-      const { hitboxes, blocked } = room.file.data;
+      const file = room.file ?? room.terrain;
+      if (!villains.length) throw new Halt("Este mapa está sem inimigos agora. Abra de novo quando houver um rei.");
+      const { hitboxes, blocked } = file.data;
       const taken = /* @__PURE__ */ new Set([...blocked || [], ...villains.map((v) => v.tileIndex)]);
       return {
         roomId,
         villains,
-        file: room.file,
+        file,
         maxTeam: room.maxTeamSize,
         maxTicks: room.maxGameDurationTicks,
         tiles: hitboxes.map((h, i) => h || taken.has(i) ? -1 : i).filter((i) => i >= 0)

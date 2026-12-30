@@ -46,7 +46,7 @@ async function useEngine(h, foeWins) {
     const mods = {
       a: [f('this.serverPlay= this.spawnMonster='), { Base }], b: [f('super({... resolveMonster: resolveEquipment:'), { World }],
       c: [{ toString: 0 }, { x: u.expToCurrentLevel, Fc: { hp: 1 }, nbd: { maxByTier: [30, 35, 40, 45, 50, 50] }, jsQ: () => false }],
-      d: [f('floorFiles: maxGameDurationTicks:'), { r: u.ROOMS, aD: () => ({ maxTeamSize: 2, maxGameDurationTicks: 100, file: { data: { hitboxes: Array.from({ length: 165 }, (_, i) => i > 20), blocked: [0, 1, 2] } } }) }],
+      d: [f('floorFiles: maxGameDurationTicks:'), { r: u.ROOMS, aD: () => ({ maxTeamSize: 2, maxGameDurationTicks: 100, [game.rei ? 'terrain' : 'file']: { data: { hitboxes: Array.from({ length: 165 }, (_, i) => i > 20), blocked: [0, 1, 2] } } }) }],
       e: [f('aliveCount: maxTeamSize: "S+"'), { yk: (x) => x.aliveCount, tE: () => 'S' }], g: [f('sacrificeCount: Invalid current tier'), { DG: () => 1 }],
       h: [f('"rarity-5" "rarity-1"'), { _e: (n) => (n >= 80 ? 5 : n >= 70 ? 4 : n >= 60 ? 3 : n >= 50 ? 2 : 1) }]
     };

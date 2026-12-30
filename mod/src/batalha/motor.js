@@ -44,10 +44,13 @@ export function engine() {
     const villains = utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).map((v) => ({
       ...v, tier: tiers.DG({ floor: 0, level: v.level }), genes: { ...rules.Fc }, awaken: false, equip: v.equip ? { ...v.equip } : null
     }));
-    const { hitboxes, blocked } = room.file.data;
+    // No King of the Hill o mapa não tem criaturas fixas: elas são as do rei atual, e o jogo já as devolve acima.
+    const file = room.file ?? room.terrain;
+    if (!villains.length) throw new Halt('Este mapa está sem inimigos agora. Abra de novo quando houver um rei.');
+    const { hitboxes, blocked } = file.data;
     const taken = new Set([...(blocked || []), ...villains.map((v) => v.tileIndex)]);
     return {
-      roomId, villains, file: room.file, maxTeam: room.maxTeamSize, maxTicks: room.maxGameDurationTicks,
+      roomId, villains, file, maxTeam: room.maxTeamSize, maxTicks: room.maxGameDurationTicks,
       tiles: hitboxes.map((h, i) => (h || taken.has(i) ? -1 : i)).filter((i) => i >= 0)
     };
   }

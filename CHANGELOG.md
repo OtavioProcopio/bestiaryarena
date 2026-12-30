@@ -1,5 +1,8 @@
 # Versões
 
+## 0.12.3
+- Melhor time funciona no King of the Hill, contra o time do rei atual.
+
 ## 0.12.2
 - Tokens de Natal das invasões só aparecem para quem tem o passe VIP, como o jogo exige.
 
