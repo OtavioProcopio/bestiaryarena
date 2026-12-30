@@ -1,0 +1,269 @@
+{
+ "meta": {
+  "licenca": "CC BY-SA 4.0 (Bestiary Arena Wiki, wiki.gg)",
+  "coletado_em": "2026-12-30"
+ },
+ "regioes": [
+  {
+   "id": "rookgaard",
+   "nome": "Rookgaard",
+   "order": 1,
+   "unlock_starting": true,
+   "unlock_map": false,
+   "unlock_region": false,
+   "rune": "Avarice Rune",
+   "expansion": "Rookgaard Expansion",
+   "regular_map_count": 11,
+   "expansion_map_count": 5,
+   "raid_count": 1,
+   "event_count": 0,
+   "raids": [
+    "Rat Plague"
+   ],
+   "events": {},
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Rookgaard",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Rookgaard",
+     "editada_em": "16 August 2025"
+    }
+   ]
+  },
+  {
+   "id": "carlin",
+   "nome": "Carlin",
+   "order": 2,
+   "unlock_starting": false,
+   "unlock_map": "Katana Quest",
+   "unlock_region": "Rookgaard",
+   "rune": "Ability Power Rune",
+   "expansion": "Maze of the Lost Souls",
+   "regular_map_count": 10,
+   "expansion_map_count": 4,
+   "raid_count": 3,
+   "event_count": 3,
+   "raids": [
+    "Buzzing Madness",
+    "Ghostlands Boneyard",
+    "Monastery Catacombs"
+   ],
+   "events": [
+    "Halloween Mansion",
+    "Tibia Ball League",
+    "White Wave Cellar"
+   ],
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Carlin",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Carlin",
+     "editada_em": "7 July 2026"
+    }
+   ]
+  },
+  {
+   "id": "folda",
+   "nome": "Folda",
+   "order": 3,
+   "unlock_starting": false,
+   "unlock_map": "Banshee's Last Room",
+   "unlock_region": "Carlin",
+   "rune": "Magic Resist Rune",
+   "expansion": "Villains Hideout",
+   "regular_map_count": 6,
+   "expansion_map_count": 1,
+   "raid_count": 3,
+   "event_count": 1,
+   "raids": [
+    "Frosted Bunker",
+    "Jammed Mailbox",
+    "Permafrosted Hole"
+   ],
+   "events": [
+    "Ruprecht's Hut"
+   ],
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Folda",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Folda",
+     "editada_em": "20 December 2025"
+    }
+   ]
+  },
+  {
+   "id": "abdendriel",
+   "nome": "Ab'Dendriel",
+   "order": 4,
+   "unlock_starting": false,
+   "unlock_map": "Santa Claus Home",
+   "unlock_region": "Folda",
+   "rune": "Hitpoints Rune",
+   "expansion": "Orc Fortress Expansion",
+   "regular_map_count": 6,
+   "expansion_map_count": 3,
+   "raid_count": 5,
+   "event_count": 0,
+   "raids": [
+    "Hedge Maze Trap",
+    "Orcish Barricade",
+    "Tower of Whitewatch (Armor)",
+    "Tower of Whitewatch (Helmet)",
+    "Tower of Whitewatch (Shield)"
+   ],
+   "events": {},
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Ab'Dendriel",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Ab'Dendriel",
+     "editada_em": "14 October 2025"
+    }
+   ]
+  },
+  {
+   "id": "kazordoon",
+   "nome": "Kazordoon",
+   "order": 5,
+   "unlock_starting": false,
+   "unlock_map": "The Orc King Hall",
+   "unlock_region": "Ab'Dendriel",
+   "rune": "Armor Rune",
+   "expansion": "Robson's Isle",
+   "regular_map_count": 7,
+   "expansion_map_count": 2,
+   "raid_count": 2,
+   "event_count": 1,
+   "raids": [
+    "Poacher Cave (Bear)",
+    "Poacher Cave (Wolf)"
+   ],
+   "events": [
+    "Jolly Axeman Tavern"
+   ],
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Kazordoon",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Kazordoon",
+     "editada_em": "16 September 2026"
+    }
+   ]
+  },
+  {
+   "id": "venore",
+   "nome": "Venore",
+   "order": 6,
+   "unlock_starting": false,
+   "unlock_map": "Mad Technomancer's Lab",
+   "unlock_region": "Kazordoon",
+   "rune": "Attack Damage Rune",
+   "expansion": false,
+   "regular_map_count": 9,
+   "expansion_map_count": 0,
+   "raid_count": 2,
+   "event_count": 1,
+   "raids": [
+    "An Arcanist Ritual",
+    "Dwarven Bank Heist"
+   ],
+   "events": [
+    "Dog Raceway"
+   ],
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Venore",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Venore",
+     "editada_em": "16 September 2026"
+    }
+   ]
+  },
+  {
+   "id": "ankrahmun",
+   "nome": "Ankrahmun",
+   "order": 7,
+   "unlock_starting": false,
+   "unlock_map": "Shadowthorn",
+   "unlock_region": "Venore",
+   "rune": false,
+   "expansion": "Pharaoh's Sarcophagus",
+   "regular_map_count": 5,
+   "expansion_map_count": 4,
+   "raid_count": 2,
+   "event_count": 1,
+   "raids": [
+    "Botham II",
+    "Esuph IV"
+   ],
+   "events": [
+    "Three on Three"
+   ],
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Ankrahmun",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Ankrahmun",
+     "editada_em": "16 September 2026"
+    }
+   ]
+  },
+  {
+   "id": "edron",
+   "nome": "Edron",
+   "order": 8,
+   "unlock_starting": false,
+   "unlock_map": "Serpentine Tower Basement",
+   "unlock_region": "Ankrahmun",
+   "rune": false,
+   "expansion": false,
+   "regular_map_count": 7,
+   "expansion_map_count": 0,
+   "raid_count": 0,
+   "event_count": 0,
+   "raids": {},
+   "events": {},
+   "fontes": [
+    {
+     "pagina": "Module:RegionsData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:RegionsData/data",
+     "editada_em": "16 September 2026"
+    },
+    {
+     "pagina": "Edron",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Edron",
+     "editada_em": "16 September 2026"
+    }
+   ]
+  }
+ ]
+}
