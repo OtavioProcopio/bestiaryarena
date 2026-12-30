@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.9.0';
+  const VERSION = '0.9.1';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -2282,8 +2282,9 @@
     for (;;) {
       const m = player().monsters.find((x) => x.id === id);
       const genes = m && genesOf(m);
-      if (!canRoll(m) || (genes < lo || genes > hi) && !allowed(m)) throw new Halt('A criatura mudou no meio. Parei de usar dados.');
+      if (!canRoll(m)) throw new Halt('A criatura mudou no meio. Parei de usar dados.');
       if (genes >= lo && genes <= hi) return { used, done: true, genes };
+      if (!allowed(m)) return { used, done: false, kept: true, genes };
       if (used >= max) return { used, done: false, genes, why: 'Limite de ' + max + ' dados atingido.' };
       const roll = bestRoll(m, lo, hi, tiers);
       if (!roll) return { used, done: false, genes, why: 'Acabaram os dados que servem.' };
@@ -2328,6 +2329,8 @@
         doing = 'dados: ' + speciesName(target) + ' até ficar ' + RARITY_NAMES[plan.rarity];
         const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, (m) => rollable(planOf(id)).some((x) => x.id === m.id));
         used += r.used;
+        // Saiu numa cor que ainda vai servir (ou melhor que a principal): guarda e segue com outra repetida.
+        if (r.kept) { log(speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[rarityOf(r.genes)] + ') com ' + r.used + ' dado(s). Guardei, porque serve para um tier mais alto.', 'good'); continue; }
         if (!r.done) { log(speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '%, ainda sem ficar ' + RARITY_NAMES[plan.rarity] + '. ' + r.why, 'warn'); return used; }
         made++;
         log(speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[plan.rarity] + ') com ' + r.used + ' dado(s).', 'good');

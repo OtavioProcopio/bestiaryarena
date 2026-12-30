@@ -422,6 +422,11 @@ test('stats: numa criatura, usa o dado certo no gene mais baixo e para ao chegar
   assert.equal((await h.calls()).length, 0); await h.click('Rodar'); await h.says('foi de 70% para 86% com 1 dado(s)');
   assert.deepEqual(await h.calls(), [['inventory.diceManipulator', { rarity: 5, manipStats: ['armor'], monsterId: 'main' }]]);
 });
+test('stats: se a repetida cair numa cor de tier mais alto, guarda e segue com a próxima', { dice: 14, player: { inventory: DICE } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.body .near').first().click(); await h.click('Rodar'); await h.says('Dados: 2 usado(s), 0 cópia(s)', 15000);
+  assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.page.locator('.log').innerText()).includes('mudou'));
+});
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
   await h.menu('Tools', 'Melhorar itens...'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);
