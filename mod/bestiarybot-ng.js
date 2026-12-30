@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.13.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.13.2. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.13.1";
+      VERSION = "0.13.2";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -4073,6 +4073,7 @@
     }
   }
   function stonesFor(id) {
+    if (inDaycareNow(id)) return null;
     const plan = planOf(id);
     if (!plan?.expLeft) return null;
     for (const tier of [5, 4, 3, 2, 1]) {
@@ -4083,6 +4084,9 @@
   }
   async function useStones(id, mine) {
     const first = stonesFor(id);
+    if (inDaycareNow(id)) throw new Halt("Ela está na creche, e lá o jogo não aceita pedra. Tire de lá antes.");
+    const board = contextOf("board");
+    if (board.gameStarted && board.mode !== "sandbox" && board.boardConfig.some((b) => b.type === "player" && b.databaseId === id)) throw new Halt("Ela está lutando agora. Use a pedra quando a batalha terminar.");
     if (!first) throw new Halt("Nenhuma pedra do saber cabe agora sem desperdiçar.");
     for (let i = 0; i < first.amount; i++) {
       const reply = await api("inventory.insightStone", { rarity: first.tier, monsterId: id }, mine);

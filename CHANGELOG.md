@@ -1,5 +1,8 @@
 # Versões
 
+## 0.13.2
+- O roteiro não sugere mais pedra do saber para criatura que está na creche, que o jogo recusa. Se ela estiver lutando, o bot avisa em vez de tentar.
+
 ## 0.13.1
 - Caça a shiny usa só pergaminho Exceptional, o único que pode dar shiny. As versões anteriores gastavam os tipos baixos, com base numa leitura errada da wiki.
 

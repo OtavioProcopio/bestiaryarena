@@ -30,6 +30,14 @@ test('runas: usa só as que faltam para 20, na criatura mais perto de despertar'
   await h.menu('Tools', 'Roteiro...'); await h.click('Usar runas'); assert.equal((await h.calls()).length, 0); await h.page.locator('[aria-label="Deixar Bear com 100% de genes"] button', { hasText: 'Usar runas' }).click(); await h.says('100% de genes com 4 runa(s)', 15000);
   assert.deepEqual((await h.calls()).map((c) => c[1]), [...Array(2).fill({ rune: 'runeHp', monsterId: 'urso' }), ...Array(2).fill({ rune: 'runeAr', monsterId: 'urso' })]);
 });
+test('pedras: pula quem está na creche e espera quem está lutando', { player: { inventory: { insightStone5: 2 }, questLog: {} } }, async (h) => {
+  await useEngine(h); await empty(h); await h.menu('Tools', 'Roteiro...'); await h.page.locator('.steps').waitFor(); // guarda o motor antes de trocar a tabela de XP
+  await h.page.evaluate(() => { state.utils.expAtLevel = (l) => l * 17000; state.utils.expToCurrentLevel = (x) => Math.min(50, Math.floor(x / 17000)); const p = game.ctx.player;
+    p.monsters = [mon('urso', 2, 18, { exp: 1e4, tier: 0 }), ...[1, 2, 3, 4, 5].map((n) => mon('c' + n, 2, 10.4, { exp: 0, tier: 0 }))]; p.daycareSlots = [{ id: '0', monsterId: 'urso' }]; });
+  const stones = h.page.locator('.step', { hasText: 'do saber em Bear' }); await h.click('Atualizar'); assert.equal(await stones.count(), 0);
+  await h.page.evaluate(() => { game.ctx.player.daycareSlots = []; game.ctx.board.gameStarted = true; game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; });
+  await h.click('Atualizar'); await stones.locator('button').click(); await h.page.locator('.end button', { hasText: /^Usar$/ }).last().click(); await h.says('lutando agora'); assert.equal((await h.calls()).length, 0);
+});
 test('poeira: só desencanta item parado que tem outro melhor; nunca o usado nem o par de forja', {}, async (h) => {
   await useEngine(h); await empty(h); await h.page.evaluate(() => { const e = (id, gameId, tier) => ({ id, gameId, tier, stat: 'ad' }); const p = game.ctx.player; p.dust = 0; p.monsters = [mon('rat', 1, 15, { exp: 45, tier: 4, equipId: 'a' })];
     p.equips = [e('a', 3, 2), e('par', 3, 2), e('velho', 3, 1), e('unico', 4, 1), e('alto', 5, 3), e('alto2', 5, 3)]; });

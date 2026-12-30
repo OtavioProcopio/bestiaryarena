@@ -1,7 +1,7 @@
 // Runas e despertar: qual criatura está mais perto de ficar com todos os genes em 20.
 import { Halt } from '../nucleo/erros.js';
 import { GENES } from '../nucleo/constantes.js';
-import { genesOf, player, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
+import { contextOf, genesOf, inDaycareNow, player, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { planOf } from '../treino/maestria.js';
@@ -65,7 +65,9 @@ export async function useRunes(id, mine) {
 }
 
 // Quantas pedras do saber levar a criatura até o nível máximo do tier. A última só entra se aproveitar metade ou mais.
+// Na creche o jogo recusa a pedra, e lá ela já sobe de nível sozinha.
 export function stonesFor(id) {
+  if (inDaycareNow(id)) return null;
   const plan = planOf(id);
   if (!plan?.expLeft) return null;
   for (const tier of [5, 4, 3, 2, 1]) {
@@ -77,6 +79,9 @@ export function stonesFor(id) {
 
 export async function useStones(id, mine) {
   const first = stonesFor(id);
+  if (inDaycareNow(id)) throw new Halt('Ela está na creche, e lá o jogo não aceita pedra. Tire de lá antes.');
+  const board = contextOf('board');
+  if (board.gameStarted && board.mode !== 'sandbox' && board.boardConfig.some((b) => b.type === 'player' && b.databaseId === id)) throw new Halt('Ela está lutando agora. Use a pedra quando a batalha terminar.');
   if (!first) throw new Halt('Nenhuma pedra do saber cabe agora sem desperdiçar.');
   for (let i = 0; i < first.amount; i++) {
     const reply = await api('inventory.insightStone', { rarity: first.tier, monsterId: id }, mine);
