@@ -20,19 +20,24 @@ Mods no navegador são um caminho consentido pelo criador do jogo, segundo os au
 - Não encontrei página de termos ou regras no site (`/terms`, `/tos` e `/rules` dão erro 404) nem na wiki.
 - **Não verifiquei o Discord oficial**, onde pode haver regras.
 
-## O que mudou na versão 0.2
+## O que o bot faz na conta
 
-Poções, fusão, pergaminhos e venda enviam pedidos ao servidor do jogo, usando a sessão já aberta no navegador. São os mesmos pedidos que o próprio jogo faz quando você clica. Isso expõe a conta **mais** do que apertar o Start, e por isso o mod espera pelo menos 1,5 segundo entre pedidos.
+- **Aperta botões do jogo:** Start e pausa. Também escolhe o mapa, põe o time e muda para o modo autoplay, que o jogo só libera com [Premium](https://bestiaryarena.wiki.gg/wiki/Autoplay).
+- **Envia pedidos ao servidor do jogo**, usando a sessão já aberta no navegador: poções, pergaminhos, venda, tier, dados, creche, itens, runas, tasks, recompensas e compras na loja com gold. São os mesmos pedidos que o jogo faz quando você clica.
+- **Relê a conta** antes de gastar criatura ou item, no máximo a cada 2 minutos.
 
-O jogo também vende recursos próprios parecidos, como o Stamina Refill para o autoplay. Automatizar poções por mod é prática do Bestiary Automator, mas não achei posição escrita do criador sobre isso.
+Os pedidos expõem a conta **mais** do que apertar o Start. Por isso o bot espera pelo menos 1,5 segundo entre eles, nunca repete um que falhou e para se o jogo pedir para ir mais devagar.
+
+O jogo vende recursos próprios parecidos, como o Stamina Refill para o autoplay. Automatizar poções por mod é prática do Bestiary Automator, mas não achei posição escrita do criador sobre isso.
 
 ## Para ter certeza
 
-Pergunte no [Discord oficial](https://discord.gg/mvhRDV33hE): "Posso usar um mod próprio que usa poções, junta pergaminhos e vende criaturas automaticamente, como o Bestiary Automator e o Autoseller?"
+Pergunte no [Discord oficial](https://discord.gg/mvhRDV33hE): "Posso usar um mod próprio que escolhe times, luta no autoplay, usa poções, junta pergaminhos e vende criaturas automaticamente, como o Bestiary Automator e o Autoseller?"
 
 ## Limites deste projeto
 
 - Não contornar nem responder à verificação humana.
 - Não explorar falhas nem disfarçar a automação.
-- Não ativar o modo autoplay, que exige [Premium](https://bestiaryarena.wiki.gg/wiki/Autoplay).
+- Não liberar o que o jogo cobra: quem não é Premium continua sem autoplay.
+- Não gastar Beast Coins.
 - Não pedir senha ou credenciais.

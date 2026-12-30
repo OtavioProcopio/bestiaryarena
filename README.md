@@ -1,11 +1,14 @@
 # BestiaryBot NG
 
-Mod para o [Bestiary Arena](https://bestiaryarena.com/) com a cara do antigo TibiaBot NG.
-Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
-
-**[Tutorial com prints](docs/tutorial.md)**: cada tela, passo a passo, no computador e no celular.
+Bot para o [Bestiary Arena](https://bestiaryarena.com/) que joga por objetivo, com a cara do antigo TibiaBot NG. Ele roda dentro da página do jogo, no computador ou no celular Android, usando a sua conta já aberta. Nunca pede senha.
 
 ![Tela inicial do BestiaryBot NG](docs/tutorial/inicio.jpg)
+
+- **[Instalar](#instalar)** no computador e no Android
+- **[Tutorial com prints](docs/tutorial.md)**: cada tela, passo a passo
+- **[Regras e risco para a conta](docs/regras-e-risco.md)**: leia antes de usar
+- **[Como o bot decide](docs/como-decide.md)**: as contas por trás de cada objetivo
+- **[Versões](CHANGELOG.md)**: o que mudou em cada uma
 
 ## O que faz
 
@@ -24,7 +27,54 @@ O que não é batalha fica nos menus **Criaturas**, **Itens** e **Bot**, e em qu
 
 **STOP** interrompe o objetivo e pausa o autoplay. Ficam ligados só os automáticos que você já tinha ligado; outro STOP desliga tudo. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
-> **Confirmado no jogo real em 30/12/2026:** upar em grupo, treinar uma criatura, subir o tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos. **Farmar por gold, poeira, item e poções e a caça a shiny** passaram apenas em testes com página e servidor falsos.
+## Instalar
+
+### No computador (Chrome, Edge ou Firefox)
+
+1. Instale a extensão [Tampermonkey](https://www.tampermonkey.net/). No Chrome e no Edge, ela pode pedir que você permita scripts do usuário nas configurações da extensão.
+2. Abra [bestiarybot-ng.user.js](https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/HEAD/mod/bestiarybot-ng.user.js) e clique em **Instalar**.
+3. Entre em <https://bestiaryarena.com/game>. O bot aparece sozinho, com tudo desligado.
+
+### No celular (Android)
+
+1. Instale o [Firefox](https://play.google.com/store/apps/details?id=org.mozilla.firefox) e, nele, a extensão [Tampermonkey](https://addons.mozilla.org/android/addon/tampermonkey/).
+2. Ainda no Firefox, abra [bestiarybot-ng.user.js](https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/HEAD/mod/bestiarybot-ng.user.js) e toque em **Instalar**.
+3. Entre no jogo pelo Firefox. O bot aparece recolhido embaixo; o **+** abre.
+
+O jogo precisa ficar aberto na tela: o Android congela a página com a tela apagada ou em outro aplicativo.
+
+### Atualizar e remover
+
+O Tampermonkey busca as versões novas sozinho. Para atualizar na hora, abra o mesmo endereço e instale de novo. Para remover, apague o script no painel do Tampermonkey.
+
+### Só para testar, sem instalar
+
+Com o jogo aberto no computador, aperte F12, abra a aba **Console** e cole o conteúdo de [`mod/bestiarybot-ng.js`](mod/bestiarybot-ng.js). Recarregar a página remove o bot. Quem usa o [SuperMod Loader](https://github.com/styrserver/BestiaryArena-SuperMod-Loader) pode carregar esse mesmo arquivo por um Gist.
+
+## Primeiro uso
+
+1. Escolha **Upar**, confira o que será ligado e clique em **Começar**.
+2. Trave no jogo as criaturas que você não quer perder.
+3. **STOP** para tudo quando você quiser.
+
+Depois, abra o **Roteiro**: ele olha a conta inteira e diz o que mais vale a pena agora.
+
+## Limites
+
+- O jogo só tem **autoplay** para quem é Premium. Upar, Masterizar e Farmar usam o autoplay; Zerar mapas luta uma batalha por vez.
+- Use o bot em **um aparelho por vez**. Configurações, histórico e times guardados são de cada aparelho.
+- Raids, King of the Hill automático e mapas de vários andares ficam de fora dos objetivos.
+- O bot não gasta Beast Coins, não desperta criaturas e não responde à verificação humana.
+- Uma atualização do jogo pode quebrar alguma função. Nesse caso ele para e mostra o erro.
+- Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
+
+## O que já foi testado no jogo real
+
+| Situação | O quê |
+| --- | --- |
+| Funcionou no jogo, em 30/12/2026 | Upar em grupo, treinar uma criatura, subir tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos |
+| Começou no jogo, sem ver até o fim | Farmar poções: caçou a task, mas ainda não vi a entrega |
+| Só em página e servidor falsos | Masterizar pela tela nova, Farmar por criatura, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
 
 ## Proteções
 
@@ -41,86 +91,31 @@ O que não é batalha fica nos menus **Criaturas**, **Itens** e **Bot**, e em qu
 - Qualquer erro ou aviso de excesso de pedidos desliga a função. Nenhum pedido é repetido.
 - Se a verificação humana aparecer e for reconhecida, tudo é desligado. O mod nunca responde a ela.
 
-## Instalar
+## O que tem neste repositório
 
-### Teste rápido
-
-1. Abra <https://bestiaryarena.com/game> no computador e espere carregar.
-2. Aperte F12, abra a aba **Console** e cole o conteúdo de [`mod/bestiarybot-ng.js`](mod/bestiarybot-ng.js). O Chrome pode pedir que você digite uma frase para permitir colar.
-3. Recarregar a página remove o mod.
-
-### No celular (Android)
-
-1. Instale o [Firefox](https://play.google.com/store/apps/details?id=org.mozilla.firefox) e, nele, a extensão [Tampermonkey](https://addons.mozilla.org/android/addon/tampermonkey/).
-2. Ainda no Firefox, abra [`mod/bestiarybot-ng.user.js`](https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/refs/heads/claude/project-thread-fepf1v/mod/bestiarybot-ng.user.js) e toque em **Instalar**.
-3. Entre no jogo pelo Firefox. O bot aparece recolhido embaixo; o **+** abre. As atualizações chegam sozinhas pelo Tampermonkey.
-
-O jogo precisa ficar aberto na tela: o Android congela a página com a tela apagada ou em outro aplicativo. Configurações, histórico e times guardados são de cada aparelho. Ainda não testado num celular de verdade.
-
-### Uso contínuo
-
-1. Instale o SuperMod Loader, feito pela comunidade: [Chrome](https://chromewebstore.google.com/detail/bestiaryarena-supermod-lo/hloidpjbdbbhhkihgeeddnofmpgbffjd) ou [Firefox](https://addons.mozilla.org/en-US/firefox/addon/bestiaryarena-supermod-loader/).
-2. Crie um [Gist](https://gist.github.com/) com um único arquivo, o conteúdo de `mod/bestiarybot-ng.js`.
-3. No popup da extensão, abra **Add Script**, cole o endereço do Gist, ative o mod e recarregue o jogo.
-
-Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
-
-## Suposições a confirmar no jogo real
-
-- Entre os inimigos de um mapa, o jogo sorteia por igual qual cai. As chances de cópia dependem disso.
-- Os pedidos de venda e fusão com o Hy'genie têm o formato usado hoje pelos mods da comunidade.
-- `globalThis.state` traz inventário, creche e times salvos com os nomes documentados. A leitura de criaturas, equipamentos e mapas já foi confirmada no jogo real.
-- Cada gene rolado por um dado sai de 1 a 20 com a mesma chance.
-- Pausar o autoplay deixa a batalha atual terminar.
-- A verificação humana é reconhecível na página.
-
-## Como ele decide
-
-- **Melhor time:** luta milhares de batalhas em memória com o motor do próprio jogo, com habilidades, itens e posição, sem gastar nada nem falar com o servidor. O resultado fica guardado e é conferido de novo antes de usar.
-- **Upar:** cada criatura do time recebe a XP inteira. Vale o mapa com mais XP somada por stamina em que o time ainda vence. Quem está treinando continua até o nível máximo.
-- **Masterizar:** treina primeiro, de preferência onde ela cai. No nível máximo do tier, caça o que faltar. Os dados ficam por último: só rolam quando as repetidas guardadas bastam para fechar a cor pedida e a conta média cabe no limite.
-- **Farmar:** ordena os mapas pelo que rende mais por stamina e luta no primeiro em que um time vence. Gold e poeira são estimativas, que melhoram com o seu histórico.
-- **Farmar poções:** as batalhas devolvem poção na proporção da stamina gasta, igual em qualquer mapa. Por isso ele prioriza as recompensas: task de caça, nível, concha e quests, e treina entre uma task e outra.
-- **Zerar mapas:** pula as fases em que o time vence menos de 60% na simulação e tenta até 3 vezes. Raids e mapas de vários andares ficam de fora.
-- **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora; se algo mudou, a conta é refeita com a batalha rodando.
-- **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, espremer amarelas sem uso e vender o que menos serve de cópia. A melhor de cada espécie nunca sai.
-- **Roteiro:** olha a conta inteira (recompensas, quests, vagas, tiers, runas, itens, loja) e lista o que mais vale a pena, em ordem. Nunca usa Beast Coins nem desperta criaturas sozinho.
-
-## Dados e shiny
-
-**Histórico** guarda cada batalha que terminar com o bot aberto: XP e gold por stamina de cada mapa, genes que caíram contra o esperado, melhores drops e histórico. Fica só no seu navegador (últimas 2.000 batalhas) e dá para exportar em CSV. O treino usa esses números para escolher o mapa.
-
-**Melhores** traz um ranking de força igual para qualquer conta e a ordem que mais rende na sua. A força é uma estimativa, simulada no motor do jogo no primeiro andar dos mapas normais; criatura de suporte sai mais baixa do que vale.
-
-**Batalhar > Meus mapas** guarda a chance de vitória em cada mapa aberto. **O que falta** simula níveis, tiers, itens, criaturas novas e criaturas despertadas nos mapas em que você não vence. É uma busca curta: não achar time não prova que o mapa é impossível.
-
-**Criaturas > Caça a shiny** usa pergaminhos Exceptional (amarelos) até sair um: 1 em 100 cada. É o único tipo em que o jogo mostra chance de shiny, então vale juntar os outros. Em batalha é 1 em 100 mil drops, e em raid 1 em 10 mil. Fontes: descrição do item e código do jogo, e [wiki](https://bestiaryarena.wiki.gg/wiki/Shiny).
-
-## Teste no sandbox
-
-**Testar no sandbox** luta 3 vezes com cada time sugerido para o mapa aberto, no sandbox do próprio jogo (precisa estar desbloqueado). Não gasta stamina nem itens, STOP interrompe, e o mapa volta como estava. Nos mapas de vários andares, testa só o primeiro.
-
-Detalhes da estimativa em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
+| Pasta | Conteúdo |
+| --- | --- |
+| `mod/` | O bot. O código fica em `mod/src/`; os dois arquivos prontos são gerados |
+| `docs/` | Tutorial, regras e risco, como o bot decide e arquitetura |
+| `dados/` | [Base de dados do jogo](dados/README.md), extraída da wiki: criaturas, itens, mapas, fórmulas e mecânicas |
+| `otimizador/` | [Otimizador de times](otimizador/README.md) que roda fora do jogo e faz a primeira estimativa dentro do bot |
+| `ferramentas/` | Montagem do bot, prints do tutorial e coleta da wiki |
+| `test/` | Testes do bot, com página e servidor falsos |
 
 ## Desenvolvimento
 
-O código fica em `mod/src/`, um arquivo por assunto. `mod/bestiarybot-ng.js` é gerado e nunca deve ser editado à mão. A organização e as regras estão em [docs/arquitetura.md](docs/arquitetura.md), e o que mudou em cada versão, em [CHANGELOG.md](CHANGELOG.md).
-
 ```
 npm install     # uma vez
-npm run build   # gera mod/bestiarybot-ng.js
+npm run build   # gera os arquivos de mod/
 npm run prints  # refaz os prints do tutorial, com criaturas inventadas
-npm test        # organização, arquivo gerado, otimizador e mod
+npm test        # organização, arquivos gerados, otimizador e bot
 ```
 
-## Deck exportado
+`node test/rodar.js venda` roda só os testes com "venda" no nome. Nenhum teste acessa o jogo real. A organização e as regras do código estão em [docs/arquitetura.md](docs/arquitetura.md).
 
-`bestiary-deck.json` (formato `bestiary-deck/1`) traz criaturas, equipamentos, mapas e atributos-base. Não inclui nome do jogador nem dados da conta, e nada é enviado pela internet.
+## Créditos e licenças
 
-## Testes
+- **Mods da comunidade, licença MIT:** funções adaptadas de TheMegafuji, MathiasBynens, Muhamad e Orw.
+- **[Bestiary Arena Wiki](https://bestiaryarena.wiki.gg/), licença CC BY-SA 4.0:** tudo o que está em `dados/`, em `otimizador/dados/base.json` e em `otimizador/resultados/`.
 
-`npm test` roda tudo, e o GitHub faz o mesmo a cada envio. `node test/rodar.js venda` roda só os testes com "venda" no nome. Eles usam uma página e um servidor falsos: não acessam o jogo real.
-
-## Créditos
-
-Funções adaptadas de mods de TheMegafuji, MathiasBynens e Muhamad, com licença MIT: [licenças de terceiros](THIRD_PARTY_LICENSES.md). Projeto sem ligação com o TibiaBot NG nem com o jogo.
+Os textos completos estão em [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Projeto de fã, sem ligação com o TibiaBot NG nem com os donos do jogo.

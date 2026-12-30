@@ -1,6 +1,6 @@
 # Arquitetura
 
-O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo esbuild a partir de `mod/src/`, começando por `inicio.js`.
+O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo esbuild a partir de `mod/src/`, começando por `inicio.js`. `mod/bestiarybot-ng.user.js` é o mesmo código com o cabeçalho do Tampermonkey, e se atualiza pela branch padrão do repositório: o que entra nela chega a quem instalou assim que a versão sobe.
 
 ## Pastas
 

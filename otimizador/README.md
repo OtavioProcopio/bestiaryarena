@@ -16,7 +16,7 @@ npm test
 
 ## Seu deck
 
-`--deck` lê um arquivo no formato `bestiary-deck/1`, que o mod vai exportar. `dados/deck-exemplo.json` mostra o formato com dados inventados. O programa calcula o nível pela XP, usa os genes reais e distribui os itens sem repetir nenhum. Quando o arquivo traz os mapas completos, eles substituem os da wiki, com genes, itens e posições reais dos inimigos (as posições ainda não entram na simulação). Um asterisco marca item cujo efeito especial não entra na conta.
+`--deck` lê um arquivo no formato `bestiary-deck/1`, que o bot gera no menu **Bot > Exportar deck**. `dados/deck-exemplo.json` mostra o formato com dados inventados. O programa calcula o nível pela XP, usa os genes reais e distribui os itens sem repetir nenhum. Quando o arquivo traz os mapas completos, eles substituem os da wiki, com genes, itens e posições reais dos inimigos (as posições ainda não entram na simulação). Um asterisco marca item cujo efeito especial não entra na conta.
 
 ## Critério
 
@@ -33,7 +33,7 @@ Também existem `velocidade`, `seguranca` e `xpPorMinuto`. Para criar outro, acr
 - `src/criterios.js`: os critérios.
 - `src/otimizador.js`: a busca.
 - `src/dados.js`: a única parte que conhece o formato da base.
-- `src/importar.js`: atualiza `dados/base.json` a partir da base do projeto (`node src/importar.js /caminho/para/dados`).
+- `src/importar.js`: atualiza `dados/base.json` a partir da base do projeto (`node src/importar.js ../dados`).
 - `resultados/`: saídas geradas por `src/cli.js`.
 
-Os dados vêm da wiki. Cada criatura e cada mapa em `dados/base.json` traz a página de origem.
+Os dados vêm da wiki, sob a licença [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Cada criatura e cada mapa em `dados/base.json` traz a página de origem.

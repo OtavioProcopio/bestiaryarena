@@ -1,0 +1,40 @@
+# Como o bot decide
+
+- **Melhor time:** luta milhares de batalhas em memória com o motor do próprio jogo, com habilidades, itens e posição, sem gastar nada nem falar com o servidor. O resultado fica guardado e é conferido de novo antes de usar.
+- **Upar:** cada criatura do time recebe a XP inteira. Vale o mapa com mais XP somada por stamina em que o time ainda vence. Quem está treinando continua até o nível máximo.
+- **Masterizar:** treina primeiro, de preferência onde ela cai. No nível máximo do tier, caça o que faltar. Os dados ficam por último: só rolam quando as repetidas guardadas bastam para fechar a cor pedida e a conta média cabe no limite.
+- **Farmar:** ordena os mapas pelo que rende mais por stamina e luta no primeiro em que um time vence. Gold e poeira são estimativas, que melhoram com o seu histórico.
+- **Farmar poções:** as batalhas devolvem poção na proporção da stamina gasta, igual em qualquer mapa. Por isso ele prioriza as recompensas: task de caça, nível, concha e quests, e treina entre uma task e outra.
+- **Zerar mapas:** pula as fases em que o time vence menos de 60% na simulação e tenta até 3 vezes. Raids e mapas de vários andares ficam de fora.
+- **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora; se algo mudou, a conta é refeita com a batalha rodando.
+- **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, espremer amarelas sem uso e vender o que menos serve de cópia. A melhor de cada espécie nunca sai.
+- **Roteiro:** olha a conta inteira (recompensas, quests, vagas, tiers, runas, itens, loja) e lista o que mais vale a pena, em ordem. Nunca usa Beast Coins nem desperta criaturas sozinho.
+
+## Histórico, ranking e shiny
+
+**Histórico** guarda cada batalha que terminar com o bot aberto: XP e gold por stamina de cada mapa, genes que caíram contra o esperado, melhores drops e histórico. Fica só no seu navegador (últimas 2.000 batalhas) e dá para exportar em CSV. O treino usa esses números para escolher o mapa.
+
+**Melhores** traz um ranking de força igual para qualquer conta e a ordem que mais rende na sua. A força é uma estimativa, simulada no motor do jogo no primeiro andar dos mapas normais; criatura de suporte sai mais baixa do que vale.
+
+**Batalhar > Meus mapas** guarda a chance de vitória em cada mapa aberto. **O que falta** simula níveis, tiers, itens, criaturas novas e criaturas despertadas nos mapas em que você não vence. É uma busca curta: não achar time não prova que o mapa é impossível.
+
+**Criaturas > Caça a shiny** usa pergaminhos Exceptional (amarelos) até sair um: 1 em 100 cada. É o único tipo em que o jogo mostra chance de shiny, então vale juntar os outros. Em batalha é 1 em 100 mil drops, e em raid 1 em 10 mil. Fontes: descrição do item e código do jogo, e [wiki](https://bestiaryarena.wiki.gg/wiki/Shiny).
+
+## Teste no sandbox
+
+**Testar no sandbox** luta 3 vezes com cada time sugerido para o mapa aberto, no sandbox do próprio jogo (precisa estar desbloqueado). Não gasta stamina nem itens, STOP interrompe, e o mapa volta como estava. Nos mapas de vários andares, testa só o primeiro.
+
+Detalhes da estimativa em [otimizador/SUPOSICOES.md](../otimizador/SUPOSICOES.md).
+
+## Deck exportado
+
+`bestiary-deck.json` (formato `bestiary-deck/1`) traz criaturas, equipamentos, mapas e atributos-base. Não inclui nome do jogador nem dados da conta, e nada é enviado pela internet.
+
+## Suposições a confirmar no jogo real
+
+- Entre os inimigos de um mapa, o jogo sorteia por igual qual cai. As chances de cópia dependem disso.
+- Os pedidos de venda e fusão com o Hy'genie têm o formato usado hoje pelos mods da comunidade.
+- `globalThis.state` traz inventário, creche e times salvos com os nomes documentados. A leitura de criaturas, equipamentos e mapas já foi confirmada no jogo real.
+- Cada gene rolado por um dado sai de 1 a 20 com a mesma chance.
+- Pausar o autoplay deixa a batalha atual terminar.
+- A verificação humana é reconhecível na página.

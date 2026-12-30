@@ -1,5 +1,10 @@
 # Versões
 
+## 0.21.2
+- Instalação pelo Tampermonkey também no computador. As atualizações agora vêm da branch padrão do repositório; quem já instalou recebe a mudança sozinho.
+- Entrou a base de dados do jogo extraída da wiki, em `dados/`.
+- README refeito, com instalação, limites, o que já foi testado no jogo real e licenças. As contas do bot foram para `docs/como-decide.md`.
+
 ## 0.21.1
 - Loja de melhorias: Stamina máxima +1, com o ganho pelas Supreme que você tem e quantas é preciso usar para o gold voltar.
 

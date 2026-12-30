@@ -1,5 +1,7 @@
 # Licenças de terceiros
 
+## Mods da comunidade (MIT)
+
 As funções de poção, pergaminhos e venda em `mod/bestiarybot-ng.js` foram adaptadas de:
 
 - [Bestiary Arena Mod Loader](https://github.com/TheMegafuji/bestiary-arena-mod-loader), de TheMegafuji e MathiasBynens
@@ -32,3 +34,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Bestiary Arena Wiki (CC BY-SA 4.0)
+
+Os arquivos de `dados/`, `otimizador/dados/base.json` e as tabelas de `otimizador/resultados/` vêm da [Bestiary Arena Wiki](https://bestiaryarena.wiki.gg/), dos seus autores, coletada em 30/12/2026. O conteúdo foi reestruturado em JSON ou calculado a partir dele, e segue a mesma licença: [Creative Commons Atribuição-CompartilhaIgual 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br). Cada registro traz a página de origem.

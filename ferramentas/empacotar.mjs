@@ -30,7 +30,8 @@ const saida = await montar('mod/src/inicio.js', { plugins: [otimizador], banner:
 
 // Versão para gerenciador de scripts (Tampermonkey, Violentmonkey), que é como o bot roda no celular.
 // O jogo abre a conta aos poucos, então ela espera a conta carregar. O gerenciador busca as atualizações sozinho.
-const origem = 'https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/refs/heads/claude/project-thread-fepf1v/mod/bestiarybot-ng.user.js';
+// HEAD é a branch padrão do repositório, qualquer que seja o nome dela.
+const origem = 'https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/HEAD/mod/bestiarybot-ng.user.js';
 const instalavel = `// ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
