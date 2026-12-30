@@ -41,7 +41,7 @@ export function aplicarMapas(base, deck) {
       return r;
     });
     mapas[m.nome] = {
-      ...(mapas[m.nome] ?? { regiao: 'região não informada', formacoes: 1, dicaWiki: null }), nome: m.nome, inimigos, hitboxes: m.hitboxes ?? null, doJogo: true,
+      ...(mapas[m.nome] ?? { regiao: 'região não informada', formacoes: 1, dicaWiki: null }), nome: m.nome, inimigos, hitboxes: m.hitboxes ?? null, bloqueadas: m.bloqueadas ?? null, doJogo: true,
       maxTime: m.maxTeamSize, maxRank: 2 * m.maxTeamSize - 1, stamina: m.staminaCost ?? mapas[m.nome]?.stamina ?? null,
     };
     trocados++;
