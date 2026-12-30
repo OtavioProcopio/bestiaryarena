@@ -22,7 +22,7 @@ Mods no navegador são um caminho consentido pelo criador do jogo, segundo os au
 
 ## O que mudou na versão 0.2
 
-Poções, fusão, pergaminhos e venda enviam pedidos ao servidor do jogo, usando a sessão já aberta no navegador. São os mesmos pedidos que os mods da comunidade fazem. Isso expõe a conta **mais** do que apertar o Start, e por isso o mod espera pelo menos 1,5 segundo entre pedidos.
+Poções, fusão, pergaminhos e venda enviam pedidos ao servidor do jogo, usando a sessão já aberta no navegador. São os mesmos pedidos que o próprio jogo faz quando você clica. Isso expõe a conta **mais** do que apertar o Start, e por isso o mod espera pelo menos 1,5 segundo entre pedidos.
 
 O jogo também vende recursos próprios parecidos, como o Stamina Refill para o autoplay. Automatizar poções por mod é prática do Bestiary Automator, mas não achei posição escrita do criador sobre isso.
 
@@ -34,5 +34,5 @@ Pergunte no [Discord oficial](https://discord.gg/mvhRDV33hE): "Posso usar um mod
 
 - Não contornar nem responder à verificação humana.
 - Não explorar falhas nem disfarçar a automação.
-- Não ativar o modo autoplay, que exige [Premium](https://bestiaryarena.wiki.gg/wiki/Autoplay), nem juntar pergaminhos sem o Hy'genie.
+- Não ativar o modo autoplay, que exige [Premium](https://bestiaryarena.wiki.gg/wiki/Autoplay).
 - Não pedir senha ou credenciais.

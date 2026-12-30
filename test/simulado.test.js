@@ -48,6 +48,7 @@ function fakeGame(opts) {
     let data;
     if (proc === 'inventory.staminaPotion') { g.stamina += 12; draw(); data = { inventoryDiff: { ['stamina' + json.rarity]: -1 }, pointsRestored: 12, staminaExcessMsDiff: 0 }; }
     if (proc === 'inventory.useGenie') { const r = { 1: 4, 2: 3, 3: 2, 4: 2 }[json.rarityLevel]; data = { inventoryDiff: { ['summonScroll' + json.rarityLevel]: -r * json.fusedAmount, ['summonScroll' + (json.rarityLevel + 1)]: json.fusedAmount } }; }
+    if (proc === 'inventory.fuseSummonScrolls') { const r = { 1: 4, 2: 3, 3: 2, 4: 2 }[json.rarity]; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -r, ['summonScroll' + (json.rarity + 1)]: 1 } }; }
     if (proc === 'inventory.summonScroll') { summons++; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -1 }, summonedMonster: mon('s' + summons, 2, 10, { shiny: summons === 2 }) }; }
     if (proc === 'game.sellMonster') data = { goldValue: 60 };
     return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
@@ -113,8 +114,14 @@ test('juntar pergaminhos: 13 Crude viram 3, e a soma vira 1 Refined', {}, async 
   assert.deepEqual((await h.calls()).map((c) => c[1].fusedAmount), [3, 1]);
   const i = await h.page.evaluate(() => game.ctx.player.inventory); assert.deepEqual([i.summonScroll1, i.summonScroll2, i.summonScroll3], [1, 2, 1]);
 });
-test('fusão exige o Hy\'genie', { noGenie: true }, async (h) => {
-  await h.menu('Tools', 'Juntar pergaminhos...'); await h.says('genie'); await h.menu('Options', 'Juntar pergaminhos'); await h.page.waitForTimeout(1500); assert.equal((await h.calls()).length, 0);
+test('sem Hy\'genie, junta pelo inventário, uma por vez', { noGenie: true }, async (h) => {
+  await h.menu('Tools', 'Juntar pergaminhos...'); await h.click('Juntar'); await h.says('em 1 Refined', 12000);
+  assert.deepEqual(await h.calls(), [1, 1, 1, 2].map((rarity) => ['inventory.fuseSummonScrolls', { rarity }]));
+  const i = await h.page.evaluate(() => game.ctx.player.inventory); assert.deepEqual([i.summonScroll1, i.summonScroll2, i.summonScroll3], [1, 2, 1]);
+});
+test('sem Hy\'genie, STOP interrompe as fusões e o automático funciona', { noGenie: true }, async (h) => {
+  await h.menu('Options', 'Juntar pergaminhos'); await h.page.waitForFunction(() => game.calls.length === 1); await h.click('STOP'); await h.page.waitForTimeout(3500);
+  assert.equal((await h.calls()).length, 1);
 });
 test('usar pergaminhos para no shiny', {}, async (h) => {
   await h.menu('Tools', 'Usar pergaminhos...'); await h.click('Usar'); await h.says('Shiny encontrado'); await h.page.waitForTimeout(2000); assert.equal((await h.calls()).length, 2);

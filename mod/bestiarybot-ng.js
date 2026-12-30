@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.2.0';
+  const VERSION = '0.2.1';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -173,10 +173,10 @@
 
   const updatePlayer = (fn) => globalThis.state.player.send({ type: 'setState', fn });
 
-  function applyInventory(prev, diff) {
+  function applyInventory(prev, diff, questLogDiff) {
     const inventory = { ...prev.inventory };
     for (const [key, change] of Object.entries(diff || {})) inventory[key] = Math.max(0, (inventory[key] || 0) + Number(change || 0));
-    return { ...prev, inventory };
+    return { ...prev, inventory, ...(questLogDiff && { questLog: { ...prev.questLog, ...questLogDiff } }) };
   }
 
   // Executa uma tarefa por vez e devolve true se ela terminou bem.
@@ -213,7 +213,7 @@
     const data = await api('inventory.staminaPotion', { rarity: tier, amount: 1 }, mine);
     nextCallAt = Date.now() + POTION_GAP_MS;
     updatePlayer((prev) => {
-      const next = applyInventory(prev, data.inventoryDiff);
+      const next = applyInventory(prev, data.inventoryDiff, data.questLogDiff);
       if (data.nextStaminaWillBeFullAt) next.staminaWillBeFullAt = data.nextStaminaWillBeFullAt;
       if (Number.isFinite(Number(data.staminaExcessMsDiff))) {
         next.staminaExcessMs = Math.max(0, (prev.staminaExcessMs || 0) + Number(data.staminaExcessMsDiff));
@@ -238,22 +238,32 @@
     return plan;
   }
 
-  function assertGenie() {
-    let owned = false;
-    try { owned = new globalThis.state.utils.Flags(player().flags).isSet('genie'); } catch (_) { /* tratado abaixo */ }
-    if (!owned) throw new Halt('Você precisa ter o Hy\'genie, vendido na loja do jogo.');
+  // O Hy'genie só acelera: junta várias de uma vez. Sem ele, é uma fusão por pedido, como no inventário.
+  function hasGenie() {
+    try { return new globalThis.state.utils.Flags(player().flags).isSet('genie') === true; } catch (_) { return false; }
   }
 
   async function fuseScrolls(mine) {
-    assertGenie();
+    const genie = hasGenie();
     for (let tier = 1; tier < cfg.fuseMaxTier; tier++) {
       const amount = Math.floor(Math.max(0, stock('summonScroll' + tier) - cfg.fuseKeep) / FUSE_RATIO[tier]);
       if (!amount) continue;
-      const data = await api('inventory.useGenie', { type: 'summonScroll', rarityLevel: tier, fusedAmount: amount }, mine);
-      if (!data.inventoryDiff) throw new Halt('Resposta inesperada na fusão. Recarregue o jogo.');
-      updatePlayer((prev) => applyInventory(prev, data.inventoryDiff));
-      count.fused += amount;
-      log('Juntou ' + amount * FUSE_RATIO[tier] + ' ' + SCROLL_NAMES[tier] + ' em ' + amount + ' ' + SCROLL_NAMES[tier + 1] + '.', 'good');
+      let done = 0;
+      try {
+        while (done < amount) {
+          // Confere o estoque de novo: você pode ter usado pergaminhos enquanto isso.
+          if (stock('summonScroll' + tier) - cfg.fuseKeep < FUSE_RATIO[tier]) break;
+          const data = genie
+            ? await api('inventory.useGenie', { type: 'summonScroll', rarityLevel: tier, fusedAmount: amount }, mine)
+            : await api('inventory.fuseSummonScrolls', { rarity: tier }, mine);
+          if (!data.inventoryDiff) throw new Halt('Resposta inesperada na fusão. Recarregue o jogo.');
+          updatePlayer((prev) => applyInventory(prev, data.inventoryDiff));
+          done += genie ? amount : 1;
+        }
+      } finally {
+        count.fused += done;
+        if (done) log('Juntou ' + done * FUSE_RATIO[tier] + ' ' + SCROLL_NAMES[tier] + ' em ' + done + ' ' + SCROLL_NAMES[tier + 1] + '.', 'good');
+      }
     }
   }
 
@@ -267,7 +277,7 @@
       const data = await api('inventory.summonScroll', { rarity: tier }, mine);
       const monster = data.summonedMonster;
       updatePlayer((prev) => {
-        const next = applyInventory(prev, data.inventoryDiff);
+        const next = applyInventory(prev, data.inventoryDiff, data.questLogDiff);
         if (monster) next.monsters = [...prev.monsters, monster];
         return next;
       });
@@ -443,7 +453,6 @@
     if (on) {
       try {
         if (!player()) throw new Halt('Estado do jogo indisponível.');
-        if (key === 'fuse') assertGenie();
         if (key === 'sell') {
           if (!daycareKnown()) throw new Halt('Não consegui conferir a creche, então a venda automática fica bloqueada.');
           knownIds = new Set(player().monsters.map((m) => String(m.id)));
@@ -652,10 +661,12 @@
   }
 
   function askFuse() {
-    try { assertGenie(); } catch (error) { return log(error.message, 'bad'); }
     const plan = planFusions();
     if (!plan.length) return log('Não há pergaminhos suficientes para juntar.', 'warn');
-    confirmAction('Juntar pergaminhos', 'A fusão não pode ser desfeita.',
+    const total = plan.reduce((sum, f) => sum + f.amount, 0);
+    const seconds = Math.ceil((total * API_GAP_MS) / 1000);
+    const pace = hasGenie() ? '' : ' São ' + total + ' fusões, uma por vez: cerca de ' + (seconds < 60 ? seconds + ' segundos.' : Math.ceil(seconds / 60) + ' minutos.');
+    confirmAction('Juntar pergaminhos', 'A fusão não pode ser desfeita.' + pace,
       plan.map((f) => f.uses + ' ' + SCROLL_NAMES[f.tier] + ' viram ' + f.amount + ' ' + SCROLL_NAMES[f.tier + 1]),
       'Juntar', () => runTask('Fusão', fuseScrolls));
   }

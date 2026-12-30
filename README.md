@@ -23,7 +23,7 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 - Tudo começa desligado, inclusive depois de recarregar a página.
 - **Venda:** nunca vende criatura travada, shiny, selada, despertada, equipada, treinada, no mapa, em time salvo ou na creche. Guarda a melhor de cada espécie. A venda manual mostra a lista antes; a automática só mexe em criaturas obtidas depois de ligada.
 - **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. Tudo ajustável.
-- **Pergaminhos:** juntar exige o Hy'genie, da loja do jogo, e não pode ser desfeito. O uso para se sair um shiny.
+- **Pergaminhos:** juntar não pode ser desfeito. Sem o Hy'genie funciona igual, só que uma fusão por vez, como no inventário. O uso para se sair um shiny.
 - Qualquer erro ou aviso de excesso de pedidos desliga a função. Nenhum pedido é repetido.
 - Se a verificação humana aparecer e for reconhecida, tudo é desligado. O mod nunca responde a ela.
 
