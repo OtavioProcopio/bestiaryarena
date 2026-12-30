@@ -12,11 +12,11 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 | Menu | Função |
 | --- | --- |
 | **Main** | Dados, status, exportar deck, limpar log, restaurar padrões, sair |
-| **Options** | Liga e desliga poção automática, junção de pergaminhos e venda automática; configurações |
-| **Tools** | Melhor time, masterizar criatura, caça a shiny, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
+| **Options** | Liga e desliga poção automática, junção de pergaminhos, venda e creche automáticas; configurações |
+| **Tools** | Melhor time, masterizar criatura, treinar em grupo, rodar stats (dados), melhorar itens, caça a shiny, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
 | **Map** | Ir para o mapa boosted do dia; farmar o boosted com o melhor time; zerar fases |
 
-A barra de ícones embaixo do menu tem as mesmas funções a um clique; os três primeiros são os automáticos e ficam verdes quando ligados. O último abre as **Configurações**, com uma aba para cada parte.
+A barra de ícones embaixo do menu tem as mesmas funções a um clique; os quatro primeiros são os automáticos e ficam verdes quando ligados. O último abre as **Configurações**, com uma aba para cada parte.
 
 **STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
@@ -29,6 +29,7 @@ A barra de ícones embaixo do menu tem as mesmas funções a um clique; os três
 - **Antes de cada batalha** das tarefas automáticas, confere se o mapa e o time na tela são os que ele colocou. Se você mexeu, para sem gastar stamina.
 - **Histórico:** tudo o que foi vendido ou consumido fica em Main > Dados > Histórico.
 - **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. Tudo ajustável.
+- **Dados de stats:** o jogo sempre fica com os genes novos, mesmo piores. Sozinho, o bot só rola repetidas fracas; a principal, só se você escolher e confirmar. Travada, shiny e equipada ficam de fora.
 - **Pergaminhos:** juntar não pode ser desfeito. Sem o Hy'genie funciona igual, só que uma fusão por vez, como no inventário. O uso para se sair um shiny.
 - Qualquer erro ou aviso de excesso de pedidos desliga a função. Nenhum pedido é repetido.
 - Se a verificação humana aparecer e for reconhecida, tudo é desligado. O mod nunca responde a ela.
@@ -62,6 +63,7 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 - Entre os inimigos de um mapa, o jogo sorteia por igual qual cai. As chances de cópia dependem disso.
 - Os pedidos de venda e fusão com o Hy'genie têm o formato usado hoje pelos mods da comunidade.
 - `globalThis.state` traz inventário, creche e times salvos com os nomes documentados. A leitura de criaturas, equipamentos e mapas já foi confirmada no jogo real.
+- Cada gene rolado por um dado sai de 1 a 20 com a mesma chance.
 - Pausar o autoplay deixa a batalha atual terminar.
 - A verificação humana é reconhecível na página.
 
@@ -80,6 +82,16 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 - **Até o máximo** repete treino, cópias e subida de tier na criatura escolhida até o tier 4 no nível 50. Pergunta uma vez, no começo.
 - **Todas em fila** faz o mesmo sempre com a criatura mais perto de evoluir, e pula as que não têm como avançar.
 - **Vender sobras** lista as repetidas fracas demais para o próximo tier.
+
+## Treino em grupo, creche, dados de stats e itens
+
+**Tools > Treinar em grupo** leva o máximo de criaturas que ainda ganham XP. No jogo, cada uma do time recebe a XP inteira. O bot procura o mapa com mais XP somada por stamina em que o time ainda vence, e troca quem chega ao nível máximo. Só entra a melhor de cada espécie.
+
+**Options > Creche automática** confirma cada nível, porque a creche para de dar XP até alguém confirmar. Quem chega ao máximo do tier sai e entra a próxima que não esteja num time (dá para desligar a troca). Funciona junto com as batalhas, mas a troca espera a tarefa atual acabar.
+
+**Tools > Rodar stats** usa os Dice Manipulators de dois jeitos: rola repetidas fracas até ficarem na cor que falta para subir o tier, ou sobe os genes de uma criatura até um valor. Masterizar já usa o primeiro antes de gastar stamina.
+
+**Tools > Melhorar itens** repete suas batalhas em memória com cada item um tier acima e ordena pelo que mais ajuda. Mostra o par que falta, a poeira e onde o item cai. Juntar pede confirmação.
 
 ## Dados e shiny
 

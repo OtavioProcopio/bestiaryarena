@@ -61,6 +61,17 @@ function fakeGame(opts) {
     if (proc === 'inventory.fuseSummonScrolls') { const r = { 1: 4, 2: 3, 3: 2, 4: 2 }[json.rarity]; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -r, ['summonScroll' + (json.rarity + 1)]: 1 } }; }
     if (proc === 'inventory.summonScroll') { summons++; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -1 }, summonedMonster: mon('s' + summons, 2, 10, { shiny: summons === 2 }) }; }
     if (proc === 'inventory.upgradeMonsterTier') data = { nextTier: 4, goldDiff: 0, sacrificedIds: json.sacrificingMonsterIds, questLogDiff: {} };
+    if (proc === 'inventory.forgeEquips') data = { nextEquip: { id: 'novo', gameId: 3, tier: 3, stat: 'ad' }, dustDiff: -100 };
+    if (proc === 'inventory.diceManipulator') {
+      const m = ctx.player.monsters.find((x) => x.id === json.monsterId); const roll = opts.dice || (() => 1 + Math.floor(Math.random() * 20));
+      data = { inventoryDiff: { ['diceManipulator' + json.rarity]: -1 }, manipulatingMonster: { ...m, ...Object.fromEntries(json.manipStats.map((k) => [k, typeof roll === 'number' ? roll : roll()])) } };
+    }
+    if (proc.includes('Daycare')) {
+      const slot = ctx.player.daycareSlots.find((x) => x.id === json.slotId); const m = ctx.player.monsters.find((x) => x.id === slot.monsterId);
+      if (proc === 'inventory.levelUpAtDaycare') data = { nextMonster: { ...m, exp: m.exp + 1 }, updatedSlot: { ...slot, leftAt: Date.now() - (m.exp < 3 ? 61000 : 0) } };
+      if (proc === 'inventory.removeFromDaycare') data = { removedMonster: m, updatedSlot: { id: slot.id }, addedExp: 0 };
+      if (proc === 'inventory.addToDaycare') data = { addedMonster: json.monsterId, slotAddedTo: { id: slot.id, monsterId: json.monsterId, leftAt: Date.now() } };
+    }
     if (proc === 'game.sellMonster') data = { goldValue: 60 };
     return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
   };
@@ -381,6 +392,39 @@ test('configurações: abas numa janela só, valida todas e liga o automático a
   await h.page.locator('.opts nav button', { hasText: 'Poções' }).click(); await h.page.locator('select[name=potionMaxTier]').selectOption('2'); await h.page.locator('input[name=auto-potion]').check();
   await h.click('Salvar'); await h.says('fora do permitido'); assert(await h.page.locator('input[name=sellBelow]').isVisible()); await h.click('Padrão desta aba'); await h.click('Salvar'); await h.says('Poção automática LIGADA');
   assert.equal(await h.page.locator('.tool[aria-pressed=true]').count(), 1); assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).potionMaxTier), 2);
+});
+
+test('grupo: leva a principal de cada espécie que precisa de XP, não as cópias', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('nova1', 1, 10, { exp: 5 }), mon('copia', 1, 6, { exp: 4 }), mon('nova2', 2, 12, { exp: 9 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = []; });
+  await h.menu('Tools', 'Treinar em grupo...'); assert.equal(await h.page.locator('.body .head').textContent(), '2 precisam de XP'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
+  const b = await board(h); assert.deepEqual(b.allies.map((a) => a.databaseId).sort(), ['nova1', 'nova2']); assert.equal((await h.calls()).length, 0); await h.click('STOP');
+}, { teamSeconds: 2 });
+test('creche: sobe todos os níveis prontos e espera quando não está pronta', { player: { flags: 1, daycareSlots: [{ id: '0', monsterId: 'c', leftAt: Date.now() - 61000 }] } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('c', 1, 15, { exp: 1 })]; });
+  await h.menu('Options', 'Creche automática'); await h.says('subiu para o nível 4', 25000); await h.page.waitForTimeout(6000);
+  assert.deepEqual(await h.calls(), Array(3).fill(['inventory.levelUpAtDaycare', { slotId: '0' }])); assert.equal(await h.page.evaluate(() => game.ctx.player.monsters[0].exp), 4);
+});
+test('creche: quem chegou ao máximo sai e entra outra que não faz falta', { player: { daycareSlots: [{ id: '0', monsterId: 'cheia', leftAt: Date.now() }] } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('cheia', 1, 15, { exp: 35 }), mon('noTime', 1, 14, { exp: 30 }), mon('livre', 2, 13, { exp: 9 })]; p.boardConfigs = { r: [{ monsterId: 'noTime' }] }; game.ctx.board.boardConfig = []; });
+  await h.menu('Options', 'Creche automática'); await h.says('entrou para treinar', 15000);
+  assert.deepEqual(await h.calls(), [['inventory.removeFromDaycare', { slotId: '0' }], ['inventory.addToDaycare', { slotId: '0', monsterId: 'livre' }]]);
+});
+const DICE = { stamina1: 0, diceManipulator1: 900, diceManipulator2: 0, diceManipulator3: 0, diceManipulator4: 0, diceManipulator5: 5 };
+test('stats: rola só as repetidas até a cor certa, nunca a principal, a trancada ou a que já serve', { player: { inventory: DICE } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('azul', 1, 12, { exp: 5, tier: 0 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 }), mon('presa', 1, 8, { exp: 5, tier: 0, locked: true })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.body .near').first().click(); assert.equal((await h.calls()).length, 0);
+  await h.click('Rodar'); await h.says('Dados: ', 40000); const ids = new Set((await h.calls()).map((c) => c[1].monsterId)); assert(ids.size && [...ids].every((x) => ['f1', 'f2'].includes(x)), [...ids].join());
+  assert((await h.calls()).length <= 12); assert((await h.calls()).every((c) => c[0] === 'inventory.diceManipulator' && c[1].rarity === 1));
+}, { diceMax: 12 });
+test('stats: numa criatura, usa o dado certo no gene mais baixo e para ao chegar', { dice: 18, player: { inventory: DICE } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1, armor: 2 })]; p.boardConfigs = {}; p.daycareSlots = []; });
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.tabs button, nav button', { hasText: 'Uma criatura' }).last().click(); await h.page.locator('input[name=diceGoal]').fill('86'); await h.click('Rodar até chegar');
+  assert.equal((await h.calls()).length, 0); await h.click('Rodar'); await h.says('foi de 70% para 86% com 1 dado(s)');
+  assert.deepEqual(await h.calls(), [['inventory.diceManipulator', { rarity: 5, manipStats: ['armor'], monsterId: 'main' }]]);
+});
+test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
+  await h.menu('Tools', 'Melhorar itens...'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);
 });
 
 (async () => {
