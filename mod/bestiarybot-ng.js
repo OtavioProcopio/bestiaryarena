@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.6.3';
+  const VERSION = '0.7.0';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -57,6 +57,10 @@
       ['clearChance', 'Só tentar se vencer pelo menos (%)', 60, 10, 100],
       ['clearTries', 'Tentativas por fase', 3, 1, 20],
       ['clearBattles', 'Máximo de batalhas por ativação', 15, 1, 200]
+    ],
+    master: [
+      ['masterChance', 'Só treinar onde vence pelo menos (%)', 85, 10, 100],
+      ['masterBattles', 'Máximo de batalhas por ativação', 60, 1, 1000]
     ],
     team: [
       ['teamSeconds', 'Segundos procurando o melhor time', 40, 1, 600]
@@ -319,7 +323,8 @@
   }
 
   // onlyIds: limita a venda a essas criaturas (usado pela venda automática).
-  function sellable(onlyIds) {
+  // below: limite de genes; as sobras da maestria usam 101, porque o critério delas é outro.
+  function sellable(onlyIds, below = cfg.sellBelow) {
     const p = player();
     if (!p || !Array.isArray(p.monsters)) return [];
     const inUse = inUseIds(p);
@@ -336,7 +341,7 @@
     return p.monsters.filter((m) => {
       const id = String(m.id);
       const genes = genesOf(m);
-      return m.id != null && genes !== null && genes < cfg.sellBelow &&
+      return m.id != null && genes !== null && genes < below &&
         !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened &&
         !(Number(m.tier) >= 5) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
         !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) &&
@@ -347,14 +352,14 @@
   const daycareKnown = () => Array.isArray(player()?.daycareSlots);
 
   // ids: exatamente as criaturas mostradas na prévia (ou as novas, na venda automática).
-  async function sellCreatures(ids, limit, mine) {
+  async function sellCreatures(ids, limit, mine, below) {
     let sold = 0;
     let gold = 0;
     try {
       for (const id of ids) {
         if (sold >= limit) break;
         // As regras são conferidas de novo antes de cada venda.
-        const monster = sellable(new Set([id]))[0];
+        const monster = sellable(new Set([id]), below)[0];
         if (!monster) continue;
         const data = await api('game.sellMonster', monster.id, mine);
         if (data.goldValue == null) throw new Halt('Resposta inesperada na venda. Recarregue o jogo.');
@@ -378,7 +383,7 @@
 
   // ---------- batalha: aperta o Start e a pausa do próprio jogo ----------
 
-  const run = { phase: 'idle', mode: null, control: false, fresh: false, last: null, until: null }; // idle | starting | watching | stopping
+  const run = { phase: 'idle', mode: null, control: false, fresh: false, last: null, until: null, runs: 0 }; // idle | starting | watching | stopping
 
   function battleBlocker(s) {
     if (humanCheckVisible()) return 'Há uma verificação humana na tela. Resolva você mesmo.';
@@ -412,7 +417,7 @@
       if (!window.AutoplayManager.requestControl(OWNER)) return log('Outro mod está controlando o autoplay.', 'bad');
       run.control = true;
     }
-    Object.assign(run, { phase: 'starting', mode: s.mode, fresh: false, last: null });
+    Object.assign(run, { phase: 'starting', mode: s.mode, fresh: false, last: null, runs: 0 });
     run.until = until;
     findStart().click(); // um clique só; nunca é repetido
     const deadline = Date.now() + WAIT_MS;
@@ -451,6 +456,7 @@
   function watchBattle(s) {
     if (run.phase !== 'watching') return;
     if (!s) return stopBattle('Estado do jogo sumiu.');
+    run.runs = Math.max(run.runs, s.runs);
     if (s.mode !== run.mode) return endBattle('Você trocou o modo de jogo. Parei de acompanhar.', 'warn');
     if (s.mode !== 'autoplay') {
       if (s.result === 'initial') run.fresh = true; // o resultado da batalha anterior já saiu da tela
@@ -1413,50 +1419,109 @@
     log(speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.', 'good');
   }
 
-  // Mapas abertos onde vale treinar (mais nível de inimigo por stamina) ou onde a espécie cai.
+  // Mapas abertos onde vale treinar. Com XP faltando, conta o nível dos inimigos por stamina;
+  // se também faltam cópias, os mapas onde a espécie cai vêm antes, para ganhar as duas coisas.
   function trainingRooms(plan) {
     const forExp = plan.expLeft > 0;
     return openRooms().map((room) => {
       const foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false);
       const same = foes.filter((v) => v.gameId === plan.m.gameId).length;
       const levels = foes.reduce((sum, v) => sum + (v.level || 0), 0);
-      return { room, same, value: (forExp ? levels : same) / room.staminaCost };
-    }).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+      return { room, same: plan.missing ? same : 0, value: (forExp ? levels : same) / room.staminaCost };
+    }).filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
   }
 
-  // Procura o melhor mapa em que o time vence com segurança e liga o autoplay até a meta ou o limite de batalhas.
-  async function train(id, status, mine) {
-    const m = player().monsters.find((x) => x.id === id);
-    const plan = m && mastery(m);
-    if (!plan) throw new Halt('Criatura não encontrada.');
-    if (plan.ready || plan.done) throw new Halt(speciesName(m) + ' ' + missingText(plan) + '. Não precisa treinar.');
+  async function findTraining(plan, status, mine) {
+    const { m } = plan;
     const forExp = plan.expLeft > 0;
-    if (inDaycareNow(id) && forExp) throw new Halt(speciesName(m) + ' está na creche. Tire de lá para treinar em batalha.');
+    const name = speciesName(m);
+    if (inDaycareNow(m.id) && forExp) throw new Halt(name + ' está na creche. Tire de lá para treinar em batalha.');
     const rooms = trainingRooms(plan);
-    if (!rooms.length) throw new Halt('Nenhum mapa aberto tem ' + speciesName(m) + ' como inimigo.');
-    const seconds = Math.max(5, Math.round(cfg.teamSeconds / 4));
-    for (const [i, { room }] of rooms.slice(0, 15).entries()) {
+    if (!rooms.length) throw new Halt('Nenhum mapa aberto tem ' + name + ' como inimigo. Use Zerar fases para abrir outros.');
+    let closest = null;
+    for (const [i, { room, same }] of rooms.entries()) {
       doing = 'treino: testando ' + roomName(room.id);
-      status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + Math.min(15, rooms.length) + ')...');
+      status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + rooms.length + ')...');
+      // Mapa onde a espécie cai merece mais tempo de procura: costuma ser o único.
+      const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same || !forExp ? 1 : 4)));
       const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, must: forExp ? m : null });
-      if (!teams.length || teams[0].vitoria < 0.9) continue;
-      const team = teams[0];
-      // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
-      const latest = mastery(player().monsters.find((x) => x.id === id) ?? m);
-      if (forExp ? !latest.expLeft : !latest.missing) throw new Halt(speciesName(m) + ' já chegou na meta: ' + missingText(latest) + '.');
-      gotoRoom(room.id);
-      placeTeam(team, 'autoplay');
-      log('Treino de ' + speciesName(m) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%) para ' + (forExp ? 'ganhar XP' : 'juntar cópias') + '.', 'good');
-      status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
-      if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
-      const before = plan.missing;
-      return startBattle(() => {
-        const now = player()?.monsters.find((x) => x.id === id);
-        const p2 = now && mastery(now);
-        return !p2 || (forExp ? p2.expLeft === 0 : p2.missing < before && p2.missing === 0);
-      });
+      if (!teams.length) continue;
+      if (percentOf(teams[0]) >= cfg.masterChance) return { room, team: teams[0], forExp };
+      if (!closest || teams[0].vitoria > closest.vitoria) closest = { ...teams[0], name: roomName(room.id) };
     }
-    throw new Halt('Não achei mapa em que o time com ' + speciesName(m) + ' vença com segurança.');
+    throw new Halt('Nenhum time vence com segurança para ' + (forExp ? 'treinar ' : 'juntar cópias de ') + name +
+      (closest ? '. O mais perto foi ' + closest.name + ', com ' + percentOf(closest) + '%.' : '.'));
+  }
+
+  const planOf = (id) => { const m = player()?.monsters.find((x) => x.id === id); return m ? mastery(m) : null; };
+
+  async function beginTraining(id, { room, team, forExp }, status, mine) {
+    // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
+    const latest = planOf(id);
+    if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
+    const name = speciesName(latest.m);
+    gotoRoom(room.id);
+    placeTeam(team, 'autoplay');
+    log('Treino de ' + name + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%) para ' + (forExp ? 'ganhar XP' : 'juntar cópias') + '.', 'good');
+    status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
+    doing = 'treino de ' + name + ' em ' + roomName(room.id);
+    if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
+    await startBattle(() => {
+      const now = planOf(id);
+      return !now || (forExp ? now.expLeft === 0 : now.missing === 0);
+    });
+    return true;
+  }
+
+  async function train(id, status, mine) {
+    const plan = planOf(id);
+    if (!plan) throw new Halt('Criatura não encontrada.');
+    if (plan.ready || plan.done) throw new Halt(speciesName(plan.m) + ' ' + missingText(plan) + '. Não precisa treinar.');
+    if (!(await beginTraining(id, await findTraining(plan, status, mine), status, mine))) throw new Halt(speciesName(plan.m) + ' já chegou na meta: ' + missingText(planOf(id)) + '.');
+  }
+
+  // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
+  async function masterFully(id, status, mine) {
+    let battles = 0;
+    let failed = 0;
+    let spot = null; // reaproveita o mapa enquanto a meta for a mesma
+    for (;;) {
+      checkEpoch(mine);
+      const plan = planOf(id);
+      if (!plan) throw new Halt('Criatura não encontrada.');
+      const name = speciesName(plan.m);
+      if (plan.done) return log(name + ' MASTERIZADA: nível ' + plan.level + ', tier ' + plan.tier + '!', 'good');
+      if (plan.ready) {
+        await upgradeTier(id, plan.copies.map((x) => x.id), mine);
+        spot = null;
+        continue;
+      }
+      if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
+      if (!spot || spot.forExp !== plan.expLeft > 0) spot = await findTraining(plan, status, mine);
+      await ensureStamina(spot.room.staminaCost, mine);
+      if (!(await beginTraining(id, spot, status, mine))) continue;
+      if (run.phase === 'idle') throw new Halt('O treino não começou.');
+      for (;;) {
+        await sleep(500);
+        checkEpoch(mine);
+        const s = readState();
+        if (run.phase === 'idle' && s && !sessionActive(s) && !s.fighting) break;
+        if (run.phase === 'watching' && auto.potion && s?.session === 'refilling') await ensureStamina(spot.room.staminaCost, mine);
+      }
+      await sleep(1500);
+      battles += Math.max(1, run.runs);
+      // Uma ativação que não rendeu nenhuma batalha completa é sinal de derrota ou de time recusado.
+      failed = run.runs ? 0 : failed + 1;
+      if (failed >= 3) throw new Halt('O treino parou 3 vezes sem vencer. Confira o time.');
+    }
+  }
+
+  // Repetidas que a criatura principal nunca mais vai poder consumir: raridade abaixo da que ela pede agora.
+  function leftovers(plan) {
+    const sim = engine();
+    const ids = new Set(player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && genesOf(x) !== null &&
+      (plan.tier >= 4 || sim.rarity(genesOf(x)) < plan.rarity)).map((x) => String(x.id)));
+    return sellable(ids, 101);
   }
   const inDaycareNow = (id) => (player()?.daycareSlots || []).some((d) => String(d?.monsterId) === String(id));
 
@@ -1480,12 +1545,26 @@
           x.copies.map((c) => speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes'), 'Consumir ' + ids.length,
           () => runTask('Subir tier', (mine) => upgradeTier(x.m.id, ids, mine)).then(() => openMastery(x.m.id)));
       });
-      const go = make('button', 'btn', 'Treinar', async () => {
+      const say = (text) => { status.textContent = text; };
+      const start = async (name, fn) => {
         const id = pick.value;
-        go.disabled = true;
-        const ok = await runTask('Treinar', (mine) => train(id, (text) => { status.textContent = text; }, mine));
-        go.disabled = false;
-        if (!ok) status.textContent = 'Treino não iniciado. Veja o log.';
+        const ok = await runTask(name, (mine) => fn(id, say, mine));
+        if (!ok) say('Parou. Veja o log.');
+        return ok;
+      };
+      const go = make('button', 'btn', 'Treinar', () => start('Treinar', train));
+      const all = make('button', 'btn', 'Até o máximo', () => {
+        const x = current();
+        confirmAction('Masterizar até o máximo', 'Vou treinar ' + speciesName(x.m) + ', juntar cópias e subir o tier em sequência, até o nível 50. Gasta stamina e CONSOME cópias de ' + speciesName(x.m) + ' sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo ou na creche.',
+          ['Agora: ' + missingText(x), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => start('Masterizar', masterFully).then((ok) => { if (ok) openMastery(x.m.id); }));
+      });
+      const extra = make('button', 'btn', 'Vender sobras', () => {
+        const x = current();
+        const list = leftovers(x);
+        const ids = list.map((c) => String(c.id));
+        confirmAction('Vender sobras', 'Estas ' + speciesName(x.m) + ' não servem mais para subir o tier da principal:',
+          list.map((c) => speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes'), 'Vender ' + ids.length,
+          () => runTask('Venda', (mine) => sellCreatures(ids, ids.length, mine, 101)).then(() => openMastery(x.m.id)));
       });
       const current = () => plans.find((x) => x.m.id === pick.value);
       const show = () => {
@@ -1493,12 +1572,13 @@
         info.textContent = title(x) + ': ' + missingText(x) + '.' + (x.need ? ' Cópias ' + RARITY_NAMES[x.rarity] + 's: ' + x.copies.length + ' de ' + x.need + '.' : '');
         up.disabled = !x.ready;
         go.disabled = x.ready;
+        extra.disabled = !leftovers(x).length;
       };
       pick.addEventListener('change', show);
       list.append(make('div', 'head', 'Mais perto de evoluir'));
       for (const x of plans.slice(0, 12)) list.append(make('button', 'near ' + (x.ready ? 'on' : ''), title(x) + ': ' + missingText(x), () => { pick.value = x.m.id; show(); }));
       const end = make('div', 'end');
-      end.append(up, go);
+      end.append(extra, up, go, all);
       body.append(row, info, list, status, end);
       show();
     });
@@ -1590,6 +1670,7 @@
           ['sellNever', 'Nunca vender'])],
         ['Batalha...', () => openSettings('battle', 'Batalha')],
         ['Zerar fases...', () => openSettings('clear', 'Zerar fases')],
+        ['Masterizar...', () => openSettings('master', 'Masterizar')],
         ['Melhor time...', () => openSettings('team', 'Melhor time', 'Mais tempo acha times melhores.')]
       ]]
     ],

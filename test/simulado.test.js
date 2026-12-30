@@ -328,6 +328,19 @@ test('masterizar: treina com a criatura no time e para ao chegar na meta', {}, a
   const b = await board(h); assert(b.allies.some((a) => a.databaseId === 'slime')); await h.page.evaluate(() => { game.ctx.player.monsters[0].exp = 45; }); await h.says('Meta atingida'); assert.equal((await board(h)).starts, 1);
 }, { teamSeconds: 4 });
 
+test('masterizar até o máximo: treina, junta as cópias, sobe o tier e termina', {}, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => {
+    const p = game.ctx.player; p.monsters[0].exp = 44; let n = 0; // cada batalha vencida dá 1 de XP e uma amarela
+    const old = game.draw; setInterval(() => { const done = game.ctx.board.autoplay.session.completedRuns + game.battles * 0; if (game.ctx.gameTimer.state === 'victory' && n < game.battles) { n = game.battles; game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters.map((m) => (m.id === 'slime' ? { ...m, exp: Math.min(m.exp + 3, m.tier === 4 ? 50 : 45) } : m)), mon('drop' + n, 1, 16.4, { exp: 5 })] }; } if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50);
+  });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Até o máximo'); assert.equal((await board(h)).starts, 0); await h.click('Começar');
+  await h.says('Rat MASTERIZADA: nível 50, tier 4', 45000); const calls = await h.calls(); assert.equal(calls.length, 1); assert.equal(calls[0][1].sacrificingMonsterIds.length, 2); assert(!calls[0][1].sacrificingMonsterIds.includes('trancada'));
+}, { teamSeconds: 1 });
+test('masterizar: vende só as sobras que não servem mais', {}, async (h) => {
+  await useEngine(h); await herd(h); await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Vender sobras');
+  assert.deepEqual(await h.page.locator('.body .list:not(.teams) div').allTextContents(), ['Rat nv 5 - 75% de genes']); await h.click('Vender 1'); await h.says('Vendeu 1'); assert.deepEqual(await h.calls(), [['game.sellMonster', 'roxa']]);
+});
+
 (async () => {
   const browser = await chromium.launch();
   let failed = 0;
