@@ -1,5 +1,10 @@
 # Versões
 
+## 0.21.0
+- Farmar > Poções: pega as recompensas prontas, caça e entrega a task (que dá poção Ultimate e, a partir de 29 entregues, Supreme), pega a próxima e treina em grupo enquanto ela não chega.
+- A tela mostra quanto da stamina gasta volta em poções no seu histórico, e o andamento conta as que caíram.
+- Supreme: novo limite "Supreme que ainda posso usar". Sai só quando não há poção menor, desconta a cada uso e nunca se renova sozinho. "Usar poções até o tipo" agora vai até a Ultimate.
+
 ## 0.20.0
 - Nova organização: "Batalhar para..." com quatro objetivos, Upar, Masterizar, Farmar e Zerar mapas. Cada um abre uma tela com pouca coisa para escolher e o resto em "Mais opções", que vale na hora.
 - Cada objetivo liga sozinho os automáticos de que precisa e devolve como estava no fim ou no STOP.

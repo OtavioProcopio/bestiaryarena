@@ -112,7 +112,8 @@ function refine(spot, mine, before) {
   return later;
 }
 
-export async function trainGroup(status, mine) {
+// enough: hora de parar sem erro, quando quem chamou tem coisa melhor para fazer.
+export async function trainGroup(status, mine, enough = () => false) {
   let later = null; // a conta que roda junto com a batalha
   let again = false; // o mapa rendeu mal: não vale repetir o guardado
   const better = () => { const n = later?.next; if (n) later = null; return n && n.ids.every((id) => planOf(id)?.expLeft && !inDaycareNow(id)) ? n : null; };
@@ -122,7 +123,7 @@ export async function trainGroup(status, mine) {
   let total = 0;
   const levels = () => new Map(player().monsters.map((m) => [m.id, m.exp]));
   try {
-    for (;;) {
+    while (!enough()) {
       const left = cfg.masterBattles - battles;
       if (left <= 0) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido.');
       // Também sobe de tier quem já pode, antes de escolher o time: com o tier novo, volta a ganhar XP.
@@ -132,7 +133,7 @@ export async function trainGroup(status, mine) {
       tellChanges(training, spot.ids);
       training = new Set(spot.ids);
       const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
-      while (missing() === spot.ids.length && battles < cfg.masterBattles) {
+      while (missing() === spot.ids.length && battles < cfg.masterBattles && !enough()) {
         await ensureStamina(spot.room.staminaCost, mine, true);
         const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
         if (gone) { log('Uma criatura do time saiu do deck. Vou procurar outro time.', 'warn'); break; }
@@ -148,7 +149,7 @@ export async function trainGroup(status, mine) {
         // Para quando alguma chega ao nível máximo, para outra entrar no lugar, ou se o mapa novo render bem menos que o previsto.
         const worse = () => { const s = roomStats().get(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
         if (!spot.fresh && !later?.busy) { later = refine(spot, mine, training); spot.fresh = true; }
-        await startBattle(() => missing() < spot.ids.length || worse() || !!later?.next, cfg.masterBattles - battles);
+        await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, cfg.masterBattles - battles);
         if (run.phase === 'idle') throw new Halt('O treino não começou.');
         await sessionEnd(spot.room.staminaCost, mine);
         const fought = tally.fights - before.fights || run.runs;

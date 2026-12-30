@@ -14,6 +14,7 @@ export const SCROLL_NAMES = ['', 'Crude', 'Ordinary', 'Refined', 'Special', 'Exc
 export const DICE_NAMES = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
 export const YES_NO = ['Não', 'Sim'];
 export const POTION_NAMES = ['', 'Mini', 'Strong', 'Great', 'Ultimate', 'Supreme'];
+export const POTION_POINTS = [0, 12, 24, 48, 96]; // a Supreme enche até o máximo e não cai em batalha
 export const MAX_SELL_EXP = 52251; // mesmo limite do Autoseller: acima disso a criatura já foi treinada
 export const GENES = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
 export const GENE_NAMES = { hp: 'vida', ad: 'ataque', ap: 'habilidade', armor: 'armadura', magicResist: 'resist. mágica' };

@@ -59,7 +59,7 @@ export function progressPanel(task, redraw) {
       sum.append(cell);
     }
     const more = [plural(s.potion, 'poção', 'poções'), plural(s.dice, 'dado', 'dados')].filter(Boolean).join(' e ');
-    const got = [plural(s.drops, 'criatura caiu', 'criaturas caíram'), plural(s.sold, 'vendida', 'vendidas')].filter(Boolean).join(', ');
+    const got = [s.potionsGot && plural(s.potionsGot, 'poção caiu', 'poções caíram') + ' (+' + s.potionsPoints + ' de stamina)', plural(s.drops, 'criatura caiu', 'criaturas caíram'), plural(s.sold, 'vendida', 'vendidas')].filter(Boolean).join(', ');
     box.append(sum, make('p', 'off', (more ? 'Gastou ' + more + '. ' : 'Nenhuma poção nem dado gasto. ') + (got ? got + '.' : '')));
   }
   if (task.ended) {

@@ -16,6 +16,7 @@ import { huntSpot, huntTask, taskState } from '../roteiro/caca.js';
 import { learnersNow, trainGroup } from '../treino/grupo.js';
 import { missingText, planOf } from '../treino/maestria.js';
 import { masterFully } from '../treino/treino.js';
+import { farmPotions, potionLeft, potionText, potionsIn } from './estamina.js';
 import { dustSpots, goldSpots } from './mapas.js';
 
 // O que cada um precisa ligado para funcionar sozinho.
@@ -37,11 +38,13 @@ export const FARM = {
   item: { icon: 'equips', name: 'Item', spots: (id) => itemSpots(id), counted: true, odds: true },
   gold: { icon: 'goldpile', name: 'Gold', spots: goldSpots, unit: 'de gold, contando a venda do que cai' },
   poeira: { icon: 'dust', name: 'Poeira', spots: dustSpots, unit: 'de poeira, desencantando os itens e espremendo as amarelas' },
+  pocoes: { icon: 'stamina3', name: 'Poções', spots: () => openRooms().map((room) => ({ room })) },
   task: { icon: 'quest', name: 'Task', spots: () => { const t = taskState(); const spot = t?.gameId && !t.done && huntSpot(t.gameId); return spot ? [spot] : []; } },
   boosted: { icon: 'boosted-map', name: 'Boosted', spots: boostedSpot }
 };
 
 export function farmText({ what, id, amount }) {
+  if (what === 'pocoes') return potionText();
   const [best] = FARM[what].spots(id);
   if (what === 'task' && !best) return taskState()?.done ? 'A task está pronta para entregar. O Roteiro entrega.' : 'Você não tem task de caça que dê para fazer agora.';
   if (!best) return what === 'boosted' ? 'O mapa boosted de hoje não está aberto para você.' : 'Nenhum mapa aberto dá isto hoje.';
@@ -54,6 +57,7 @@ export function farmText({ what, id, amount }) {
 function farming({ what, id, amount }) {
   const name = what === 'criatura' ? speciesName({ gameId: id }) : what === 'item' ? itemTitle(id) : FARM[what].name;
   if (what === 'task') return { name: 'Task de caça', left: () => { const t = taskState(); return t?.gameId ? { text: t.name + ': ' + t.kills + ' de ' + t.need, part: t.kills / t.need } : null; }, run: huntTask };
+  if (what === 'pocoes') return { name: 'Farmar poções', left: potionLeft, run: farmPotions };
   const own = () => (what === 'item' ? player().equips : player().monsters).filter((x) => x.gameId === id).length;
   const start = { own: own(), at: Date.now(), fights: tally.fights };
   // Conta pelo que caiu nas batalhas; a diferença no bestiário serve se o registro falhar.
@@ -130,5 +134,6 @@ export function spent(task) {
   const sum = (key) => list.reduce((n, b) => n + (b[key] || 0), 0);
   const now = task.ended?.count ?? count;
   const diff = (key) => now[key] - task.count[key];
-  return { fights: list.length, wins: sum('w'), stamina: sum('c'), xp: sum('x'), gold: sum('o') + diff('gold'), drops: list.filter((b) => b.d).length, potion: diff('potion'), dice: diff('dice'), sold: diff('sold') };
+  const fell = potionsIn(list);
+  return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list.length, wins: sum('w'), stamina: sum('c'), xp: sum('x'), gold: sum('o') + diff('gold'), drops: list.filter((b) => b.d).length, potion: diff('potion'), dice: diff('dice'), sold: diff('sold') };
 }

@@ -10,12 +10,16 @@ import { gains, quests, receive, setQuest } from './conta.js';
 // Tasks já entregues -> quantos matar. Conta do jogo.
 const killsFor = (rank) => (rank < 3 ? 20 : rank < 8 ? 30 : rank < 16 ? 40 : rank < 29 ? 50 : 60);
 
+// Tipo da poção que a entrega dá, pela mesma conta. A partir de SUPREME_RANK entregues é sempre a Supreme.
+export const SUPREME_RANK = 29;
+const potionFor = (rank) => (rank < 3 ? 1 : rank < 8 ? 2 : rank < 16 ? 3 : rank < SUPREME_RANK ? 4 : 5);
+
 export function taskState() {
   const t = quests().task;
   if (!t) return null;
-  if (!t.gameId) return { points: t.points, rank: t.rank, canStart: t.resetAt <= Date.now(), resetAt: t.resetAt };
+  if (!t.gameId) return { points: t.points, rank: t.rank, potion: potionFor(t.rank), canStart: t.resetAt <= Date.now(), resetAt: t.resetAt };
   const need = killsFor(t.rank);
-  return { gameId: t.gameId, name: speciesName(t), kills: t.killCount || 0, need, done: t.killCount >= need, points: t.points, rank: t.rank, resetAt: t.resetAt };
+  return { gameId: t.gameId, name: speciesName(t), kills: t.killCount || 0, need, done: t.killCount >= need, potion: potionFor(t.rank), points: t.points, rank: t.rank, resetAt: t.resetAt };
 }
 
 // Mapa aberto com mais dessa criatura por stamina, como o jogo sugere.

@@ -31,7 +31,7 @@ function fakeAccount(names) {
   const list = have.map((n, i) => mon('m' + i, n, 14 + i % 6, i % 3, state.utils.expAtLevel(30 + (i % 3) * 5) - (i % 4) * 9000));
   for (let i = 0; i < 18; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
   const rooms = Object.fromEntries(state.utils.ROOMS.slice(0, 45).map((r) => [r.id, { count: 1 }]));
-  state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', gold: 43210, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
+  state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', gold: 43210, questLog: { ...p.questLog, task: { rank: 17, points: 4, gameId: have[0], killCount: 18, resetAt: 0 } }, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
   // Nada a juntar, vender ou confirmar: assim nenhum automático precisa do servidor durante os prints.
   // Batalhas inventadas, para o quadro de andamento não aparecer zerado.
   const sewers = state.utils.ROOMS[0].id;
@@ -65,6 +65,7 @@ async function tour({ page, main }, prefix, shoot) {
     if (file === 'masterizar') await page.locator('.near', { hasText: 'Skeleton' }).click();
     await shoot(prefix + file, name);
     if (file === 'masterizar') { await page.locator('.more summary').click(); await page.locator('.more').evaluate((n) => n.lastChild.scrollIntoView({ block: 'end' })); await page.locator('.body').last().evaluate((n) => { n.scrollTop += 200; }); await shoot(prefix + 'mais-opcoes', name); }
+    if (file === 'farmar') { await page.locator('.tabs button', { hasText: 'Poções' }).click(); await page.waitForTimeout(300); await shoot(prefix + 'pocoes', name); }
     await close(name);
   }
   for (const [file, label, name] of [['automaticos', 'Automáticos', 'Automáticos'], ['roteiro', 'Roteiro', 'Roteiro']]) {

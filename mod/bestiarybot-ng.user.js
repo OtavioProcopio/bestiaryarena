@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.20.0
+// @version      0.21.0
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.20.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.21.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -82,10 +82,10 @@ function ligar() {
   });
 
   // mod/src/nucleo/constantes.js
-  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
+  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.20.0";
+      VERSION = "0.21.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -98,6 +98,7 @@ function ligar() {
       DICE_NAMES = ["", "Common", "Uncommon", "Rare", "Epic", "Legendary"];
       YES_NO = ["Não", "Sim"];
       POTION_NAMES = ["", "Mini", "Strong", "Great", "Ultimate", "Supreme"];
+      POTION_POINTS = [0, 12, 24, 48, 96];
       MAX_SELL_EXP = 52251;
       GENES = ["hp", "ad", "ap", "armor", "magicResist"];
       GENE_NAMES = { hp: "vida", ad: "ataque", ap: "habilidade", armor: "armadura", magicResist: "resist. mágica" };
@@ -265,8 +266,9 @@ function ligar() {
       FIELDS = {
         potion: [
           ["potionBelow", "Beber quando a stamina for menor que", 30, 1, 360],
-          ["potionMaxTier", "Usar poções até o tipo", 3, 1, 5],
+          ["potionMaxTier", "Usar poções até o tipo", 3, 1, 4],
           ["potionKeep", "Guardar de cada tipo", 5, 0, 99999],
+          ["supremeLeft", "Supreme que ainda posso usar", 0, 0, 999],
           ["potionLimit", "Máximo de poções por ativação", 10, 1, 1e3]
         ],
         fuse: [
@@ -1247,7 +1249,7 @@ function ligar() {
   // mod/src/inventario/pocoes.js
   function nextPotion() {
     for (let tier = 1; tier <= cfg.potionMaxTier; tier++) if (stock("stamina" + tier) > cfg.potionKeep) return tier;
-    return null;
+    return cfg.supremeLeft > 0 && stock("stamina" + SUPREME) > 0 ? SUPREME : null;
   }
   async function drinkPotion(mine) {
     const tier = nextPotion();
@@ -1263,8 +1265,13 @@ function ligar() {
       return next;
     });
     count.potion++;
-    act("poção", "Poção " + POTION_NAMES[tier] + " usada" + (data2.pointsRestored ? ": +" + data2.pointsRestored + " de stamina" : "") + ". Restam " + stock("stamina" + tier) + ".");
+    if (tier === SUPREME) {
+      cfg.supremeLeft = Math.max(0, cfg.supremeLeft - 1);
+      saveConfig();
+    }
+    act("poção", "Poção " + POTION_NAMES[tier] + " usada" + (data2.pointsRestored ? ": +" + data2.pointsRestored + " de stamina" : "") + ". Restam " + stock("stamina" + tier) + (tier === SUPREME ? ", e posso usar mais " + cfg.supremeLeft : "") + ".");
   }
+  var SUPREME;
   var init_pocoes = __esm({
     "mod/src/inventario/pocoes.js"() {
       init_erros();
@@ -1274,6 +1281,7 @@ function ligar() {
       init_jogo();
       init_batalhas();
       init_servidor();
+      SUPREME = 5;
     }
   });
 
@@ -2398,7 +2406,7 @@ function ligar() {
     });
     return later;
   }
-  async function trainGroup(status, mine) {
+  async function trainGroup(status, mine, enough = () => false) {
     let later = null;
     let again = false;
     const better = () => {
@@ -2412,7 +2420,7 @@ function ligar() {
     let total = 0;
     const levels = () => new Map(player().monsters.map((m) => [m.id, m.exp]));
     try {
-      for (; ; ) {
+      while (!enough()) {
         const left = cfg.masterBattles - battles;
         if (left <= 0) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido.");
         await ensureRoom(mine);
@@ -2421,7 +2429,7 @@ function ligar() {
         tellChanges(training, spot.ids);
         training = new Set(spot.ids);
         const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
-        while (missing() === spot.ids.length && battles < cfg.masterBattles) {
+        while (missing() === spot.ids.length && battles < cfg.masterBattles && !enough()) {
           await ensureStamina(spot.room.staminaCost, mine, true);
           const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
           if (gone) {
@@ -2445,7 +2453,7 @@ function ligar() {
             later = refine(spot, mine, training);
             spot.fresh = true;
           }
-          await startBattle(() => missing() < spot.ids.length || worse() || !!later?.next, cfg.masterBattles - battles);
+          await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, cfg.masterBattles - battles);
           if (run.phase === "idle") throw new Halt("O treino não começou.");
           await sessionEnd(spot.room.staminaCost, mine);
           const fought = tally.fights - before.fights || run.runs;
@@ -2777,9 +2785,9 @@ function ligar() {
   function taskState() {
     const t = quests().task;
     if (!t) return null;
-    if (!t.gameId) return { points: t.points, rank: t.rank, canStart: t.resetAt <= Date.now(), resetAt: t.resetAt };
+    if (!t.gameId) return { points: t.points, rank: t.rank, potion: potionFor(t.rank), canStart: t.resetAt <= Date.now(), resetAt: t.resetAt };
     const need = killsFor(t.rank);
-    return { gameId: t.gameId, name: speciesName(t), kills: t.killCount || 0, need, done: t.killCount >= need, points: t.points, rank: t.rank, resetAt: t.resetAt };
+    return { gameId: t.gameId, name: speciesName(t), kills: t.killCount || 0, need, done: t.killCount >= need, potion: potionFor(t.rank), points: t.points, rank: t.rank, resetAt: t.resetAt };
   }
   function huntSpot(gameId) {
     return openRooms().map((room) => ({
@@ -2813,7 +2821,7 @@ function ligar() {
     act("recompensa", "Task de " + task.name + " entregue em " + roomName(spot.room.id) + "!" + (got ? " Ganhou " + got + "." : ""));
     if (taskState()?.canStart) await newTask(mine);
   }
-  var killsFor;
+  var killsFor, SUPREME_RANK, potionFor;
   var init_caca = __esm({
     "mod/src/roteiro/caca.js"() {
       init_farmar();
@@ -2824,6 +2832,8 @@ function ligar() {
       init_servidor();
       init_conta();
       killsFor = (rank) => rank < 3 ? 20 : rank < 8 ? 30 : rank < 16 ? 40 : rank < 29 ? 50 : 60;
+      SUPREME_RANK = 29;
+      potionFor = (rank) => rank < 3 ? 1 : rank < 8 ? 2 : rank < 16 ? 3 : rank < SUPREME_RANK ? 4 : 5;
     }
   });
 
@@ -3890,11 +3900,101 @@ function ligar() {
     }
   });
 
+  // mod/src/objetivos/estamina.js
+  function potionsIn(list) {
+    let amount = 0;
+    let points = 0;
+    let spent2 = 0;
+    for (const b of list) {
+      spent2 += b.c || 0;
+      for (const [key, tier, n] of b.i || []) if (key === "stamina") {
+        amount += n;
+        points += (POTION_POINTS[tier] || 0) * n;
+      }
+    }
+    return { amount, points, share: spent2 ? Math.round(100 * points / spent2) : 0 };
+  }
+  function potionText() {
+    const share = data.batalhas.length >= ENOUGH ? potionsIn(data.batalhas).share + "% no seu histórico" : "uns " + WIKI_SHARE + "%, segundo a wiki";
+    const all = "Qualquer mapa devolve em poções a mesma parte da stamina gasta (" + share + "). O que rende a mais são as tasks de caça.";
+    const t = taskState();
+    if (!t) return all + " Você ainda não tem as tasks: elas ficam na Loja de melhorias, por gold.";
+    const missing = SUPREME_RANK - t.rank;
+    const prize = " Cada uma dá 1 poção " + POTION_NAMES[t.potion] + (missing > 0 ? "; com mais " + missing + " entregue(s), passa a dar Supreme." : ".");
+    const spot = t.gameId && huntSpot(t.gameId);
+    const now = !t.gameId ? t.canStart ? "pegar uma task nova" : "treinar até a próxima task, em " + inTime(t.resetAt) : t.done ? "entregar a task de " + t.name : spot ? "caçar " + t.name + " (" + t.kills + " de " + t.need + ") em " + roomName(spot.room.id) : "treinar: nenhum mapa aberto tem " + t.name + ", a sua task";
+    return all + prize + " Agora: " + now + ".";
+  }
+  function potionLeft() {
+    const t = taskState();
+    if (t?.gameId) return { text: "Task de " + t.name + ": " + t.kills + " de " + t.need + ", vale 1 poção " + POTION_NAMES[t.potion], part: t.kills / t.need };
+    return t ? { text: t.canStart ? "Pegando a próxima task" : "Próxima task em " + inTime(t.resetAt) } : null;
+  }
+  async function farmPotions(status, mine) {
+    const from = tally.fights;
+    const fought = () => tally.fights - from;
+    const over = () => fought() >= cfg.masterBattles;
+    const tooHard2 = /* @__PURE__ */ new Set();
+    const huntable = () => {
+      const t = taskState();
+      return t?.gameId && !t.done && !tooHard2.has(t.gameId) && huntSpot(t.gameId) ? t : null;
+    };
+    while (!over()) {
+      checkEpoch(mine);
+      if (readyRewards().length) {
+        status("Pegando as recompensas prontas.");
+        await claimAll(mine);
+      }
+      const task = huntable();
+      if (task) {
+        const before = tally.fights;
+        try {
+          await huntTask(status, mine);
+        } catch (error) {
+          checkEpoch(mine);
+          if (!(error instanceof Halt) || tally.fights > before) throw error;
+          tooHard2.add(task.gameId);
+          log("Task de " + task.name + ": " + error.message + " Sigo treinando.", "warn");
+        }
+        continue;
+      }
+      const enough = () => over() || readyRewards().length > 0 || !!huntable();
+      if (learnersNow().length) await trainGroup(status, mine, enough);
+      else await farmBest({ spots: goldSpots(), done: enough, what: "farmar enquanto a task não chega", status, mine });
+      await sleep(500);
+    }
+    log("Farm de poções terminado em " + fought() + " batalha(s).", "good");
+  }
+  var WIKI_SHARE, ENOUGH, inTime;
+  var init_estamina = __esm({
+    "mod/src/objetivos/estamina.js"() {
+      init_farmar();
+      init_batalhas();
+      init_config();
+      init_constantes();
+      init_erros();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+      init_caca();
+      init_recompensas();
+      init_grupo();
+      init_mapas();
+      WIKI_SHARE = 60;
+      ENOUGH = 50;
+      inTime = (at) => {
+        const min = Math.max(1, Math.ceil((at - Date.now()) / 6e4));
+        return min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + min % 60 + " min" : "");
+      };
+    }
+  });
+
   // mod/src/objetivos/objetivos.js
   function setHelper(key, on) {
     cfg.goalOff = [...skipped().filter((k) => k !== key), ...on ? [] : [key]].join(",");
   }
   function farmText({ what, id, amount }) {
+    if (what === "pocoes") return potionText();
     const [best] = FARM[what].spots(id);
     if (what === "task" && !best) return taskState()?.done ? "A task está pronta para entregar. O Roteiro entrega." : "Você não tem task de caça que dê para fazer agora.";
     if (!best) return what === "boosted" ? "O mapa boosted de hoje não está aberto para você." : "Nenhum mapa aberto dá isto hoje.";
@@ -3915,6 +4015,7 @@ function ligar() {
       const t = taskState();
       return t?.gameId ? { text: t.name + ": " + t.kills + " de " + t.need, part: t.kills / t.need } : null;
     }, run: huntTask };
+    if (what === "pocoes") return { name: "Farmar poções", left: potionLeft, run: farmPotions };
     const own = () => (what === "item" ? player().equips : player().monsters).filter((x) => x.gameId === id).length;
     const start = { own: own(), at: Date.now(), fights: tally.fights };
     const got = () => Math.max(own() - start.own, what === "criatura" ? data.batalhas.filter((b) => b.t >= start.at && b.d?.g === id).length : 0);
@@ -4007,7 +4108,8 @@ function ligar() {
     const sum = (key) => list.reduce((n, b) => n + (b[key] || 0), 0);
     const now = task.ended?.count ?? count;
     const diff = (key) => now[key] - task.count[key];
-    return { fights: list.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
+    const fell = potionsIn(list);
+    return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
   }
   var NEEDS, skipped, helpers, itemTitle, boostedSpot, FARM, keepOnStop;
   var init_objetivos = __esm({
@@ -4029,6 +4131,7 @@ function ligar() {
       init_grupo();
       init_maestria();
       init_treino();
+      init_estamina();
       init_mapas();
       NEEDS = {
         upar: ["potion", "sell", "evolve", "fuse", "care"],
@@ -4055,6 +4158,7 @@ function ligar() {
         item: { icon: "equips", name: "Item", spots: (id) => itemSpots(id), counted: true, odds: true },
         gold: { icon: "goldpile", name: "Gold", spots: goldSpots, unit: "de gold, contando a venda do que cai" },
         poeira: { icon: "dust", name: "Poeira", spots: dustSpots, unit: "de poeira, desencantando os itens e espremendo as amarelas" },
+        pocoes: { icon: "stamina3", name: "Poções", spots: () => openRooms().map((room) => ({ room })) },
         task: { icon: "quest", name: "Task", spots: () => {
           const t = taskState();
           const spot = t?.gameId && !t.done && huntSpot(t.gameId);
@@ -4114,7 +4218,7 @@ function ligar() {
         sum.append(cell);
       }
       const more = [plural(s.potion, "poção", "poções"), plural(s.dice, "dado", "dados")].filter(Boolean).join(" e ");
-      const got = [plural(s.drops, "criatura caiu", "criaturas caíram"), plural(s.sold, "vendida", "vendidas")].filter(Boolean).join(", ");
+      const got = [s.potionsGot && plural(s.potionsGot, "poção caiu", "poções caíram") + " (+" + s.potionsPoints + " de stamina)", plural(s.drops, "criatura caiu", "criaturas caíram"), plural(s.sold, "vendida", "vendidas")].filter(Boolean).join(", ");
       box.append(sum, make("p", "off", (more ? "Gastou " + more + ". " : "Nenhuma poção nem dado gasto. ") + (got ? got + "." : "")));
     }
     if (task.ended) {
@@ -4690,14 +4794,14 @@ function ligar() {
       GOALS2 = [
         ["upar", "creature", "Upar", "Mais XP para várias"],
         ["masterizar", "star-tier-4", "Masterizar", "Uma criatura até o máximo"],
-        ["farmar", "goldpile", "Farmar", "Criatura, item, gold ou poeira"],
+        ["farmar", "goldpile", "Farmar", "Criatura, item, gold ou poção"],
         ["zerar", "map", "Zerar mapas", "Vencer as fases que faltam"]
       ];
       HELP = { potion: "Beber poção", sell: "Vender as fracas", evolve: "Subir tier e consumir cópias", fuse: "Juntar pergaminhos", care: "Cuidar da creche" };
       MORE = {
-        upar: ["masterBattles", "masterChance"],
+        upar: ["masterBattles", "masterChance", "supremeLeft"],
         masterizar: ["masterBattles", "masterChance", "copyChance", "diceMax", "diceCopyTier"],
-        farmar: ["masterBattles", "copyChance"],
+        farmar: ["masterBattles", "copyChance", "supremeLeft"],
         zerar: ["clearBattles", "clearChance", "clearTries"]
       };
       SETTINGS = { upar: "master", masterizar: "master", farmar: "battle", zerar: "clear" };
@@ -5973,7 +6077,7 @@ function ligar() {
         id: "task",
         icon: "quest",
         title: "Task: " + task.name + " " + task.kills + "/" + task.need,
-        why: spot ? "Melhor mapa: " + roomName(spot.room.id) + ", cerca de " + big(Math.ceil(left / spot.each) * spot.room.staminaCost) + " de stamina. Dá marca de caça, XP e poção" + (quests().xmas ? ", e tokens de Natal" : "") + "." : "Nenhum mapa aberto tem essa criatura.",
+        why: spot ? "Melhor mapa: " + roomName(spot.room.id) + ", cerca de " + big(Math.ceil(left / spot.each) * spot.room.staminaCost) + " de stamina. Dá marca de caça, XP e 1 poção " + POTION_NAMES[task.potion] + (quests().xmas ? ", e tokens de Natal" : "") + "." : "Nenhum mapa aberto tem essa criatura.",
         ...spot ? { action: { label: "Caçar", long: true, run: (mine, status) => huntTask(status, mine) } } : {}
       });
     }

@@ -33,6 +33,18 @@ A lista mostra quem ainda ganha XP e em que ordem entra no time. É só clicar e
 
 Escolha o que buscar. Para criatura e item, diga quantos: o bot para sozinho quando conseguir. O quadro mostra o melhor mapa e a stamina média.
 
+### Poções de stamina
+
+![Farmar poções](tutorial/pocoes.jpg)
+
+Todo mapa devolve em poções a mesma parte da stamina gasta, então não existe mapa melhor para isso. O que rende a mais são as recompensas. Em **Poções**, o bot:
+
+1. pega o que está pronto: nível, concha diária e quests;
+2. caça a sua task, entrega e já pega a próxima. A poção da entrega melhora com o número de tasks: Mini, Strong (3), Great (8), Ultimate (16) e **Supreme a partir de 29**. Vem uma task nova a cada 6 horas;
+3. enquanto a próxima não chega, treina em grupo, para a stamina virar XP em vez de ficar parada no máximo.
+
+A poção Supreme nunca é usada sem você liberar. Em **Mais opções**, **Supreme que ainda posso usar** diz quantas; cada uso desconta uma, e no zero ele para de usar.
+
 ## 5. Zerar mapas
 
 ![Zerar mapas](tutorial/zerar.jpg)

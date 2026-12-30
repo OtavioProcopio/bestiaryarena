@@ -34,6 +34,10 @@ test('poção automática: menores primeiro, guarda o estoque e respeita o alvo'
 test('poção automática para no limite', { stamina: 0 }, async (h) => {
   await h.auto('potion'); await h.says('Limite de poções', 12000); assert.equal((await h.calls()).length, 2);
 }, { potionLimit: 2, potionBelow: 300 });
+test('poções: a Supreme só sai quando não há outra e só quantas foram liberadas', { player: { inventory: { stamina1: 1, stamina5: 9 } } }, async (h) => {
+  await h.auto('potion'); await h.says('Sem poções dentro', 20000); assert.deepEqual((await h.calls()).map((c) => c[1].rarity), [1, 5, 5]); await h.says('posso usar mais 0');
+  assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).supremeLeft), 0);
+}, { potionBelow: 300, potionKeep: 0, supremeLeft: 2 });
 test('juntar pergaminhos: 13 Crude viram 3, e a soma vira 1 Refined', {}, async (h) => {
   await h.menu('Juntar pergaminhos...'); assert.equal((await h.calls()).length, 0); await h.click('Juntar'); await h.says('em 1 Refined');
   assert.deepEqual((await h.calls()).map((c) => c[1].fusedAmount), [3, 1]);

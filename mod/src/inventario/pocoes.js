@@ -1,15 +1,17 @@
 // Poções de stamina.
 import { Halt } from '../nucleo/erros.js';
-import { cfg } from '../nucleo/config.js';
+import { cfg, saveConfig } from '../nucleo/config.js';
 import { POTION_GAP_MS, POTION_NAMES } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
 import { applyInventory, stock, updatePlayer } from '../nucleo/jogo.js';
 import { act } from '../historico/batalhas.js';
 import { api } from '../nucleo/servidor.js';
 
+const SUPREME = 5;
+// As menores primeiro. A Supreme só sai quando não há outra, e só quantas você liberou.
 export function nextPotion() {
   for (let tier = 1; tier <= cfg.potionMaxTier; tier++) if (stock('stamina' + tier) > cfg.potionKeep) return tier;
-  return null;
+  return cfg.supremeLeft > 0 && stock('stamina' + SUPREME) > 0 ? SUPREME : null;
 }
 
 export async function drinkPotion(mine) {
@@ -26,5 +28,6 @@ export async function drinkPotion(mine) {
     return next;
   });
   count.potion++;
-  act('poção', 'Poção ' + POTION_NAMES[tier] + ' usada' + (data.pointsRestored ? ': +' + data.pointsRestored + ' de stamina' : '') + '. Restam ' + stock('stamina' + tier) + '.');
+  if (tier === SUPREME) { cfg.supremeLeft = Math.max(0, cfg.supremeLeft - 1); saveConfig(); }
+  act('poção', 'Poção ' + POTION_NAMES[tier] + ' usada' + (data.pointsRestored ? ': +' + data.pointsRestored + ' de stamina' : '') + '. Restam ' + stock('stamina' + tier) + (tier === SUPREME ? ', e posso usar mais ' + cfg.supremeLeft : '') + '.');
 }

@@ -17,13 +17,13 @@ import { masteryList, title } from '../treino/maestria.js';
 export const GOALS = [
   ['upar', 'creature', 'Upar', 'Mais XP para várias'],
   ['masterizar', 'star-tier-4', 'Masterizar', 'Uma criatura até o máximo'],
-  ['farmar', 'goldpile', 'Farmar', 'Criatura, item, gold ou poeira'],
+  ['farmar', 'goldpile', 'Farmar', 'Criatura, item, gold ou poção'],
   ['zerar', 'map', 'Zerar mapas', 'Vencer as fases que faltam']
 ];
 const HELP = { potion: 'Beber poção', sell: 'Vender as fracas', evolve: 'Subir tier e consumir cópias', fuse: 'Juntar pergaminhos', care: 'Cuidar da creche' };
 const MORE = {
-  upar: ['masterBattles', 'masterChance'], masterizar: ['masterBattles', 'masterChance', 'copyChance', 'diceMax', 'diceCopyTier'],
-  farmar: ['masterBattles', 'copyChance'], zerar: ['clearBattles', 'clearChance', 'clearTries']
+  upar: ['masterBattles', 'masterChance', 'supremeLeft'], masterizar: ['masterBattles', 'masterChance', 'copyChance', 'diceMax', 'diceCopyTier'],
+  farmar: ['masterBattles', 'copyChance', 'supremeLeft'], zerar: ['clearBattles', 'clearChance', 'clearTries']
 };
 const SETTINGS = { upar: 'master', masterizar: 'master', farmar: 'battle', zerar: 'clear' };
 

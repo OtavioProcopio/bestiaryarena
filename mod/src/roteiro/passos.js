@@ -1,5 +1,5 @@
 // Roteiro: olha a conta inteira e diz o que vale mais a pena fazer agora, em ordem.
-import { GENE_NAMES } from '../nucleo/constantes.js';
+import { GENE_NAMES, POTION_NAMES } from '../nucleo/constantes.js';
 import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips } from '../inventario/itens.js';
 import { bodiesMissing, copyTiers } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
@@ -64,7 +64,7 @@ export function nextSteps() {
   if (task?.gameId && !task.done) {
     const spot = huntSpot(task.gameId);
     const left = task.need - task.kills;
-    add(80, { id: 'task', icon: 'quest', title: 'Task: ' + task.name + ' ' + task.kills + '/' + task.need, why: spot ? 'Melhor mapa: ' + roomName(spot.room.id) + ', cerca de ' + big(Math.ceil(left / spot.each) * spot.room.staminaCost) + ' de stamina. Dá marca de caça, XP e poção' + (quests().xmas ? ', e tokens de Natal' : '') + '.' : 'Nenhum mapa aberto tem essa criatura.',
+    add(80, { id: 'task', icon: 'quest', title: 'Task: ' + task.name + ' ' + task.kills + '/' + task.need, why: spot ? 'Melhor mapa: ' + roomName(spot.room.id) + ', cerca de ' + big(Math.ceil(left / spot.each) * spot.room.staminaCost) + ' de stamina. Dá marca de caça, XP e 1 poção ' + POTION_NAMES[task.potion] + (quests().xmas ? ', e tokens de Natal' : '') + '.' : 'Nenhum mapa aberto tem essa criatura.',
       ...(spot ? { action: { label: 'Caçar', long: true, run: (mine, status) => huntTask(status, mine) } } : {}) });
   }
 

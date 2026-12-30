@@ -7,8 +7,9 @@ const PHONE = innerWidth <= 640; // no celular começa recolhido, embaixo, para 
 export const FIELDS = {
   potion: [
     ['potionBelow', 'Beber quando a stamina for menor que', 30, 1, 360],
-    ['potionMaxTier', 'Usar poções até o tipo', 3, 1, 5],
+    ['potionMaxTier', 'Usar poções até o tipo', 3, 1, 4],
     ['potionKeep', 'Guardar de cada tipo', 5, 0, 99999],
+    ['supremeLeft', 'Supreme que ainda posso usar', 0, 0, 999],
     ['potionLimit', 'Máximo de poções por ativação', 10, 1, 1000]
   ],
   fuse: [

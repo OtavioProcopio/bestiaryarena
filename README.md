@@ -15,7 +15,7 @@ A janela pergunta uma coisa só: **batalhar para quê?**
 | --- | --- |
 | **Upar** | Leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo |
 | **Masterizar** | Leva uma criatura até o tier 4 no nível 50: treina, junta as cópias, sobe o tier e repete |
-| **Farmar** | Busca uma criatura, um item, gold, poeira, a task de caça ou o mapa boosted |
+| **Farmar** | Busca uma criatura, um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted |
 | **Zerar mapas** | Acha um time para cada fase que falta e luta nela |
 
 Cada objetivo liga sozinho os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. Você pode desmarcar qualquer um antes de começar. Enquanto roda, a mesma janela mostra o que está fazendo, o que falta e o que gastou.
@@ -24,7 +24,7 @@ O que não é batalha fica nos menus **Criaturas**, **Itens** e **Bot**, e em qu
 
 **STOP** interrompe o objetivo e pausa o autoplay. Ficam ligados só os automáticos que você já tinha ligado; outro STOP desliga tudo. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
-> **Confirmado no jogo real em 30/12/2026:** upar em grupo, treinar uma criatura, subir o tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos. **Farmar por gold, poeira e item e a caça a shiny** passaram apenas em testes com página e servidor falsos.
+> **Confirmado no jogo real em 30/12/2026:** upar em grupo, treinar uma criatura, subir o tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos. **Farmar por gold, poeira, item e poções e a caça a shiny** passaram apenas em testes com página e servidor falsos.
 
 ## Proteções
 
@@ -35,7 +35,7 @@ O que não é batalha fica nos menus **Criaturas**, **Itens** e **Bot**, e em qu
 - **Antes de cada batalha** das tarefas automáticas, confere se o mapa e o time na tela são os que ele colocou. Se você mexeu, para sem gastar stamina.
 - **Histórico:** tudo o que o bot gastou, vendeu, consumiu ou ganhou fica em Histórico.
 - **Dois aparelhos:** antes de gastar criatura ou item, confere a conta no servidor e não toca no que mudou no outro aparelho. Use o bot num aparelho por vez.
-- **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. Tudo ajustável.
+- **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. A Supreme só é usada na quantidade que você liberar. Tudo ajustável.
 - **Dados de stats:** o jogo sempre fica com os genes novos, mesmo piores. Sozinho, o bot só rola repetidas fracas; a principal, só se você escolher e confirmar. Travada, shiny e equipada ficam de fora.
 - **Pergaminhos:** juntar não pode ser desfeito. Sem o Hy'genie funciona igual, só que uma fusão por vez, como no inventário. O uso para se sair um shiny.
 - Qualquer erro ou aviso de excesso de pedidos desliga a função. Nenhum pedido é repetido.
@@ -80,6 +80,7 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 - **Upar:** cada criatura do time recebe a XP inteira. Vale o mapa com mais XP somada por stamina em que o time ainda vence. Quem está treinando continua até o nível máximo.
 - **Masterizar:** treina primeiro, de preferência onde ela cai. No nível máximo do tier, caça o que faltar. Os dados ficam por último: só rolam quando as repetidas guardadas bastam para fechar a cor pedida e a conta média cabe no limite.
 - **Farmar:** ordena os mapas pelo que rende mais por stamina e luta no primeiro em que um time vence. Gold e poeira são estimativas, que melhoram com o seu histórico.
+- **Farmar poções:** as batalhas devolvem poção na proporção da stamina gasta, igual em qualquer mapa. Por isso ele prioriza as recompensas: task de caça, nível, concha e quests, e treina entre uma task e outra.
 - **Zerar mapas:** pula as fases em que o time vence menos de 60% na simulação e tenta até 3 vezes. Raids e mapas de vários andares ficam de fora.
 - **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora; se algo mudou, a conta é refeita com a batalha rodando.
 - **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, espremer amarelas sem uso e vender o que menos serve de cópia. A melhor de cada espécie nunca sai.
