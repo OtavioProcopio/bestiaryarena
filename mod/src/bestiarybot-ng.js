@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.6.1';
+  const VERSION = '0.6.2';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -1245,8 +1245,8 @@
   // ---------- fases ----------
 
   const openRooms = () => (globalThis.state.utils.ROOMS || []).filter((room) => {
-    if (room.type !== 'single' || room.raid || room.hidden || !(room.staminaCost > 0)) return false;
-    try { return room.isUnlocked(player()) === true; } catch (_) { return false; }
+    if (room.type !== 'single' || room.raid || !(room.staminaCost > 0)) return false;
+    try { return !room.hidden?.(player()) && room.isUnlocked(player()) === true; } catch (_) { return false; }
   });
   const roomName = (id) => globalThis.state.utils.ROOM_NAME?.[id] ?? id;
   const pendingRooms = () => openRooms().filter((room) => !player().rooms?.[room.id]);
@@ -1438,6 +1438,9 @@
       const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, must: forExp ? m : null });
       if (!teams.length || teams[0].vitoria < 0.9) continue;
       const team = teams[0];
+      // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
+      const latest = mastery(player().monsters.find((x) => x.id === id) ?? m);
+      if (forExp ? !latest.expLeft : !latest.missing) throw new Halt(speciesName(m) + ' já chegou na meta: ' + missingText(latest) + '.');
       gotoRoom(room.id);
       placeTeam(team, 'autoplay');
       log('Treino de ' + speciesName(m) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%) para ' + (forExp ? 'ganhar XP' : 'juntar cópias') + '.', 'good');

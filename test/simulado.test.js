@@ -249,8 +249,8 @@ async function useEngine(h, foeWins) {
   await h.page.evaluate((foeWins) => {
     const u = state.utils;
     u.expToCurrentLevel = (exp) => Math.min(50, exp); u.expAtLevel = (l) => l;
-    u.ROOMS = ['r', 'boo', 'fim'].map((id, i) => ({ id, type: 'single', staminaCost: 3, isUnlocked: (p) => !i || !!p.rooms[['r', 'boo'][i - 1]] }));
-    u.ROOMS.push({ id: 'raid', type: 'single', raid: true, staminaCost: 1, isUnlocked: () => true }); u.ROOM_NAME.fim = 'Final';
+    u.ROOMS = ['r', 'boo', 'fim'].map((id, i) => ({ id, type: 'single', staminaCost: 3, hidden: i ? () => false : undefined, isUnlocked: (p) => !i || !!p.rooms[['r', 'boo'][i - 1]] }));
+    u.ROOMS.push({ id: 'dlc', type: 'single', staminaCost: 1, hidden: () => true, isUnlocked: () => true }, { id: 'raid', type: 'single', raid: true, staminaCost: 1, isUnlocked: () => true }); u.ROOM_NAME.fim = 'Final';
     game.ctx.player.rooms = {};
     u.getBoardMonstersFromRoomId = () => [{ gameId: 1, tileIndex: 10, level: 5, villain: true, equip: null }];
     class Base { constructor(o) { this.o = o; this.tickEngine={ t: 0, _advanceTick: () => { if (++this.tickEngine.t >= this.end()) this.done(this.wins() ? 'nonVillains' : 'villains'); }, getCurrentTick: () => this.tickEngine.t }; this.grid = { actors: [] }; } }
