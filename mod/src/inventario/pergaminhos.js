@@ -75,20 +75,22 @@ export async function useScrolls(mine) {
   }
 }
 
-export const shinyScrolls = () => {
-  let total = 0;
-  for (let tier = 1; tier <= cfg.shinyTier; tier++) total += stock('summonScroll' + tier);
-  return total;
-};
+// Só o Exceptional pode dar shiny: é o único em que o próprio jogo mostra "1% de chance de ser shiny".
+export const SHINY_TIER = 5;
+export const shinyScrolls = () => stock('summonScroll' + SHINY_TIER);
+// Quantos Exceptional daria para ter juntando todo o resto.
+export function shinyAfterFusing() {
+  let made = 0;
+  for (let tier = 1; tier < SHINY_TIER; tier++) made = Math.floor((stock('summonScroll' + tier) + made) / FUSE_RATIO[tier]);
+  return shinyScrolls() + made;
+}
 export async function huntShiny(mine) {
   let used = 0;
-  for (let tier = 1; tier <= cfg.shinyTier; tier++) {
-    while (stock('summonScroll' + tier)) {
-      if (used >= cfg.shinyMax) return log('Limite de ' + cfg.shinyMax + ' pergaminhos atingido, sem shiny.', 'warn');
-      used++;
-      const monster = await summon(tier, SCROLL_NAMES[tier] + ' (' + used + 'º)', mine);
-      if (monster.shiny) return log('SHINY ENCONTRADO: ' + speciesName(monster) + ', no ' + used + 'º pergaminho!', 'good');
-    }
+  while (shinyScrolls()) {
+    if (used >= cfg.shinyMax) return log('Limite de ' + cfg.shinyMax + ' pergaminhos atingido, sem shiny.', 'warn');
+    used++;
+    const monster = await summon(SHINY_TIER, SCROLL_NAMES[SHINY_TIER] + ' (' + used + 'º)', mine);
+    if (monster.shiny) return log('SHINY ENCONTRADO: ' + speciesName(monster) + ', no ' + used + 'º pergaminho!', 'good');
   }
-  log('Acabaram os pergaminhos: ' + used + ' usado(s), sem shiny desta vez.', 'warn');
+  log('Acabaram os Exceptional: ' + used + ' usado(s), sem shiny desta vez.', 'warn');
 }

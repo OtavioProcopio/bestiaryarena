@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.13.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.13.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.13.0";
+      VERSION = "0.13.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -253,7 +253,6 @@
           ["protectGenes", "Nunca vender nem consumir com genes a partir de (%)", 90, 50, 101]
         ],
         shiny: [
-          ["shinyTier", "Gastar pergaminhos até o tier", 3, 1, 5],
           ["shinyMax", "Máximo de pergaminhos por ativação", 50, 1, 500]
         ],
         battle: [
@@ -283,7 +282,7 @@
           ["teamSeconds", "Segundos procurando o melhor time", 40, 1, 600]
         ]
       };
-      CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+      CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
       defaults = { sellNever: "", scrollWanted: "", left: 80, top: 80, rolled: 0, startBest: 1, startAuto: 1, startGoal: "velocidade" };
       for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
       cfg = loadConfig();
@@ -1978,19 +1977,22 @@
       }
     }
   }
+  function shinyAfterFusing() {
+    let made = 0;
+    for (let tier = 1; tier < SHINY_TIER; tier++) made = Math.floor((stock("summonScroll" + tier) + made) / FUSE_RATIO[tier]);
+    return shinyScrolls() + made;
+  }
   async function huntShiny(mine) {
     let used = 0;
-    for (let tier = 1; tier <= cfg.shinyTier; tier++) {
-      while (stock("summonScroll" + tier)) {
-        if (used >= cfg.shinyMax) return log("Limite de " + cfg.shinyMax + " pergaminhos atingido, sem shiny.", "warn");
-        used++;
-        const monster = await summon(tier, SCROLL_NAMES[tier] + " (" + used + "º)", mine);
-        if (monster.shiny) return log("SHINY ENCONTRADO: " + speciesName(monster) + ", no " + used + "º pergaminho!", "good");
-      }
+    while (shinyScrolls()) {
+      if (used >= cfg.shinyMax) return log("Limite de " + cfg.shinyMax + " pergaminhos atingido, sem shiny.", "warn");
+      used++;
+      const monster = await summon(SHINY_TIER, SCROLL_NAMES[SHINY_TIER] + " (" + used + "º)", mine);
+      if (monster.shiny) return log("SHINY ENCONTRADO: " + speciesName(monster) + ", no " + used + "º pergaminho!", "good");
     }
-    log("Acabaram os pergaminhos: " + used + " usado(s), sem shiny desta vez.", "warn");
+    log("Acabaram os Exceptional: " + used + " usado(s), sem shiny desta vez.", "warn");
   }
-  var hasGenie, shinyScrolls;
+  var hasGenie, SHINY_TIER, shinyScrolls;
   var init_pergaminhos = __esm({
     "mod/src/inventario/pergaminhos.js"() {
       init_erros();
@@ -2002,11 +2004,8 @@
       init_registro();
       init_servidor();
       hasGenie = () => hasFlag("genie");
-      shinyScrolls = () => {
-        let total = 0;
-        for (let tier = 1; tier <= cfg.shinyTier; tier++) total += stock("summonScroll" + tier);
-        return total;
-      };
+      SHINY_TIER = 5;
+      shinyScrolls = () => stock("summonScroll" + SHINY_TIER);
     }
   });
 
@@ -3035,7 +3034,7 @@
       init_registro();
       SECTIONS = [
         ["potion", "stamina3", "Poções", "Usa primeiro as menores.", null, "potion"],
-        ["fuse", "summonscroll3", "Juntar pergaminhos", "Quem quer shiny não deve juntar: cada pergaminho tem 1% de chance, seja qual for o tipo.", null, "fuse"],
+        ["fuse", "summonscroll3", "Juntar pergaminhos", "Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).", null, "fuse"],
         ["scroll", "summonscroll1", "Usar pergaminhos", "Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.", ["scrollWanted", "Parar se sair"], "open"],
         ["sell", "goldpile", "Venda", "Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada e guarda as cópias úteis de quem ainda não está no tier 4.", ["sellNever", "Nunca vender"], "sell"],
         ["battle", "autoplay", "Batalha", null],
@@ -3043,7 +3042,7 @@
         ["master", "star-tier-4", "Masterizar", "A evolução automática sobe o tier de quem já está no nível máximo e usa dados nas repetidas, mesmo com batalha rodando. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.", null, "evolve"],
         ["dice", "mini-dicemanipulator", "Dados", "Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal."],
         ["care", "daycare", "Creche", "Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.", null, "care"],
-        ["shiny", "shiny-star", "Caça a shiny", "Gasta do menor para o maior e para no primeiro shiny."],
+        ["shiny", "shiny-star", "Caça a shiny", "Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro."],
         ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."]
       ];
     }
@@ -3365,7 +3364,8 @@
       have.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? "Você tem " + mine.length + " shiny. O bot nunca vende nem consome." : "Você ainda não tem shiny.");
       const scrolls = shinyScrolls();
       const chance = 1 - (1 - SHINY.scroll) ** scrolls;
-      const best = make("p", "", "Pergaminho é o melhor caminho: 1 em 100 cada, seja qual for o tipo. Você tem " + scrolls + " até o tipo " + SCROLL_NAMES[cfg.shinyTier] + ": " + pct(chance) + " de sair pelo menos um. Juntar pergaminhos diminui essa chance.");
+      const more = shinyAfterFusing();
+      const best = make("p", "", "Só o pergaminho Exceptional (amarelo) pode dar shiny: 1 em 100 cada. Você tem " + scrolls + (scrolls ? ": " + pct(chance) + " de sair pelo menos um." : ".") + (more > scrolls ? " Juntando os outros, daria " + more + "." : " Junte os outros até chegar nele."));
       const row = make("label", "row", "Procurar uma espécie");
       const pick = make("select", "pick");
       for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) {
@@ -3385,21 +3385,19 @@
       pick.addEventListener("change", show);
       const won = data.batalhas.filter((b) => b.d);
       const luck = make("p", "off", "Até agora: " + won.length + " drops e " + data.eventos.filter((e) => e.tipo === "pergaminho").length + " pergaminhos guardados, " + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === "pergaminho" && e.s).length) + " shiny. Raids dão 1 em 10 mil.");
-      const go = button("btn", "mini-summonscroll-shiny", "Usar pergaminhos até sair", askShiny);
+      const go = button("btn", "mini-summonscroll-shiny", "Usar Exceptional até sair", askShiny);
       go.disabled = !scrolls;
       const end = make("div", "end");
-      end.append(button("btn", "upgrades", "Configurar", () => openSettings("shiny")), go);
+      end.append(button("btn", "summonscroll3", "Juntar", askFuse), button("btn", "upgrades", "Configurar", () => openSettings("shiny")), go);
       body.append(have, best, row, hero, luck, end);
       show();
     });
   }
   function askShiny() {
-    const lines = [];
-    for (let tier = 1; tier <= cfg.shinyTier; tier++) if (stock("summonScroll" + tier)) lines.push(stock("summonScroll" + tier) + " " + SCROLL_NAMES[tier]);
     const total = Math.min(shinyScrolls(), cfg.shinyMax);
-    if (!total) return log("Você não tem pergaminhos até o tipo " + SCROLL_NAMES[cfg.shinyTier] + ".", "warn");
+    if (!total) return log("Você não tem pergaminho Exceptional. Junte os outros antes.", "warn");
     const room = bestiary();
-    confirmAction("Caça a shiny", "Usar até " + total + " pergaminhos, do menor para o maior, parando no primeiro shiny? A chance total é de " + pct(1 - (1 - SHINY.scroll) ** total) + ". Pergaminho usado não volta." + (room && room.size - room.have < total ? " Só há " + (room.size - room.have) + " vagas no bestiário; paro quando encher." : ""), lines, "Usar", () => runQuick("Caça a shiny", huntShiny));
+    confirmAction("Caça a shiny", "Usar até " + total + " pergaminhos Exceptional, parando no primeiro shiny? A chance total é de " + pct(1 - (1 - SHINY.scroll) ** total) + ". Pergaminho usado não volta." + (room && room.size - room.have < total ? " Só há " + (room.size - room.have) + " vagas no bestiário; paro quando encher." : ""), [], "Usar", () => runQuick("Caça a shiny", huntShiny));
   }
   var init_shiny = __esm({
     "mod/src/janelas/shiny.js"() {
@@ -3408,8 +3406,8 @@
       init_pergaminhos();
       init_base();
       init_configuracoes();
+      init_confirmacoes();
       init_config();
-      init_constantes();
       init_formato();
       init_jogo();
       init_registro();

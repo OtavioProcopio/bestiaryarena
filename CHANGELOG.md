@@ -1,5 +1,8 @@
 # Versões
 
+## 0.13.1
+- Caça a shiny usa só pergaminho Exceptional, o único que pode dar shiny. As versões anteriores gastavam os tipos baixos, com base numa leitura errada da wiki.
+
 ## 0.13.0
 - Iniciar batalha abre uma janela com as escolhas: melhor time ou o time do mapa, autoplay ou uma batalha só, objetivo e limite de batalhas. Elas ficam guardadas.
 - Com o melhor time, só luta se a chance passar do mínimo (60%, em Configurar, Batalha). Em mapa já calculado, a procura leva 10 segundos.

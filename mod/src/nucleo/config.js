@@ -28,7 +28,6 @@ export const FIELDS = {
     ['protectGenes', 'Nunca vender nem consumir com genes a partir de (%)', 90, 50, 101]
   ],
   shiny: [
-    ['shinyTier', 'Gastar pergaminhos até o tier', 3, 1, 5],
     ['shinyMax', 'Máximo de pergaminhos por ativação', 50, 1, 500]
   ],
   battle: [
@@ -59,7 +58,7 @@ export const FIELDS = {
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
 export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80, rolled: 0, startBest: 1, startAuto: 1, startGoal: 'velocidade' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 

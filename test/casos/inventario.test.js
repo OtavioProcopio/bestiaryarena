@@ -59,12 +59,16 @@ for (const [name, opts, text] of [['429', { status: 429 }, 'mais devagar'], ['re
     await h.menu('Options', 'Poção automática'); await h.says(text); await h.says('desligada'); await h.page.waitForTimeout(4000); assert.equal((await h.calls()).length, 1);
   });
 }
-test('shiny: caça do menor para o maior e para no primeiro', {}, async (h) => {
-  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); await h.page.getByText('Você tem 1 shiny').waitFor(); await h.page.getByText('Você tem 15 até o tipo Refined: 14%').waitFor();
-  await h.click('Usar pergaminhos até sair'); assert.equal((await h.calls()).length, 0); await h.click('Usar'); await h.says('SHINY ENCONTRADO'); await h.page.waitForTimeout(2000); assert.deepEqual((await h.calls()).map((c) => c[1].rarity), [1, 1]);
+const EXC = { stamina1: 7, summonScroll1: 48, summonScroll5: 3 };
+test('shiny: usa só Exceptional e para no primeiro', { player: { inventory: EXC } }, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); await h.page.getByText('Você tem 1 shiny').waitFor(); await h.page.getByText('Você tem 3: 3% de sair pelo menos um. Juntando os outros, daria 4.').waitFor();
+  await h.click('Usar Exceptional até sair'); assert.equal((await h.calls()).length, 0); await h.click('Usar'); await h.says('SHINY ENCONTRADO'); await h.page.waitForTimeout(2000); assert.deepEqual((await h.calls()).map((c) => c[1].rarity), [5, 5]);
 });
-test('shiny: não gasta pergaminho com o bestiário cheio', { player: { monsterContainerTierGold: -3, monsterContainerTierCoin: 0 } }, async (h) => {
-  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); await h.click('Usar pergaminhos até sair'); await h.click('Usar'); await h.says('Bestiário cheio'); assert.equal((await h.calls()).length, 0);
+test('shiny: sem Exceptional, não gasta os outros', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); assert(await h.page.locator('.btn', { hasText: 'Usar Exceptional' }).isDisabled());
+});
+test('shiny: não gasta pergaminho com o bestiário cheio', { player: { inventory: EXC, monsterContainerTierGold: -3, monsterContainerTierCoin: 0 } }, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); await h.click('Usar Exceptional até sair'); await h.click('Usar'); await h.says('Bestiário cheio'); assert.equal((await h.calls()).length, 0);
 });
 test('creche: sobe todos os níveis prontos e espera quando não está pronta', { player: { flags: 1, daycareSlots: [{ id: '0', monsterId: 'c', leftAt: Date.now() - 61000 }] } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('c', 1, 15, { exp: 1 })]; });

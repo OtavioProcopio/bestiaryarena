@@ -111,7 +111,7 @@ Subir tier, juntar itens, rodar dados, vender e usar pergaminhos funcionam na ho
 
 **Main > Dados** guarda cada batalha que terminar com o bot aberto: XP e gold por stamina de cada mapa, genes que caíram contra o esperado, melhores drops e histórico. Fica só no seu navegador (últimas 2.000 batalhas) e dá para exportar em CSV. O treino usa esses números para escolher o mapa.
 
-**Tools > Caça a shiny** usa pergaminhos do menor para o maior até sair um. São as melhores chances: 1 em 100 por pergaminho, de qualquer tipo, contra 1 em 100 mil por drop de batalha e 1 em 10 mil em raid. Por isso, juntar pergaminhos diminui a chance de shiny. Fontes: [wiki](https://bestiaryarena.wiki.gg/wiki/Shiny) e código do jogo.
+**Tools > Caça a shiny** usa pergaminhos Exceptional (amarelos) até sair um: 1 em 100 cada. É o único tipo em que o jogo mostra chance de shiny, então vale juntar os outros. Em batalha é 1 em 100 mil drops, e em raid 1 em 10 mil. Fontes: descrição do item e código do jogo, e [wiki](https://bestiaryarena.wiki.gg/wiki/Shiny).
 
 ## Teste no sandbox
 
