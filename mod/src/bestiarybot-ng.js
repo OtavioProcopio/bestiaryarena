@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.8.2';
+  const VERSION = '0.8.3';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -1556,11 +1556,20 @@
     return false;
   }
 
-  async function ensureStamina(cost, mine) {
-    for (;;) {
+  // wait: sem poção automática, espera a stamina voltar sozinha em vez de encerrar a tarefa.
+  async function ensureStamina(cost, mine, wait = false) {
+    for (let told = false; ;) {
       const now = readStamina();
       if (now === null) throw new Halt('Não consegui ler a stamina.');
       if (now >= cost + cfg.battleReserve) return;
+      if (wait && !auto.potion) {
+        if (!told) log('Stamina ' + now + ' de ' + (cost + cfg.battleReserve) + '. Espero voltar e continuo sozinho.', 'warn');
+        told = true;
+        doing = 'esperando stamina (' + now + ' de ' + (cost + cfg.battleReserve) + ')';
+        await sleep(1000);
+        checkEpoch(mine);
+        continue;
+      }
       if (!auto.potion) throw new Halt('Stamina insuficiente (' + now + '). Com a Poção automática ligada, eu continuo.');
       if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt('Stamina insuficiente e o limite de poções acabou.');
       await drinkPotion(mine);
@@ -1805,7 +1814,7 @@
           continue;
         }
       }
-      await ensureStamina(spot.room.staminaCost, mine);
+      await ensureStamina(spot.room.staminaCost, mine, true);
       if (!(await beginTraining(plan.m.id, spot, status, mine))) continue;
       if (run.phase === 'idle') throw new Halt('O treino não começou.');
       for (;;) {

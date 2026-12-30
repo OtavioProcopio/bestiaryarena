@@ -371,6 +371,11 @@ test('fila: sobe a que está pronta e pula a que não tem como avançar', {}, as
   await h.menu('Tools', 'Masterizar criatura...'); await h.click('Todas em fila'); assert.equal((await h.calls()).length, 0); await h.click('Começar'); await h.says('subiu para o tier 4'); await h.says('Pulei Bear: Nenhum mapa aberto dá Bear', 30000);
   assert.deepEqual((await h.calls())[0][1].sacrificingMonsterIds, ['am1', 'am2']); await h.click('STOP');
 }, { teamSeconds: 1, masterBattles: 1 });
+test('fila: sem stamina, espera voltar e continua sozinha', { stamina: 2 }, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters = game.ctx.player.monsters.filter((m) => m.id === 'slime'); game.ctx.player.monsters[0].exp = 40; });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.click('Até o máximo'); await h.click('Começar'); await h.says('Stamina 2 de 3', 15000); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
+  await h.page.evaluate(() => { game.stamina = 30; game.draw(); }); await h.says('Autoplay iniciado'); assert.equal((await board(h)).starts, 1); await h.click('STOP');
+}, { teamSeconds: 1 });
 test('configurações: abas numa janela só, valida todas e liga o automático ao salvar', {}, async (h) => {
   await h.page.locator('.tool[aria-label="Configurações"]').click(); await h.page.locator('.opts nav button', { hasText: 'Venda' }).click(); await h.page.locator('input[name=sellBelow]').fill('0');
   await h.page.locator('.opts nav button', { hasText: 'Poções' }).click(); await h.page.locator('select[name=potionMaxTier]').selectOption('2'); await h.page.locator('input[name=auto-potion]').check();
