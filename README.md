@@ -99,6 +99,8 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 A **venda automática** guarda as cópias úteis de quem ainda não está no tier 4 e vende as novas de quem já está (dá para desligar em Venda).
 
+**Tools > Vender criaturas** também lista as sobras de espécies que já chegaram ao tier 4, e deixa de fora as cópias úteis das outras.
+
 Subir tier, juntar itens, rodar dados, vender e usar pergaminhos funcionam na hora, mesmo com um treino rodando. Os automáticos também, menos entre escolher o time e começar a luta.
 
 ## Dados e shiny

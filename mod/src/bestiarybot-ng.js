@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.10.1';
+  const VERSION = '0.10.2';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -1155,7 +1155,7 @@
     for (const plan of plans) {
       if (plan.tier >= 4) continue;
       for (const c of plan.copies) keep.add(String(c.id));
-      if (roomy && !plan.expLeft && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
+      if ((plan.tier || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
     }
     return { keep, mastered };
   }
@@ -1525,7 +1525,9 @@
   }
 
   function askSell() {
-    const found = sellable().sort((a, b) => genesOf(a) - genesOf(b)).slice(0, cfg.sellLimit);
+    const { keep, mastered } = herdNeeds();
+    const found = [...new Set([...sellable().filter((m) => !keep.has(String(m.id))), ...(cfg.sellMastered ? sellable(null, 101).filter((m) => mastered.has(m.gameId)) : [])])]
+      .sort((a, b) => genesOf(a) - genesOf(b)).slice(0, cfg.sellLimit);
     if (!found.length) return log('Nenhuma criatura se encaixa nas regras de venda.', 'warn');
     const ids = found.map((m) => String(m.id));
     confirmAction(
@@ -1533,7 +1535,7 @@
       'Confira a lista. Só estas serão vendidas.' + (daycareKnown() ? '' : ' ATENÇÃO: não consegui conferir quais estão na creche.'),
       found.map((m) => creatureLine(m, speciesName(m) + ' - ' + genesOf(m) + '% de genes')),
       'Vender ' + ids.length,
-      () => runQuick('Venda', (mine) => sellCreatures(ids, ids.length, mine))
+      () => runQuick('Venda', (mine) => sellCreatures(ids, ids.length, mine, 101))
     );
   }
 
@@ -1780,7 +1782,8 @@
       const now = readStamina();
       if (now === null) throw new Halt('Não consegui ler a stamina.');
       if (now >= cost + cfg.battleReserve) return;
-      if (wait && !auto.potion) {
+      // Sem poção para beber (desligada, no limite ou acabou), quem pode esperar espera a stamina voltar.
+      if (wait && !(auto.potion && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
         if (!told) log('Stamina ' + now + ' de ' + (cost + cfg.battleReserve) + '. Espero voltar e continuo sozinho.', 'warn');
         told = true;
         doing = 'esperando stamina (' + now + ' de ' + (cost + cfg.battleReserve) + ')';

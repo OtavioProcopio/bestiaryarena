@@ -181,7 +181,7 @@ test('configuração valida, salva e volta após recarregar o mod', {}, async (h
   await h.menu('Options', 'Configurar', 'Venda...'); const f = h.page.locator('input[name=sellBelow]');
   await f.fill('500'); await h.click('Salvar'); await h.says('fora do permitido'); await f.fill('12'); await h.click('Salvar'); await h.says('salva');
   await h.load(); await h.menu('Tools', 'Vender criaturas...'); assert.equal(await h.page.locator('.body .list div').count(), 1);
-});
+}, { sellMastered: 0 });
 test('mapa boosted e status', {}, async (h) => {
   await h.menu('Map', 'Ir para o mapa boosted'); await h.says('Boosted'); await h.menu('Main', 'Status');
   const t = await h.page.locator('.body .list').textContent(); for (const x of ['Teste', 'Stamina: 100', 'Mapa: Boosted', '7 / 9 / 0']) assert(t.includes(x), x + ' em ' + t);
@@ -451,6 +451,13 @@ test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio'
   await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 37) m.push(mon('x' + m.length, 2, 10)); });
   await h.menu('Options', 'Abrir pergaminhos (Exceptional)'); await h.says('Pergaminho Exceptional: Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);
 });
+test('venda manual: lista as sobras de espécie no tier 4 e deixa as cópias úteis', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('sobra', 1, 14, { exp: 5, tier: 0 }), mon('presa', 1, 9, { exp: 5, tier: 0, locked: true }), mon('urso', 2, 15, { exp: 10, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.menu('Tools', 'Vender criaturas...'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Bear - 25% de genes', 'Rat - 70% de genes']); await h.click('Vender 2'); await h.says('Vendeu 2');
+}, { sellBelow: 60, protectGenes: 90 });
+test('grupo: no limite de poções, espera a stamina em vez de parar', { stamina: 0, player: { inventory: { stamina1: 9 } } }, async (h) => {
+  await useEngine(h); await herd(h); await h.menu('Options', 'Poção automática'); await h.page.waitForFunction(() => game.stamina > 0); await h.page.evaluate(() => { game.stamina = 0; game.draw(); }); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); await h.says('Espero voltar', 15000);
+}, { teamSeconds: 1, potionLimit: 1, potionBelow: 5 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
   await h.menu('Tools', 'Melhorar itens...'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);
