@@ -341,6 +341,43 @@ test('masterizar: vende só as sobras que não servem mais', {}, async (h) => {
   assert.deepEqual(await h.page.locator('.body .list:not(.teams) div').allTextContents(), ['Rat nv 5 - 75% de genes']); await h.click('Vender 1'); await h.says('Vendeu 1'); assert.deepEqual(await h.calls(), [['game.sellMonster', 'roxa']]);
 });
 
+test('dados: guarda cada batalha uma vez só, com o drop, e mostra por mapa', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.board.serverResults = { seed: 7, rewardScreen: { victory: true, roomId: 'r', floor: 0, gameTicks: 90, expReward: 3000, loot: { goldAmount: 60, droppedItems: [] }, monsterDrop: { gameId: 1, genes: { hp: 15, ad: 15, ap: 15, armor: 15, magicResist: 14 }, shiny: true } } }; game.ctx.board.gameStarted = true; });
+  const saved = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng-dados'))?.batalhas ?? []);
+  await h.page.waitForTimeout(1500); assert.equal((await saved()).length, 0); // ainda lutando: não adianta o resultado
+  await h.page.evaluate(() => { game.ctx.board.openRewards = true; }); await h.says('SHINY! Caiu Rat shiny 74%'); await h.load(); await h.page.waitForTimeout(2500);
+  const list = await saved(); assert.equal(list.length, 1); assert.deepEqual([list[0].m, list[0].x, list[0].o, list[0].c, list[0].d], ['r', 3000, 60, 3, { g: 1, q: 74, s: 1 }]);
+  await h.menu('Main', 'Dados...'); const t = await h.page.locator('td').allTextContents(); assert.deepEqual(t, ['Sewers', '1', '100%', '1.000', '20', '1']);
+  await h.page.locator('.tabs button', { hasText: 'Genes' }).click(); await h.page.getByText('Rat 74% SHINY').waitFor(); assert.equal((await h.calls()).length, 0);
+});
+test('shiny: caça do menor para o maior e para no primeiro', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); await h.page.getByText('Você tem 1 shiny').waitFor(); await h.page.getByText('Você tem 15 até o tipo Refined: 14%').waitFor();
+  await h.click('Usar pergaminhos até sair'); assert.equal((await h.calls()).length, 0); await h.click('Usar'); await h.says('SHINY ENCONTRADO'); await h.page.waitForTimeout(2000); assert.deepEqual((await h.calls()).map((c) => c[1].rarity), [1, 1]);
+});
+test('shiny: não gasta pergaminho com o bestiário cheio', { player: { monsterContainerTierGold: -3, monsterContainerTierCoin: 0 } }, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Caça a shiny...'); await h.click('Usar pergaminhos até sair'); await h.click('Usar'); await h.says('Bestiário cheio'); assert.equal((await h.calls()).length, 0);
+});
+test('proteção: genes altos e cópia melhor que a principal nunca saem', {}, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters.push(mon('rara', 1, 18.4, { exp: 5 }), mon('melhor', 1, 17.4, { exp: 5 })); p.monsters.find((m) => m.id === 'slime').tier = 4; p.monsters.find((m) => m.id === 'slime').exp = 49; });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Vender sobras');
+  assert.deepEqual(await h.page.locator('.body .list:not(.teams) div').allTextContents(), ['Rat nv 5 - 81% de genes', 'Rat nv 5 - 75% de genes']);
+});
+test('proteção: para sem gastar stamina se o time mudar antes da batalha', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const send = state.board.send; state.board.send = (e) => { send(e); if (e.type === 'autoSetupBoard') { go.disabled = true; setTimeout(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'ruim' }]; go.disabled = false; }, 600); } }; });
+  await h.menu('Map', 'Zerar fases...'); await h.click('Começar'); await h.says('mudou antes da batalha', 15000); const b = await board(h); assert.deepEqual([b.starts, b.stamina], [0, 100]);
+}, { teamSeconds: 1 });
+test('fila: sobe a que está pronta e pula a que não tem como avançar', {}, async (h) => {
+  await useEngine(h); await herd(h); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 50; });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.click('Todas em fila'); assert.equal((await h.calls()).length, 0); await h.click('Começar'); await h.says('subiu para o tier 4'); await h.says('Pulei Bear: Nenhum mapa aberto dá Bear', 30000);
+  assert.deepEqual((await h.calls())[0][1].sacrificingMonsterIds, ['am1', 'am2']); await h.click('STOP');
+}, { teamSeconds: 1, masterBattles: 1 });
+test('configurações: abas numa janela só, valida todas e liga o automático ao salvar', {}, async (h) => {
+  await h.page.locator('.tool[aria-label="Configurações"]').click(); await h.page.locator('.opts nav button', { hasText: 'Venda' }).click(); await h.page.locator('input[name=sellBelow]').fill('0');
+  await h.page.locator('.opts nav button', { hasText: 'Poções' }).click(); await h.page.locator('select[name=potionMaxTier]').selectOption('2'); await h.page.locator('input[name=auto-potion]').check();
+  await h.click('Salvar'); await h.says('fora do permitido'); assert(await h.page.locator('input[name=sellBelow]').isVisible()); await h.click('Padrão desta aba'); await h.click('Salvar'); await h.says('Poção automática LIGADA');
+  assert.equal(await h.page.locator('.tool[aria-pressed=true]').count(), 1); assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).potionMaxTier), 2);
+});
+
 (async () => {
   const browser = await chromium.launch();
   let failed = 0;

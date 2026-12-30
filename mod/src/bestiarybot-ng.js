@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.7.0';
+  const VERSION = '0.8.0';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -31,22 +31,27 @@
   const FIELDS = {
     potion: [
       ['potionBelow', 'Beber quando a stamina for menor que', 30, 1, 360],
-      ['potionMaxTier', 'Usar poções até o tier (1 a 5)', 3, 1, 5],
+      ['potionMaxTier', 'Usar poções até o tipo', 3, 1, 5],
       ['potionKeep', 'Guardar de cada tipo', 5, 0, 99999],
       ['potionLimit', 'Máximo de poções por ativação', 10, 1, 1000]
     ],
     fuse: [
-      ['fuseMaxTier', 'Juntar até criar o tier (2 a 5)', 5, 2, 5],
+      ['fuseMaxTier', 'Juntar até criar o tipo', 5, 2, 5],
       ['fuseKeep', 'Guardar de cada tipo', 0, 0, 99999]
     ],
     scroll: [
-      ['scrollTier', 'Tier do pergaminho (1 a 5)', 1, 1, 5],
+      ['scrollTier', 'Tipo do pergaminho', 1, 1, 5],
       ['scrollCount', 'Quantos usar', 5, 1, 500]
     ],
     sell: [
       ['sellBelow', 'Vender com genes abaixo de (%)', 50, 1, 100],
       ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
-      ['sellLimit', 'Máximo de vendas por ativação', 50, 1, 1000]
+      ['sellLimit', 'Máximo de vendas por ativação', 50, 1, 1000],
+      ['protectGenes', 'Nunca vender nem consumir com genes a partir de (%)', 90, 50, 101]
+    ],
+    shiny: [
+      ['shinyTier', 'Gastar pergaminhos até o tier', 3, 1, 5],
+      ['shinyMax', 'Máximo de pergaminhos por ativação', 50, 1, 500]
     ],
     battle: [
       ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
@@ -65,6 +70,8 @@
       ['teamSeconds', 'Segundos procurando o melhor time', 40, 1, 600]
     ]
   };
+  // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
+  const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES };
   const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80 };
   for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
@@ -145,9 +152,144 @@
   const GENES = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
   const genesOf = (m) => (GENES.every((g) => Number.isFinite(m[g])) ? GENES.reduce((sum, g) => sum + m[g], 0) : null);
 
+  const rarityOf = (genes) => (genes >= 80 ? 5 : genes >= 70 ? 4 : genes >= 60 ? 3 : genes >= 50 ? 2 : genes >= 40 ? 1 : 0);
+  // Vagas do bestiário (conta do próprio jogo). null = não deu para saber.
+  function bestiary() {
+    const p = player();
+    const size = 40 + 10 * (p?.monsterContainerTierGold + p?.monsterContainerTierCoin);
+    return Array.isArray(p?.monsters) && Number.isFinite(size) ? { have: p.monsters.length, size, full: p.monsters.length >= size } : null;
+  }
+
+  // ---------- dados: tudo fica só no navegador ----------
+
+  const DATA_KEY = STORE_KEY + '-dados';
+  const MAX_BATTLES = 2000;
+  const MAX_EVENTS = 500;
+  const data = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DATA_KEY));
+      if (Array.isArray(saved?.batalhas) && Array.isArray(saved?.eventos)) return { batalhas: saved.batalhas, eventos: saved.eventos };
+    } catch (_) { /* ilegível: começa do zero */ }
+    return { batalhas: [], eventos: [] };
+  })();
+  function saveData() {
+    data.batalhas = data.batalhas.slice(-MAX_BATTLES);
+    data.eventos = data.eventos.slice(-MAX_EVENTS);
+    const write = () => localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    try { write(); } catch (_) {
+      data.batalhas = data.batalhas.slice(-Math.ceil(data.batalhas.length / 2)); // sem espaço: solta as mais antigas
+      try { write(); } catch (_) { /* fica só na memória */ }
+    }
+  }
+  // Tudo o que sai do bestiário (vendido ou consumido) e o que sai de pergaminho fica registrado.
+  function noteEvent(tipo, m) {
+    data.eventos.push({ t: Date.now(), tipo, g: m.gameId, q: genesOf(m), n: globalThis.state.utils.expToCurrentLevel?.(m.exp) ?? null, s: m.shiny ? 1 : 0 });
+    saveData();
+  }
+
+  let pending = null; // batalha em curso: só entra nos dados depois de terminar
+  function recordBattle() {
+    const board = contextOf('board');
+    if (!board || board.mode === 'sandbox') { pending = null; return; }
+    const res = board.serverResults;
+    const screen = res?.rewardScreen;
+    if (screen?.roomId && res.seed !== undefined && res.seed !== pending?.seed && res.seed !== data.batalhas[data.batalhas.length - 1]?.k) {
+      if (pending && board.mode === 'autoplay') commitBattle(); // a seguinte já começou
+      const room = globalThis.state.utils.ROOMS.find((x) => x.id === screen.roomId);
+      pending = { seed: res.seed, screen, cost: Number(room?.floorRules?.[screen.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0, boosted: contextOf('daily')?.boostedMap?.roomId === screen.roomId };
+    }
+    const ended = board.openRewards === true || ['victory', 'defeat'].includes(contextOf('gameTimer')?.state) || (!board.gameStarted && board.mode === 'autoplay');
+    if (pending && ended) commitBattle();
+  }
+  function commitBattle() {
+    const { seed, screen, cost, boosted } = pending;
+    pending = null;
+    const drop = screen.victory && screen.monsterDrop ? screen.monsterDrop : null;
+    const genes = drop?.genes ? genesOf(drop.genes) : null;
+    data.batalhas.push({
+      k: seed, t: Date.now(), m: screen.roomId, f: screen.floor ?? 0, b: boosted ? 1 : 0, w: screen.victory ? 1 : 0, tk: screen.gameTicks ?? null, c: cost,
+      x: screen.expReward || 0, o: screen.loot?.goldAmount || 0,
+      ...(drop && { d: { g: drop.gameId, q: genes, s: drop.shiny ? 1 : 0 } }),
+      ...(screen.loot?.droppedItems?.length && { i: screen.loot.droppedItems.map((x) => [x.tooltipKey ?? '?', x.rarityLevel ?? 0, x.amount ?? 1]) })
+    });
+    saveData();
+    if (drop) {
+      const name = speciesName(drop);
+      if (drop.shiny) log('SHINY! Caiu ' + name + ' shiny ' + (genes ?? '?') + '% em ' + roomName(screen.roomId) + '!', 'good');
+      else if (genes >= 70) log('Caiu ' + name + ' ' + RARITY_NAMES[rarityOf(genes)] + ' (' + genes + '%).', 'good');
+    }
+    if (screen.monsterContainerIsFull) log('Bestiário cheio: as criaturas novas estão se perdendo. Venda ou use algumas.', 'bad');
+    if (windows.data) windows.data.redraw?.();
+  }
+
+  // Resumo por mapa. O boosted fica separado, porque lá as recompensas são outras.
+  function roomStats() {
+    const map = new Map();
+    for (const b of data.batalhas) {
+      const key = b.m + (b.b ? '*' : '');
+      const s = map.get(key) || { id: b.m, boosted: !!b.b, n: 0, wins: 0, xp: 0, gold: 0, stamina: 0, drops: 0 };
+      s.n++; s.wins += b.w; s.xp += b.x; s.gold += b.o; s.stamina += b.c; s.drops += b.d ? 1 : 0;
+      map.set(key, s);
+    }
+    return map;
+  }
+
+  // ---------- chances ----------
+
+  // Genes de um drop: 5 dados de 20. Em cada um valem dois lançamentos e fica o menor, menos em N deles.
+  // N é 5 no boosted; fora dele, 1 a 5 conforme o nível do inimigo passa de 30, 35, 40, 45 e 50.
+  // Fonte: código do jogo e lógica do servidor documentada pela comunidade.
+  const geneTables = [];
+  function geneOdds(level, boosted) {
+    const best = boosted ? 5 : level < 30 ? 0 : Math.min(5, Math.floor((level - 30) / 5) + 1);
+    if (geneTables[best]) return geneTables[best];
+    let sum = [1];
+    for (let n = 0; n < 5; n++) {
+      const next = Array(sum.length + 20).fill(0);
+      sum.forEach((p, total) => { for (let k = 1; k <= 20; k++) next[total + k] += p * (n < best ? 1 / 20 : (41 - 2 * k) / 400); });
+      sum = next;
+    }
+    const byRarity = [0, 0, 0, 0, 0, 0];
+    sum.forEach((p, total) => { byRarity[rarityOf(total)] += p; });
+    return (geneTables[best] = byRarity);
+  }
+
+  // Fração das vitórias que dão criatura; com poucos dados, supõe que todas dão.
+  function dropRate() {
+    const wins = data.batalhas.filter((b) => b.w);
+    return wins.length >= 20 ? wins.filter((b) => b.d).length / wins.length : 1;
+  }
+
+  // SUPOSIÇÃO: o jogo sorteia por igual entre os inimigos do mapa.
+  // rarity null = qualquer raridade. Vêm primeiro os abertos com mais chance por stamina.
+  function dropSpots(gameId, rarity = null) {
+    const { ROOMS, getBoardMonstersFromRoomId } = globalThis.state.utils;
+    const boostedId = contextOf('daily')?.boostedMap?.roomId;
+    const open = new Set(openRooms().map((x) => x.id));
+    const rate = dropRate();
+    const spots = [];
+    for (const room of ROOMS || []) {
+      if (room.type !== 'single' || room.raid || !(room.staminaCost > 0)) continue;
+      let pool;
+      try { if (room.hidden?.(player())) continue; pool = getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false); } catch (_) { continue; }
+      const boosted = room.id === boostedId;
+      const all = [...pool, ...(room.extraMonsterDrops || [])];
+      const same = all.filter((v) => v.gameId === gameId);
+      if (!same.length) continue;
+      const chance = rate * same.reduce((sum, v) => sum + (rarity === null ? 1 : geneOdds(v.level || 0, boosted)[rarity]), 0) / all.length;
+      if (chance > 0) spots.push({ room, open: open.has(room.id), boosted, chance, perStamina: chance / room.staminaCost });
+    }
+    return spots.sort((a, b) => Number(b.open) - Number(a.open) || b.perStamina - a.perStamina);
+  }
+
+  const SHINY = { battle: 1e-5, raid: 1e-4, scroll: 0.01 }; // código do jogo (batalha no 1º andar) e loja/wiki (pergaminho)
+  const pct = (n) => (n * 100).toLocaleString('pt-BR', { maximumSignificantDigits: 2 }) + '%';
+  const big = (n) => (n >= 1e6 ? (n / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi' : n >= 1e4 ? Math.round(n / 1000).toLocaleString('pt-BR') + ' mil' : Math.round(n).toLocaleString('pt-BR'));
+
   // ---------- pedidos ao servidor ----------
 
   class Halt extends Error {} // interrompe a tarefa atual com um motivo legível
+  class Stuck extends Halt {} // só esta criatura não tem como avançar; na fila, passa para a próxima
 
   let epoch = 0; // PARAR aumenta este número e invalida tudo o que está em andamento
   let nextCallAt = 0;
@@ -289,25 +431,50 @@
 
   const splitNames = (text) => text.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
+  // Usa um pergaminho e devolve a criatura que saiu.
+  async function summon(tier, label, mine) {
+    if (bestiary()?.full) throw new Halt('Bestiário cheio. Libere espaço antes de usar pergaminhos.');
+    const reply = await api('inventory.summonScroll', { rarity: tier }, mine);
+    const monster = reply.summonedMonster;
+    updatePlayer((prev) => {
+      const next = applyInventory(prev, reply.inventoryDiff, reply.questLogDiff);
+      if (monster) next.monsters = [...prev.monsters, monster];
+      return next;
+    });
+    count.scrolls++;
+    if (!monster) throw new Halt('Resposta inesperada do pergaminho. Recarregue o jogo.');
+    noteEvent('pergaminho', monster);
+    log(label + ': ' + speciesName(monster) + ' ' + (genesOf(monster) ?? '?') + '%' + (monster.shiny ? ' SHINY!' : ''), monster.shiny ? 'good' : '');
+    return monster;
+  }
+
   async function useScrolls(mine) {
     const tier = cfg.scrollTier;
     const wanted = splitNames(cfg.scrollWanted);
     for (let i = 0; i < cfg.scrollCount; i++) {
       if (!stock('summonScroll' + tier)) { log('Acabaram os pergaminhos ' + SCROLL_NAMES[tier] + '.', 'warn'); return; }
-      const data = await api('inventory.summonScroll', { rarity: tier }, mine);
-      const monster = data.summonedMonster;
-      updatePlayer((prev) => {
-        const next = applyInventory(prev, data.inventoryDiff, data.questLogDiff);
-        if (monster) next.monsters = [...prev.monsters, monster];
-        return next;
-      });
-      count.scrolls++;
-      if (!monster) throw new Halt('Resposta inesperada do pergaminho. Recarregue o jogo.');
-      const name = speciesName(monster);
-      log('Pergaminho ' + (i + 1) + '/' + cfg.scrollCount + ': ' + name + ' ' + (genesOf(monster) ?? '?') + '%' + (monster.shiny ? ' SHINY!' : ''), monster.shiny ? 'good' : '');
+      const monster = await summon(tier, 'Pergaminho ' + (i + 1) + '/' + cfg.scrollCount, mine);
       if (monster.shiny) { log('Shiny encontrado. Parei de usar pergaminhos.', 'good'); return; }
-      if (wanted.includes(name.toLowerCase())) { log('Saiu ' + name + ', que você procurava. Parei.', 'good'); return; }
+      if (wanted.includes(speciesName(monster).toLowerCase())) { log('Saiu ' + speciesName(monster) + ', que você procurava. Parei.', 'good'); return; }
     }
+  }
+
+  const shinyScrolls = () => {
+    let total = 0;
+    for (let tier = 1; tier <= cfg.shinyTier; tier++) total += stock('summonScroll' + tier);
+    return total;
+  };
+  async function huntShiny(mine) {
+    let used = 0;
+    for (let tier = 1; tier <= cfg.shinyTier; tier++) {
+      while (stock('summonScroll' + tier)) {
+        if (used >= cfg.shinyMax) return log('Limite de ' + cfg.shinyMax + ' pergaminhos atingido, sem shiny.', 'warn');
+        used++;
+        const monster = await summon(tier, SCROLL_NAMES[tier] + ' (' + used + 'º)', mine);
+        if (monster.shiny) return log('SHINY ENCONTRADO: ' + speciesName(monster) + ', no ' + used + 'º pergaminho!', 'good');
+      }
+    }
+    log('Acabaram os pergaminhos: ' + used + ' usado(s), sem shiny desta vez.', 'warn');
   }
 
   // ---------- venda ----------
@@ -340,7 +507,7 @@
     return p.monsters.filter((m) => {
       const id = String(m.id);
       const genes = genesOf(m);
-      return m.id != null && genes !== null && genes < below &&
+      return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) &&
         !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened &&
         !(Number(m.tier) >= 5) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
         !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) &&
@@ -369,6 +536,7 @@
           // Mantém a lista de vendidas do jogo, de onde dá para recomprar.
           ...(Array.isArray(prev.soldMonsters) && { soldMonsters: [{ ...monster, soldAt: Date.now() }, ...prev.soldMonsters].slice(0, 100) })
         }));
+        noteEvent('venda', monster);
         sold++;
         gold += Number(data.goldValue);
       }
@@ -885,25 +1053,46 @@
     .bar i { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #8292b6 45%, #26304a); }
     .bar button { width: 17px; height: 16px; padding: 0; line-height: 12px; border: 1px solid #28324c; border-radius: 3px; color: #fff; background: linear-gradient(#8e9cbb, #44527a); }
     .menu { display: flex; background: linear-gradient(#fdfdfd, #d9d8d8); border-bottom: 1px solid #9a9a9a; }
+    img { image-rendering: pixelated; vertical-align: middle; flex: none; } .ico { width: 14px; height: 14px; object-fit: contain; }
+    .face { width: 24px; height: 24px; object-fit: contain; border: 1px solid #7f8bab; border-radius: 2px; background: #3b4256; }
+    .face.r1 { border-color: #888; } .face.r2 { border-color: #2f9e3a; } .face.r3 { border-color: #2d6fe0; } .face.r4 { border-color: #9a3fd6; } .face.r5 { border-color: #d9a400; }
+    .tools { display: flex; align-items: center; gap: 2px; padding: 3px 5px; border-bottom: 1px solid #b5b1a9; background: #e2dfd9; }
+    .tools hr { width: 1px; height: 18px; margin: 0 3px; border: 0; background: #a5a199; }
+    .tool { position: relative; display: flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #98a0b5; border-radius: 3px; }
+    .tool:hover { border-color: #44527a; background: linear-gradient(#fff, #c6d0e8); } .tool .ico { width: 16px; height: 16px; }
+    .tool[aria-pressed=true] { background: linear-gradient(#bfe8b4, #7fc46d); border-color: #2c7a1c; box-shadow: inset 0 1px 3px #0005; }
+    .gauges { display: flex; gap: 10px; padding: 4px 7px 0; } .gauges span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .gauges .bad { color: #b01005; font-weight: bold; }
+    .opts { display: flex; min-height: 210px; } .opts nav { display: flex; flex-direction: column; padding: 4px; background: #fff; border-right: 1px solid #b5b1a9; }
+    .opts nav button { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 0; border-radius: 3px; background: none; color: #000; text-align: left; white-space: nowrap; }
+    .opts nav button:hover { background: #dfe5f2; } .opts nav [aria-selected=true], .tabs [aria-selected=true] { background: linear-gradient(#8d9bbb, #54648c); color: #fff; }
+    .opts section { width: 300px; padding: 10px; } .opts section[hidden] { display: none; } .opts section > b { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 12px; font-weight: bold; }
+    .opts .row span { flex: 1; line-height: 1.3; } input[type=checkbox] { width: auto; }
+    .foot { display: flex; justify-content: flex-end; gap: 6px; padding: 7px 8px; border-top: 1px solid #b5b1a9; }
+    .tabs { display: flex; gap: 3px; margin-bottom: 7px; } .tabs button { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid #98a0b5; border-radius: 3px; background: linear-gradient(#fff, #d4d2cd); color: #000; }
+    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 7px; } .sum div { padding: 4px; text-align: center; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; } .sum b { display: block; font-size: 13px; font-weight: bold; }
+    table { width: 100%; border-collapse: collapse; } th { position: sticky; top: -4px; padding: 3px 4px; font-weight: bold; text-align: right; background: #e2dfd9; } td { padding: 2px 4px; text-align: right; border-bottom: 1px solid #eee; } th:first-child, td:first-child { text-align: left; }
+    .wide { width: 400px; height: 190px; } .hero { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; } .hero .face { width: 40px; height: 40px; } .hero p { margin: 0; }
+    .meter { height: 7px; margin: 3px 0; background: #c9c6be; border: 1px solid #7f8bab; } .meter i { display: block; height: 100%; background: linear-gradient(#8ad07a, #3f9130); }
+    .line { display: flex; align-items: center; gap: 6px; } .bars div { display: grid; grid-template-columns: 62px 1fr 150px; align-items: center; gap: 6px; }
     .menu > button { border: 0; background: none; padding: 4px 7px; color: #000; }
     .menu > button::first-letter { text-decoration: underline; }
     .menu > button.open, .menu > button:hover, .drop button:hover:not(:disabled), .drop button:focus-visible { background: linear-gradient(#8d9bbb, #54648c); color: #fff; outline: 0; }
     .drop { position: fixed; z-index: 99995; min-width: 170px; padding: 2px; background: #fff; border: 1px solid #555; box-shadow: 2px 2px 4px #0006; }
     .drop button { display: flex; width: 100%; border: 0; background: none; padding: 4px 8px 4px 4px; text-align: left; color: #000; white-space: nowrap; }
-    .drop button span:first-child { width: 18px; text-align: center; } .drop button span:nth-child(2) { flex: 1; padding-right: 14px; }
+    .drop button span:first-child { width: 20px; text-align: center; } .drop button[aria-checked=true] span:first-child { background: #bfe8b4; border-radius: 3px; } .drop button span:nth-child(2) { flex: 1; padding-right: 14px; }
     .drop button:disabled { color: #999; } .drop hr { border: 0; border-top: 1px solid #ccc; margin: 3px 2px 3px 22px; }
     .strip { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
     .strip div { flex: 1; } .on { color: #060; font-weight: bold; } .off { color: #666; }
-    .btn { padding: 4px 10px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 3px; }
+    .btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 3px; }
     .btn:disabled { color: #999; } .stop { color: #fff; font-weight: bold; background: linear-gradient(#e06a5c, #9d1c10); border-color: #570c05; }
-    .body { padding: 8px; } .body p { margin: 0 0 7px; line-height: 1.4; max-width: 300px; }
+    .btn:disabled img { opacity: .4; } .body { max-height: calc(100vh - 34px); overflow: auto; padding: 8px; } .body p { margin: 0 0 7px; line-height: 1.4; max-width: 400px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
     input { width: 64px; padding: 2px 4px; background: #fff; color: #000; border: 1px solid #7f8bab; } input.text { width: 150px; }
     input[aria-invalid=true] { background: #fcc; }
     .list { width: 300px; height: 130px; overflow: auto; padding: 4px; margin-bottom: 7px; background: #fff; border: 1px solid #7f8bab; line-height: 1.45; }
     .log { background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
     .teams { width: 340px; height: 210px; user-select: text; } .teams .head { font-weight: bold; margin-top: 5px; } .teams .unit { padding-left: 14px; }
-    .near { display: block; width: 100%; padding: 2px 4px; border: 0; background: none; color: #000; text-align: left; } .near.on { color: #060; font-weight: bold; } .near:hover { background: #dfe5f2; }
+    .near { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 4px; border: 0; background: none; color: #000; text-align: left; } .near.on { color: #060; font-weight: bold; } .near:hover { background: #dfe5f2; }
     select.pick { max-width: 250px; }
     select { padding: 2px; background: #fff; color: #000; border: 1px solid #7f8bab; }
     .end { display: flex; justify-content: flex-end; gap: 6px; }
@@ -921,6 +1110,36 @@
     if (text != null) node.textContent = text;
     if (onClick) node.addEventListener('click', onClick);
     return node;
+  }
+
+  // Os ícones e retratos vêm do próprio jogo, já aberto na página. Se um sumir numa atualização, fica só o texto.
+  function image(src, className, title) {
+    const img = make('img', className);
+    img.alt = '';
+    if (title) img.title = title;
+    img.addEventListener('error', () => img.remove());
+    img.src = src;
+    return img;
+  }
+  const ico = (name) => image('/assets/icons/' + name + '.png', 'ico');
+  const face = (gameId, genes, shiny) => image('/assets/portraits/' + gameId + (shiny ? '-shiny' : '') + '.png', 'face r' + rarityOf(genes || 0));
+  function button(className, icon, text, onClick) {
+    const node = make('button', className, null, onClick);
+    if (icon) node.append(ico(icon));
+    node.append(text);
+    return node;
+  }
+  // Linha com o retrato da criatura, usada nas listas.
+  function creatureLine(m, text) {
+    const line = make('div', 'line');
+    line.append(face(m.gameId, genesOf(m), m.shiny), text);
+    return line;
+  }
+  function tabs(options, onPick) {
+    const bar = make('div', 'tabs');
+    const pick = (key) => { for (const b of bar.children) b.setAttribute('aria-selected', String(b.dataset.key === key)); onPick(key); };
+    for (const [key, icon, label] of options) { const b = button('', icon, label, () => pick(key)); b.dataset.key = key; bar.append(b); }
+    return { bar, pick };
   }
 
   const windows = {};
@@ -965,49 +1184,108 @@
     const body = make('div', 'body');
     build(body);
     win.appendChild(body);
+    beside(win);
+    return win;
+  }
+
+  function beside(win) {
     const main = windows.main;
     const right = main.offsetLeft + main.offsetWidth + 10;
     if (right + win.offsetWidth <= innerWidth) place(win, right, main.offsetTop);
     else place(win, main.offsetLeft + 16, main.offsetTop + main.offsetHeight + 10);
   }
 
-  function openSettings(key, title, note, textField) {
-    openPanel('settings', title, (body) => {
-      if (note) body.append(make('p', '', note));
-      const inputs = FIELDS[key].map(([name, label, , min, max]) => {
-        const row = make('label', 'row', label);
-        const input = make('input');
-        Object.assign(input, { type: 'number', value: cfg[name], min, max, name });
-        row.append(input);
-        body.append(row);
-        return { name, input, min, max };
-      });
-      let text = null;
-      if (textField) {
-        const row = make('label', 'row', textField[1]);
-        text = make('input', 'text');
-        Object.assign(text, { value: cfg[textField[0]], placeholder: 'ex.: Dragon, Rat', name: textField[0] });
-        row.append(text);
-        body.append(row);
+  // Uma janela só para tudo: cada parte do bot é uma aba. Nada muda antes de Salvar.
+  const SECTIONS = [
+    ['potion', 'stamina3', 'Poções', 'Usa primeiro as menores.', null, 'potion'],
+    ['fuse', 'summonscroll3', 'Juntar pergaminhos', 'Quem quer shiny não deve juntar: cada pergaminho tem 1% de chance, seja qual for o tipo.', null, 'fuse'],
+    ['scroll', 'summonscroll1', 'Usar pergaminhos', null, ['scrollWanted', 'Parar se sair']],
+    ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada.', ['sellNever', 'Nunca vender'], 'sell'],
+    ['battle', 'autoplay', 'Batalha', null],
+    ['clear', 'map', 'Zerar fases', null],
+    ['master', 'star-tier-4', 'Masterizar', null],
+    ['shiny', 'shiny-star', 'Caça a shiny', 'Gasta do menor para o maior e para no primeiro shiny.'],
+    ['team', 'autosetup', 'Melhor time', 'Mais tempo acha times melhores.']
+  ];
+
+  function openSettings(first = 'potion') {
+    closeWindow('settings');
+    const win = openWindow('settings', 'Configurações');
+    const area = make('div', 'opts');
+    const nav = make('nav');
+    const inputs = [];
+    const texts = [];
+    const toggles = [];
+    const pages = {};
+    const show = (key) => {
+      for (const [k, page] of Object.entries(pages)) page.section.hidden = k !== key;
+      for (const [k, page] of Object.entries(pages)) page.tab.setAttribute('aria-selected', String(k === key));
+    };
+    area.append(nav);
+    for (const [key, icon, name, note, textField, autoKey] of SECTIONS) {
+      const section = make('section');
+      const head = make('b');
+      head.append(ico(icon), name);
+      section.append(head);
+      if (note) section.append(make('p', 'off', note));
+      if (autoKey) {
+        const row = make('label', 'row');
+        const box = make('input');
+        Object.assign(box, { type: 'checkbox', checked: auto[autoKey], name: 'auto-' + autoKey });
+        row.append(make('span', '', AUTO_NAMES[autoKey] + ' ligada'), box);
+        section.append(row);
+        toggles.push({ key: autoKey, box, was: auto[autoKey] });
       }
-      const end = make('div', 'end');
-      end.append(make('button', 'btn', 'Salvar', () => {
-        let valid = true;
-        for (const { input, min, max } of inputs) {
-          const n = Number(input.value);
-          const ok = input.value !== '' && Number.isInteger(n) && n >= min && n <= max;
-          input.setAttribute('aria-invalid', String(!ok));
-          if (!ok) valid = false;
+      for (const [field, label, fallback, min, max] of FIELDS[key]) {
+        const row = make('label', 'row');
+        const choices = CHOICES[field];
+        const input = make(choices ? 'select' : 'input');
+        if (choices) for (let n = min; n <= max; n++) { const o = make('option', '', n + ' - ' + choices[n]); o.value = n; input.append(o); }
+        else Object.assign(input, { type: 'number', min, max });
+        input.name = field;
+        input.value = cfg[field];
+        input.title = 'De ' + min + ' a ' + max + '. Padrão: ' + fallback + '.';
+        row.append(make('span', '', label), input);
+        section.append(row);
+        inputs.push({ name: field, input, min, max, fallback, key });
+      }
+      if (textField) {
+        const row = make('label', 'row');
+        const text = make('input', 'text');
+        Object.assign(text, { value: cfg[textField[0]], placeholder: 'ex.: Dragon, Rat', name: textField[0] });
+        row.append(make('span', '', textField[1]), text);
+        section.append(row);
+        texts.push({ name: textField[0], text });
+      }
+      const tab = button('', icon, name, () => show(key));
+      nav.append(tab);
+      area.append(section);
+      pages[key] = { section, tab };
+    }
+    const foot = make('div', 'foot');
+    foot.append(
+      make('button', 'btn', 'Padrão desta aba', () => { for (const x of inputs) if (!pages[x.key].section.hidden) { x.input.value = x.fallback; x.input.removeAttribute('aria-invalid'); } }),
+      make('button', 'btn', 'Cancelar', () => closeWindow('settings')),
+      button('btn', 'yes', 'Salvar', () => {
+        let wrong = null;
+        for (const x of inputs) {
+          const n = Number(x.input.value);
+          const ok = x.input.value !== '' && Number.isInteger(n) && n >= x.min && n <= x.max;
+          x.input.setAttribute('aria-invalid', String(!ok));
+          if (!ok && !wrong) wrong = x;
         }
-        if (!valid) return log('Valor fora do permitido, marcado em vermelho.', 'bad');
+        if (wrong) { show(wrong.key); return log('Valor fora do permitido (de ' + wrong.min + ' a ' + wrong.max + '), marcado em vermelho.', 'bad'); }
         for (const { name, input } of inputs) cfg[name] = Number(input.value);
-        if (text) cfg[textField[0]] = text.value;
+        for (const { name, text } of texts) cfg[name] = text.value;
         saveConfig();
         closeWindow('settings');
-        log(title + ': configuração salva.');
-      }));
-      body.append(end);
-    });
+        log('Configuração salva.');
+        for (const { key, box, was } of toggles) if (box.checked !== was) setAuto(key, box.checked);
+      })
+    );
+    win.append(area, foot);
+    show(first);
+    beside(win);
   }
 
   function confirmAction(title, text, lines, action, onYes) {
@@ -1015,7 +1293,7 @@
       body.append(make('p', '', text));
       if (lines.length) {
         const list = make('div', 'list');
-        list.append(...lines.map((line) => make('div', '', line)));
+        list.append(...lines.map((line) => (line instanceof Node ? line : make('div', '', line))));
         body.append(list);
       }
       const end = make('div', 'end');
@@ -1034,7 +1312,7 @@
     confirmAction(
       'Vender criaturas',
       'Confira a lista. Só estas serão vendidas.' + (daycareKnown() ? '' : ' ATENÇÃO: não consegui conferir quais estão na creche.'),
-      found.map((m) => speciesName(m) + ' - ' + genesOf(m) + '% de genes'),
+      found.map((m) => creatureLine(m, speciesName(m) + ' - ' + genesOf(m) + '% de genes')),
       'Vender ' + ids.length,
       () => runTask('Venda', (mine) => sellCreatures(ids, ids.length, mine))
     );
@@ -1115,11 +1393,7 @@
   function exportDeck() {
     const deck = buildDeck();
     if (!deck) return log('Não consegui ler suas criaturas e equipamentos.', 'bad');
-    const link = make('a');
-    link.href = URL.createObjectURL(new Blob([JSON.stringify(deck)], { type: 'application/json' }));
-    link.download = 'bestiary-deck.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    saveFile('bestiary-deck.json', 'application/json', JSON.stringify(deck));
     log('Deck exportado: ' + deck.criaturas.length + ' criaturas, ' + deck.equipamentos.length + ' equipamentos, ' + deck.mapas.length + ' mapas.', 'good');
   }
 
@@ -1292,9 +1566,16 @@
     }
   }
 
-  // Uma batalha de verdade no modo manual. Devolve true se venceu.
-  async function fightOnce(mine) {
+  // Última conferência antes de gastar stamina: o mapa e o time na tela têm de ser os que eu coloquei.
+  async function readyToFight(roomId, team, mine) {
     if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
+    const onBoard = (contextOf('board').boardConfig || []).filter((b) => b.type === 'player').map((b) => String(b.databaseId)).sort().join();
+    if (roomNow()?.id !== roomId || onBoard !== team.criaturas.map((c) => String(c.id)).sort().join()) throw new Halt('O mapa ou o time mudou antes da batalha. Parei sem gastar stamina.');
+  }
+
+  // Uma batalha de verdade no modo manual. Devolve true se venceu.
+  async function fightOnce(roomId, team, mine) {
+    await readyToFight(roomId, team, mine);
     await startBattle();
     if (run.phase !== 'watching') throw new Halt('A batalha não começou.');
     await waitFor(() => run.phase === 'idle', TEST_TIMEOUT_MS, mine);
@@ -1315,6 +1596,7 @@
         checkEpoch(mine);
         const room = pendingRooms().find((x) => !stuck.has(x.id));
         if (!room) return;
+        if (battles >= cfg.clearBattles) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
         gotoRoom(room.id);
         log('Fase ' + roomName(room.id) + ': procurando um time...');
         const { teams } = await searchTeams(room.id, 'seguranca', (percent) => { doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine);
@@ -1333,7 +1615,7 @@
           log(roomName(room.id) + ', tentativa ' + n + ' (' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
           battles++;
           doing = 'fase ' + roomName(room.id) + ': lutando';
-          won = await fightOnce(mine);
+          won = await fightOnce(room.id, team, mine);
         }
         if (won && !(await waitFor(() => player().rooms?.[room.id], 10000, mine))) throw new Halt('Venci, mas o jogo não registrou a fase. Recarregue a página.');
         if (won) { cleared++; log('FASE ZERADA: ' + roomName(room.id) + '!', 'good'); } else stuck.set(room.id, percentOf(team));
@@ -1371,7 +1653,7 @@
       plan.rarity = tier + 2;
       plan.need = 5 - tier;
       plan.copies = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && sim.rarity(genesOf(x)) === plan.rarity &&
-        !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))
+        genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))
         .sort((a, b) => genesOf(a) - genesOf(b)).slice(0, plan.need);
     }
     plan.missing = plan.need - plan.copies.length;
@@ -1407,6 +1689,7 @@
     const m = player().monsters.find((x) => x.id === id);
     const plan = m && mastery(m);
     if (!plan?.ready || plan.copies.map((x) => x.id).join() !== ids.join()) throw new Halt('Suas criaturas mudaram. Abra a janela de novo.');
+    const consumed = plan.copies;
     const data = await api('inventory.upgradeMonsterTier', { upgradingMonsterId: id, sacrificingMonsterIds: ids }, mine);
     if (!Array.isArray(data.sacrificedIds) || data.nextTier == null) throw new Halt('Resposta inesperada. Recarregue o jogo para conferir.');
     updatePlayer((prev) => ({
@@ -1415,28 +1698,41 @@
       monsters: prev.monsters.filter((x) => !data.sacrificedIds.includes(x.id)).map((x) => (x.id === id ? { ...x, tier: data.nextTier } : x)),
       questLog: { ...prev.questLog, ...data.questLogDiff }
     }));
+    for (const x of consumed) if (data.sacrificedIds.includes(x.id)) noteEvent('consumo', x);
     log(speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.', 'good');
   }
 
-  // Mapas abertos onde vale treinar. Com XP faltando, conta o nível dos inimigos por stamina;
-  // se também faltam cópias, os mapas onde a espécie cai vêm antes, para ganhar as duas coisas.
+  // Mapas abertos onde vale treinar. Com XP faltando, usa a XP por stamina que você já teve em cada mapa
+  // e, nos que ainda não conhece, estima pelo nível dos inimigos. Se também faltam cópias, os mapas onde
+  // elas caem vêm antes. Só com cópias faltando, vale a chance por stamina de cair a raridade certa.
   function trainingRooms(plan) {
     const forExp = plan.expLeft > 0;
-    return openRooms().map((room) => {
+    const drops = new Map(plan.missing ? dropSpots(plan.m.gameId, plan.rarity).map((x) => [x.room.id, x.perStamina]) : []);
+    const stats = roomStats();
+    const rooms = openRooms().map((room) => {
       const foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false);
-      const same = foes.filter((v) => v.gameId === plan.m.gameId).length;
-      const levels = foes.reduce((sum, v) => sum + (v.level || 0), 0);
-      return { room, same: plan.missing ? same : 0, value: (forExp ? levels : same) / room.staminaCost };
-    }).filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
+      return { room, same: drops.get(room.id) || 0, levels: foes.reduce((sum, v) => sum + (v.level || 0), 0), seen: stats.get(room.id) };
+    });
+    const known = rooms.filter((x) => x.seen?.wins && x.levels);
+    const perLevel = known.length ? known.reduce((sum, x) => sum + x.seen.xp, 0) / known.reduce((sum, x) => sum + x.levels * x.seen.wins, 0) : 1;
+    for (const x of rooms) x.value = forExp ? (x.seen?.wins ? x.seen.xp / x.seen.wins : x.levels * perLevel) / x.room.staminaCost : x.same;
+    return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
+  }
+
+  // Diz onde a espécie cai entre os mapas ainda fechados.
+  function lockedText(plan) {
+    const closed = dropSpots(plan.m.gameId, plan.rarity || null).filter((x) => !x.open).slice(0, 3).map((x) => roomName(x.room.id));
+    return closed.length ? ' Cai também em: ' + closed.join(', ') + ' (ainda fechado). Use Zerar fases para abrir.' : '';
   }
 
   async function findTraining(plan, status, mine) {
     const { m } = plan;
     const forExp = plan.expLeft > 0;
     const name = speciesName(m);
-    if (inDaycareNow(m.id) && forExp) throw new Halt(name + ' está na creche. Tire de lá para treinar em batalha.');
+    if (inDaycareNow(m.id) && forExp) throw new Stuck(name + ' está na creche. Tire de lá para treinar em batalha.');
     const rooms = trainingRooms(plan);
-    if (!rooms.length) throw new Halt('Nenhum mapa aberto tem ' + name + ' como inimigo. Use Zerar fases para abrir outros.');
+    if (!forExp && bestiary()?.full) throw new Stuck('Bestiário cheio: as cópias de ' + name + ' se perderiam. Venda as sobras antes.');
+    if (!rooms.length) throw new Stuck('Nenhum mapa aberto dá ' + name + '.' + lockedText(plan));
     let closest = null;
     for (const [i, { room, same }] of rooms.entries()) {
       doing = 'treino: testando ' + roomName(room.id);
@@ -1448,7 +1744,7 @@
       if (percentOf(teams[0]) >= cfg.masterChance) return { room, team: teams[0], forExp };
       if (!closest || teams[0].vitoria > closest.vitoria) closest = { ...teams[0], name: roomName(room.id) };
     }
-    throw new Halt('Nenhum time vence com segurança para ' + (forExp ? 'treinar ' : 'juntar cópias de ') + name +
+    throw new Stuck('Nenhum time vence com segurança para ' + (forExp ? 'treinar ' : 'juntar cópias de ') + name +
       (closest ? '. O mais perto foi ' + closest.name + ', com ' + percentOf(closest) + '%.' : '.'));
   }
 
@@ -1464,10 +1760,10 @@
     log('Treino de ' + name + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%) para ' + (forExp ? 'ganhar XP' : 'juntar cópias') + '.', 'good');
     status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
     doing = 'treino de ' + name + ' em ' + roomName(room.id);
-    if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
+    await readyToFight(room.id, team, mine);
     await startBattle(() => {
       const now = planOf(id);
-      return !now || (forExp ? now.expLeft === 0 : now.missing === 0);
+      return !now || (forExp ? now.expLeft === 0 : now.missing === 0 || bestiary()?.full);
     });
     return true;
   }
@@ -1480,25 +1776,34 @@
   }
 
   // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
+  // id null = fila: sempre a criatura mais perto de evoluir, pulando as que não têm como avançar.
   async function masterFully(id, status, mine) {
+    const skipped = new Set();
     let battles = 0;
     let failed = 0;
     let spot = null; // reaproveita o mapa enquanto a meta for a mesma
     for (;;) {
       checkEpoch(mine);
-      const plan = planOf(id);
-      if (!plan) throw new Halt('Criatura não encontrada.');
+      const plan = id === null ? masteryList().find((x) => !skipped.has(x.m.id)) : planOf(id);
+      if (!plan) throw new Halt(id === null ? 'Nenhuma outra criatura tem como avançar agora.' : 'Criatura não encontrada.');
       const name = speciesName(plan.m);
       if (plan.done) return log(name + ' MASTERIZADA: nível ' + plan.level + ', tier ' + plan.tier + '!', 'good');
       if (plan.ready) {
-        await upgradeTier(id, plan.copies.map((x) => x.id), mine);
+        await upgradeTier(plan.m.id, plan.copies.map((x) => x.id), mine);
         spot = null;
         continue;
       }
       if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
-      if (!spot || spot.forExp !== plan.expLeft > 0) spot = await findTraining(plan, status, mine);
+      if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
+        try { spot = { ...(await findTraining(plan, status, mine)), id: plan.m.id }; } catch (error) {
+          if (id !== null || !(error instanceof Stuck)) throw error;
+          skipped.add(plan.m.id);
+          log('Pulei ' + name + ': ' + error.message, 'warn');
+          continue;
+        }
+      }
       await ensureStamina(spot.room.staminaCost, mine);
-      if (!(await beginTraining(id, spot, status, mine))) continue;
+      if (!(await beginTraining(plan.m.id, spot, status, mine))) continue;
       if (run.phase === 'idle') throw new Halt('O treino não começou.');
       for (;;) {
         await sleep(500);
@@ -1516,13 +1821,25 @@
   }
 
   // Repetidas que a criatura principal nunca mais vai poder consumir: raridade abaixo da que ela pede agora.
+  // Uma com genes melhores que a principal nunca entra.
   function leftovers(plan) {
     const sim = engine();
     const ids = new Set(player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && genesOf(x) !== null &&
-      (plan.tier >= 4 || sim.rarity(genesOf(x)) < plan.rarity)).map((x) => String(x.id)));
+      genesOf(x) <= genesOf(plan.m) && (plan.tier >= 4 || sim.rarity(genesOf(x)) < plan.rarity)).map((x) => String(x.id)));
     return sellable(ids, 101);
   }
   const inDaycareNow = (id) => (player()?.daycareSlots || []).some((d) => String(d?.monsterId) === String(id));
+
+  // Onde caem as cópias que faltam e quanto deve custar, em média.
+  function copyOdds(x) {
+    if (!x.missing) return x.done ? '' : 'Não falta nenhuma cópia.';
+    const name = RARITY_NAMES[x.rarity];
+    const better = player().monsters.some((m) => m.gameId === x.m.gameId && m.id !== x.m.id && genesOf(m) > genesOf(x.m)) ? ' Você tem outra com genes melhores que esta.' : '';
+    const [best] = dropSpots(x.m.gameId, x.rarity);
+    if (!best?.open) return 'Nenhum mapa aberto dá cópias.' + lockedText(x) + better;
+    const wins = x.missing / best.chance;
+    return 'Cópia ' + name + ': ' + pct(best.chance) + ' por vitória em ' + roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + '. Em média ' + big(Math.ceil(wins)) + ' vitórias, ' + big(Math.ceil(wins * best.room.staminaCost)) + ' de stamina.' + better;
+  }
 
   function openMastery(selected) {
     let plans;
@@ -1534,14 +1851,17 @@
       for (const x of plans) { const o = make('option', '', title(x)); o.value = x.m.id; pick.append(o); }
       if (plans.some((x) => x.m.id === selected)) pick.value = selected;
       row.append(pick);
+      const hero = make('div', 'hero');
       const info = make('p');
+      const meter = make('div', 'meter');
+      const odds = make('p', 'off');
       const status = make('p', 'off');
       const list = make('div', 'list teams');
       const up = make('button', 'btn', 'Subir tier', () => {
         const x = current();
         const ids = x.copies.map((c) => c.id);
         confirmAction('Subir tier', speciesName(x.m) + ' vai para o tier ' + (x.tier + 1) + '. Estas criaturas serão consumidas e não voltam:',
-          x.copies.map((c) => speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes'), 'Consumir ' + ids.length,
+          x.copies.map((c) => creatureLine(c, speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes')), 'Consumir ' + ids.length,
           () => runTask('Subir tier', (mine) => upgradeTier(x.m.id, ids, mine)).then(() => openMastery(x.m.id)));
       });
       const say = (text) => { status.textContent = text; };
@@ -1554,7 +1874,7 @@
       const go = make('button', 'btn', 'Treinar', () => start('Treinar', train));
       const all = make('button', 'btn', 'Até o máximo', () => {
         const x = current();
-        confirmAction('Masterizar até o máximo', 'Vou treinar ' + speciesName(x.m) + ', juntar cópias e subir o tier em sequência, até o nível 50. Gasta stamina e CONSOME cópias de ' + speciesName(x.m) + ' sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo ou na creche.',
+        confirmAction('Masterizar até o máximo', 'Vou treinar ' + speciesName(x.m) + ', juntar cópias e subir o tier em sequência, até o nível 50. Gasta stamina e CONSOME cópias de ' + speciesName(x.m) + ' sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
           ['Agora: ' + missingText(x), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => start('Masterizar', masterFully).then((ok) => { if (ok) openMastery(x.m.id); }));
       });
       const extra = make('button', 'btn', 'Vender sobras', () => {
@@ -1562,12 +1882,20 @@
         const list = leftovers(x);
         const ids = list.map((c) => String(c.id));
         confirmAction('Vender sobras', 'Estas ' + speciesName(x.m) + ' não servem mais para subir o tier da principal:',
-          list.map((c) => speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes'), 'Vender ' + ids.length,
+          list.map((c) => creatureLine(c, speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes')), 'Vender ' + ids.length,
           () => runTask('Venda', (mine) => sellCreatures(ids, ids.length, mine, 101)).then(() => openMastery(x.m.id)));
       });
       const current = () => plans.find((x) => x.m.id === pick.value);
       const show = () => {
         const x = current();
+        const { m } = x;
+        const floor = x.tier ? globalThis.state.utils.expAtLevel(engine().caps[x.tier - 1]) : 0;
+        const goalExp = m.exp + x.expLeft;
+        const fill = make('i');
+        fill.style.width = Math.round(100 * Math.min(1, Math.max(0, (m.exp - floor) / Math.max(1, goalExp - floor)))) + '%';
+        meter.replaceChildren(fill);
+        hero.replaceChildren(face(m.gameId, genesOf(m), m.shiny), info);
+        odds.textContent = copyOdds(x);
         info.textContent = title(x) + ': ' + missingText(x) + '.' + (x.need ? ' Cópias ' + RARITY_NAMES[x.rarity] + 's: ' + x.copies.length + ' de ' + x.need + '.' : '');
         up.disabled = !x.ready;
         go.disabled = x.ready;
@@ -1575,10 +1903,18 @@
       };
       pick.addEventListener('change', show);
       list.append(make('div', 'head', 'Mais perto de evoluir'));
-      for (const x of plans.slice(0, 12)) list.append(make('button', 'near ' + (x.ready ? 'on' : ''), title(x) + ': ' + missingText(x), () => { pick.value = x.m.id; show(); }));
+      for (const x of plans.slice(0, 12)) {
+        const near = make('button', 'near ' + (x.ready ? 'on' : ''), null, () => { pick.value = x.m.id; show(); });
+        near.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ': ' + missingText(x));
+        list.append(near);
+      }
       const end = make('div', 'end');
-      end.append(extra, up, go, all);
-      body.append(row, info, list, status, end);
+      const queue = make('button', 'btn', 'Todas em fila', () => {
+        confirmAction('Masterizar em fila', 'Vou sempre na criatura mais perto de evoluir: treino, junto cópias e subo o tier, uma depois da outra. Gasta stamina e CONSOME cópias repetidas sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
+          [...plans.slice(0, 6).map((x) => creatureLine(x.m, title(x) + ': ' + missingText(x))), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => runTask('Masterizar em fila', (mine) => masterFully(null, say, mine)).then(() => say('Parou. Veja o log.')));
+      });
+      end.append(extra, up, go, all, queue);
+      body.append(row, hero, meter, odds, list, status, end);
       show();
     });
   }
@@ -1626,6 +1962,153 @@
     return ui;
   }
 
+  // ---------- janelas de dados e shiny ----------
+
+  const EVENT_NAMES = { venda: 'vendida', consumo: 'consumida', pergaminho: 'pergaminho' };
+  const when = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
+
+  function openData(first = 'mapas') {
+    let current = first;
+    const win = openPanel('data', 'Dados', (body) => {
+      const sum = make('div', 'sum');
+      const list = make('div', 'list wide');
+      const note = make('p', 'off');
+      const draw = () => {
+        const all = data.batalhas;
+        const drops = all.filter((b) => b.d && b.d.q !== null);
+        const box = (value, label) => { const d = make('div'); d.append(make('b', '', value), label); return d; };
+        const stamina = all.reduce((n, b) => n + b.c, 0);
+        sum.replaceChildren(
+          box(big(all.length), 'batalhas'), box(all.length ? Math.round(100 * averages(all.map((b) => b.w))) + '%' : '-', 'vitórias'),
+          box(big(stamina), 'de stamina'), box(drops.length ? Math.round(averages(drops.map((b) => b.d.q))) + '%' : '-', 'genes, em média'));
+        const top = list.scrollTop;
+        list.replaceChildren(...(all.length || current === 'historico' ? views[current](drops) : [make('div', 'off', 'Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.')]));
+        list.scrollTop = top;
+        note.textContent = { mapas: 'Ordenado por XP por stamina. A XP é por criatura do time.', genes: 'O esperado vem da regra de genes do jogo para os mapas onde você lutou.', historico: 'Tudo o que o bot vendeu ou consumiu e o que saiu dos pergaminhos.' }[current];
+      };
+      const views = {
+        mapas: () => {
+          const table = make('table');
+          const row = (cells, tag) => { const tr = make('tr'); tr.append(...cells.map((c) => make(tag, '', c))); return tr; };
+          table.append(row(['Mapa', 'Lutas', 'Vitórias', 'XP/st.', 'Gold/st.', 'Criaturas'], 'th'));
+          const per = (value, s) => (s.stamina ? big(value / s.stamina) : '-');
+          for (const s of [...roomStats().values()].sort((a, b) => b.xp / (b.stamina || 1) - a.xp / (a.stamina || 1))) {
+            table.append(row([roomName(s.id) + (s.boosted ? ' (boosted)' : ''), s.n, Math.round(100 * s.wins / s.n) + '%', per(s.xp, s), per(s.gold, s), s.drops], 'td'));
+          }
+          return [table];
+        },
+        genes: (drops) => {
+          const got = [0, 0, 0, 0, 0, 0];
+          const hoped = [0, 0, 0, 0, 0, 0];
+          for (const b of drops) {
+            got[rarityOf(b.d.q)]++;
+            // Nível do inimigo daquela espécie no mapa; com vários níveis, a média das chances.
+            let foes = [];
+            try { foes = globalThis.state.utils.getBoardMonstersFromRoomId(b.m).filter((v) => v.gameId === b.d.g && v.villain !== false); } catch (_) { /* mapa sumiu */ }
+            for (const v of foes.length ? foes : [{ level: 0 }]) geneOdds(v.level || 0, !!b.b).forEach((p, i) => { hoped[i] += p / (foes.length || 1); });
+          }
+          const most = Math.max(1, ...got, ...hoped);
+          const box = make('div', 'bars');
+          ['abaixo de 40%', ...RARITY_NAMES.slice(1)].forEach((name, i) => {
+            const line = make('div');
+            const meter = make('span', 'meter');
+            const fill = make('i');
+            fill.style.width = 100 * got[i] / most + '%';
+            meter.append(fill);
+            line.append(make('span', '', name), meter, make('span', '', got[i] + ' (esperado: ' + hoped[i].toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ')'));
+            box.append(line);
+          });
+          const best = [...drops].sort((a, b) => b.d.s - a.d.s || b.d.q - a.d.q).slice(0, 20);
+          return [box, make('div', 'head', 'Melhores que caíram'), ...best.map((b) => {
+            const line = make('div', 'line');
+            line.append(face(b.d.g, b.d.q, b.d.s), speciesName({ gameId: b.d.g }) + ' ' + b.d.q + '%' + (b.d.s ? ' SHINY' : '') + ', ' + roomName(b.m) + ', ' + when(b.t));
+            return line;
+          })];
+        },
+        historico: () => {
+          const lines = [...data.eventos].reverse().slice(0, 200).map((e) => {
+            const line = make('div', 'line');
+            line.append(face(e.g, e.q, e.s), when(e.t) + ' ' + EVENT_NAMES[e.tipo] + ': ' + speciesName({ gameId: e.g }) + (e.n ? ' nv ' + e.n : '') + ' ' + (e.q ?? '?') + '%' + (e.s ? ' SHINY' : ''));
+            return line;
+          });
+          return lines.length ? lines : [make('div', 'off', 'Nada vendido nem consumido ainda.')];
+        }
+      };
+      const nav = tabs([['mapas', 'map', 'Mapas'], ['genes', 'grade', 'Genes'], ['historico', 'hourglass', 'Histórico']], (key) => { current = key; draw(); });
+      const end = make('div', 'end');
+      end.append(button('btn', 'shiny-star', 'Caça a shiny', () => openShiny()), button('btn', 'graph', 'Exportar CSV', exportData));
+      body.append(nav.bar, sum, list, note, end);
+      nav.pick(first);
+      body.draw = draw;
+    });
+    win.redraw = win.querySelector('.body').draw;
+  }
+
+  function saveFile(name, type, text) {
+    const link = make('a');
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+  function exportData() {
+    if (!data.batalhas.length) return log('Ainda não há batalhas guardadas.', 'warn');
+    const quote = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = data.batalhas.map((b) => [new Date(b.t).toISOString(), roomName(b.m), b.b ? 'sim' : 'não', b.w ? 'vitória' : 'derrota', b.tk, b.c, b.x, b.o,
+      b.d ? speciesName({ gameId: b.d.g }) : '', b.d?.q ?? '', b.d?.s ? 'sim' : '', (b.i || []).map(([k, n, a]) => a + 'x ' + k + ' ' + n).join('; ')]);
+    saveFile('bestiary-dados.csv', 'text/csv', '\ufeff' + [['data', 'mapa', 'boosted', 'resultado', 'ticks', 'stamina', 'xp', 'gold', 'criatura', 'genes', 'shiny', 'itens'], ...rows].map((x) => x.map(quote).join(',')).join('\n'));
+    log('Dados exportados: ' + rows.length + ' batalhas.', 'good');
+  }
+
+  function openShiny() {
+    if (!player() || !globalThis.state.utils?.ROOMS) return log('Estado do jogo indisponível.', 'bad');
+    const { getBoardMonstersFromRoomId } = globalThis.state.utils;
+    const species = new Map();
+    for (const room of openRooms()) try {
+      for (const v of getBoardMonstersFromRoomId(room.id)) if (v.villain !== false) species.set(v.gameId, speciesName(v));
+    } catch (_) { /* mapa sem dados */ }
+    openPanel('shiny', 'Caça a shiny', (body) => {
+      const mine = player().monsters.filter((m) => m.shiny);
+      const have = make('div', 'hero');
+      have.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? 'Você tem ' + mine.length + ' shiny. O bot nunca vende nem consome.' : 'Você ainda não tem shiny.');
+      const scrolls = shinyScrolls();
+      const chance = 1 - (1 - SHINY.scroll) ** scrolls;
+      const best = make('p', '', 'Pergaminho é o melhor caminho: 1 em 100 cada, seja qual for o tipo. Você tem ' + scrolls + ' até o tipo ' + SCROLL_NAMES[cfg.shinyTier] + ': ' + pct(chance) + ' de sair pelo menos um. Juntar pergaminhos diminui essa chance.');
+      const row = make('label', 'row', 'Procurar uma espécie');
+      const pick = make('select', 'pick');
+      for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) { const o = make('option', '', name); o.value = id; pick.append(o); }
+      row.append(pick);
+      const hero = make('div', 'hero');
+      const show = () => {
+        const id = Number(pick.value);
+        const [spot] = dropSpots(id);
+        if (!spot) return hero.replaceChildren();
+        const wins = 1 / (spot.chance * SHINY.battle);
+        hero.replaceChildren(face(id, 0, true), make('p', '', 'Melhor mapa: ' + roomName(spot.room.id) + ', ' + pct(spot.chance) + ' de cair por vitória. Shiny em batalha é 1 em 100 mil drops: em média ' + big(wins) + ' vitórias e ' + big(wins * spot.room.staminaCost) + ' de stamina. Trate como sorte enquanto você upa.'));
+      };
+      pick.addEventListener('change', show);
+      const won = data.batalhas.filter((b) => b.d);
+      const luck = make('p', 'off', 'Até agora: ' + won.length + ' drops e ' + data.eventos.filter((e) => e.tipo === 'pergaminho').length + ' pergaminhos guardados, ' + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === 'pergaminho' && e.s).length) + ' shiny. Raids dão 1 em 10 mil.');
+      const go = button('btn', 'mini-summonscroll-shiny', 'Usar pergaminhos até sair', askShiny);
+      go.disabled = !scrolls;
+      const end = make('div', 'end');
+      end.append(button('btn', 'upgrades', 'Configurar', () => openSettings('shiny')), go);
+      body.append(have, best, row, hero, luck, end);
+      show();
+    });
+  }
+
+  function askShiny() {
+    const lines = [];
+    for (let tier = 1; tier <= cfg.shinyTier; tier++) if (stock('summonScroll' + tier)) lines.push(stock('summonScroll' + tier) + ' ' + SCROLL_NAMES[tier]);
+    const total = Math.min(shinyScrolls(), cfg.shinyMax);
+    if (!total) return log('Você não tem pergaminhos até o tipo ' + SCROLL_NAMES[cfg.shinyTier] + '.', 'warn');
+    const room = bestiary();
+    confirmAction('Caça a shiny', 'Usar até ' + total + ' pergaminhos, do menor para o maior, parando no primeiro shiny? A chance total é de ' + pct(1 - (1 - SHINY.scroll) ** total) + '. Pergaminho usado não volta.' +
+      (room && room.size - room.have < total ? ' Só há ' + (room.size - room.have) + ' vagas no bestiário; paro quando encher.' : ''), lines, 'Usar', () => runTask('Caça a shiny', huntShiny));
+  }
+
   function showStatus() {
     openPanel('status', 'Status', (body) => { body.append(make('div', 'list')); });
     refresh();
@@ -1647,52 +2130,43 @@
   // Item: [rótulo, ação, marcado?] ou submenu [rótulo, lista]; null é um separador.
   const MENUS = {
     Main: () => [
-      ['Status', showStatus],
-      ['Exportar deck...', exportDeck],
-      ['Limpar log', () => { logLines.length = 0; renderLog(); }],
+      ['Dados...', () => openData(), undefined, 'graph'],
+      ['Status', showStatus, undefined, 'monster-list'],
+      ['Exportar deck...', exportDeck, undefined, 'bag'],
+      ['Limpar log', () => { logLines.length = 0; renderLog(); }, undefined, 'refresh'],
       null,
-      ['Restaurar padrões', () => { Object.assign(cfg, defaults, { left: cfg.left, top: cfg.top }); saveConfig(); log('Configurações restauradas.'); }],
+      ['Restaurar padrões', () => confirmAction('Restaurar padrões', 'Todas as configurações voltam ao padrão. Seus dados e times guardados ficam.', [], 'Restaurar', () => { Object.assign(cfg, defaults, { left: cfg.left, top: cfg.top }); saveConfig(); log('Configurações restauradas.'); }), undefined, 'upgrades'],
       null,
-      ['Sair', () => cleanup()]
+      ['Sair', () => cleanup(), undefined, 'no']
     ],
     Options: () => [
-      ['Poção automática', () => setAuto('potion', !auto.potion), auto.potion],
-      ['Juntar pergaminhos', () => setAuto('fuse', !auto.fuse), auto.fuse],
-      ['Venda automática', () => setAuto('sell', !auto.sell), auto.sell],
+      ['Poção automática', () => setAuto('potion', !auto.potion), auto.potion, 'stamina3'],
+      ['Juntar pergaminhos', () => setAuto('fuse', !auto.fuse), auto.fuse, 'summonscroll3'],
+      ['Venda automática', () => setAuto('sell', !auto.sell), auto.sell, 'goldpile'],
       null,
-      ['Configurar', [
-        ['Poções...', () => openSettings('potion', 'Poções', 'Usa primeiro as menores. Supreme é o tier 5.')],
-        ['Juntar pergaminhos...', () => openSettings('fuse', 'Juntar pergaminhos')],
-        ['Usar pergaminhos...', () => openSettings('scroll', 'Usar pergaminhos', null, ['scrollWanted', 'Parar se sair'])],
-        ['Venda...', () => openSettings('sell', 'Venda',
-          'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada.',
-          ['sellNever', 'Nunca vender'])],
-        ['Batalha...', () => openSettings('battle', 'Batalha')],
-        ['Zerar fases...', () => openSettings('clear', 'Zerar fases')],
-        ['Masterizar...', () => openSettings('master', 'Masterizar')],
-        ['Melhor time...', () => openSettings('team', 'Melhor time', 'Mais tempo acha times melhores.')]
-      ]]
+      ['Configurar', SECTIONS.map(([key, icon, name]) => [name + '...', () => openSettings(key), undefined, icon])]
     ],
     Tools: () => [
-      ['Melhor time...', () => openTeams()],
-      ['Masterizar criatura...', () => openMastery()],
+      ['Melhor time...', () => openTeams(), undefined, 'autosetup'],
+      ['Masterizar criatura...', () => openMastery(), undefined, 'star-tier-4'],
+      ['Caça a shiny...', openShiny, undefined, 'shiny-star'],
       null,
-      ['Iniciar batalha', () => startBattle()],
+      ['Iniciar batalha', () => startBattle(), undefined, 'fight'],
       null,
-      ['Beber uma poção', () => runTask('Poção', drinkPotion)],
-      ['Juntar pergaminhos...', askFuse],
-      ['Usar pergaminhos...', askScrolls],
-      ['Vender criaturas...', askSell]
+      ['Beber uma poção', () => runTask('Poção', drinkPotion), undefined, 'stamina1'],
+      ['Juntar pergaminhos...', askFuse, undefined, 'summonscroll3'],
+      ['Usar pergaminhos...', askScrolls, undefined, 'summonscroll1'],
+      ['Vender criaturas...', askSell, undefined, 'goldpile']
     ],
-    Map: () => [['Ir para o mapa boosted', goToBoosted], ['Farmar o boosted com o melhor time', farmBoosted], null, ['Zerar fases...', askClear]],
+    Map: () => [['Ir para o mapa boosted', goToBoosted, undefined, 'boosted-map'], ['Farmar o boosted com o melhor time', farmBoosted, undefined, 'autoplay'], null, ['Zerar fases...', askClear, undefined, 'map']],
     Help: () => [
       ['Sobre', () => openPanel('about', 'Sobre', (body) => {
         body.append(
           make('p', '', 'BestiaryBot NG ' + VERSION + '. Homenagem ao TibiaBot NG, sem ligação com ele nem com o jogo.'),
-          make('p', '', 'Funções adaptadas do Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad), licença MIT.'),
+          make('p', '', 'Funções adaptadas do Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad), licença MIT. Ícones e retratos são os do próprio jogo.'),
           make('p', '', 'STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.')
         );
-      })]
+      }), undefined, 'info']
     ]
   };
 
@@ -1710,12 +2184,14 @@
     drop.setAttribute('role', 'menu');
     for (const item of items) {
       if (!item) { drop.append(make('hr')); continue; }
-      const [label, action, checked] = item;
+      const [label, action, checked, icon] = item;
       const sub = Array.isArray(action);
       const button = make('button');
       button.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemcheckbox');
       if (checked !== undefined) button.setAttribute('aria-checked', String(checked));
-      button.append(make('span', '', checked ? '✓' : ''), make('span', '', label), make('span', '', sub ? '▸' : ''));
+      const mark = make('span', '', icon ? null : checked ? '✓' : '');
+      if (icon) mark.append(ico(icon));
+      button.append(mark, make('span', '', label), make('span', '', sub ? '▸' : checked ? '✓' : ''));
       const openSub = () => { const r = button.getBoundingClientRect(); dropdown(action, r.right - 2, r.top - 3, level + 1); };
       button.addEventListener('click', () => { if (sub) return openSub(); closeMenu(); action(); });
       button.addEventListener('pointerenter', (e) => {
@@ -1747,12 +2223,35 @@
       button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && openMenuName && openMenuName !== name) toggleMenu(name, button); });
       menu.append(button);
     }
+    const tools = make('div', 'tools');
+    const tool = (icon, name, action, autoKey) => {
+      const node = make('button', 'tool', null, () => { closeMenu(); action(); });
+      node.title = name;
+      node.setAttribute('aria-label', name);
+      if (autoKey) node.dataset.auto = autoKey;
+      node.append(ico(icon));
+      return node;
+    };
+    const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + ' (liga e desliga)', () => setAuto(key, !auto[key]), key);
+    tools.append(
+      toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('goldpile', 'sell'), make('hr'),
+      tool('autosetup', 'Melhor time', () => openTeams()), tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), make('hr'),
+      tool('star-tier-4', 'Masterizar criatura', () => openMastery()), tool('shiny-star', 'Caça a shiny', openShiny), tool('graph', 'Dados', () => openData()), make('hr'),
+      tool('upgrades', 'Configurações', () => openSettings())
+    );
+    const gauges = make('div', 'gauges');
+    for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas no bestiário'], ['scrolls', 'summonscroll1', 'Pergaminhos (tipos 1 a 5)'], ['potions', 'stamina1', 'Poções (tipos 1 a 5)']]) {
+      const g = make('span');
+      g.title = name;
+      g.append(ico(icon), make('span', key, '-'));
+      gauges.append(g);
+    }
     const strip = make('div', 'strip');
     strip.append(make('div', 'off'), make('button', 'btn stop', 'STOP', () => stopAll()));
     const box = make('div', 'list log');
     box.style.cssText = 'margin:0;border-width:1px 0 0;height:84px';
     box.setAttribute('role', 'log');
-    win.append(menu, strip, box);
+    win.append(menu, tools, gauges, strip, box);
     place(win, cfg.left, cfg.top);
   }
 
@@ -1762,10 +2261,18 @@
     const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.sell && 'venda', run.phase !== 'idle' && 'batalha', testing ? 'teste no sandbox' : busy && doing, worker && 'calculando'].filter(Boolean);
     line.textContent = active.length ? 'Ativo: ' + active.join(', ') : 'Parado';
     line.className = active.length ? 'on' : 'off';
-    const list = windows.status?.querySelector('.list');
-    if (!list) return;
+    for (const node of windows.main.querySelectorAll('[data-auto]')) node.setAttribute('aria-pressed', String(auto[node.dataset.auto]));
     const s = readState();
     const show = (v) => v ?? '?';
+    const space = bestiary();
+    const sumOf = (prefix) => [1, 2, 3, 4, 5].reduce((n, t) => n + stock(prefix + t), 0);
+    const gauge = (key, text, bad) => { const g = windows.main.querySelector('.gauges .' + key); g.textContent = text; g.classList.toggle('bad', !!bad); };
+    gauge('stamina', show(s?.stamina), false);
+    gauge('bestiary', space ? space.have + '/' + space.size : '?', space?.full);
+    gauge('scrolls', sumOf('summonScroll'), false);
+    gauge('potions', sumOf('stamina'), false);
+    const list = windows.status?.querySelector('.list');
+    if (!list) return;
     list.replaceChildren(...(!s ? ['Aguardando o estado do jogo...'] : [
       'Jogador: ' + s.name + ' | Gold: ' + show(s.gold),
       'Stamina: ' + show(s.stamina) + ' | Custo do mapa: ' + show(s.cost),
@@ -1779,11 +2286,14 @@
   }
 
   const onOutside = (e) => { if (openMenuName && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('menu'))) closeMenu(); };
+  // Se a janela do navegador encolher, nenhuma janela do bot pode ficar fora da tela.
+  const onResize = () => { for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
   let timer = null;
 
   function tick() {
     if ((Object.values(auto).some(Boolean) || busy || run.phase === 'watching') && humanCheckVisible()) stopAll('Verificação humana na tela. Tudo desligado; resolva você mesmo.');
     const s = readState();
+    try { recordBattle(); } catch (error) { pending = null; console.error('[BestiaryBot NG]', error); }
     watchBattle(s);
     runAutos(s);
     refresh();
@@ -1800,6 +2310,7 @@
     if (run.control) window.AutoplayManager?.releaseControl?.(OWNER);
     Object.assign(run, { phase: 'idle', control: false });
     document.removeEventListener('pointerdown', onOutside, true);
+    removeEventListener('resize', onResize);
     host.remove();
     if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
   }
@@ -1810,6 +2321,7 @@
   root.append(style);
   document.body.append(host);
   document.addEventListener('pointerdown', onOutside, true);
+  addEventListener('resize', onResize);
   buildMain();
   log('BestiaryBot NG ' + VERSION + ' carregado. Tudo começa desligado.');
   timer = setInterval(tick, TICK_MS);
