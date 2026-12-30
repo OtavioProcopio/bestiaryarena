@@ -3,7 +3,7 @@
 Mod para o [Bestiary Arena](https://bestiaryarena.com/) com a cara do antigo TibiaBot NG.
 Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
-> **Confirmado no jogo real em 30/12/2026:** status, melhor time, teste no sandbox, juntar e usar pergaminhos (sem Hy'genie), autoplay no mapa boosted, treinar uma criatura e subir o tier. **Poções e venda** passaram apenas em testes com página e servidor falsos.
+> **Confirmado no jogo real em 30/12/2026:** status, melhor time, teste no sandbox, juntar e usar pergaminhos (sem Hy'genie), autoplay no mapa boosted, treinar uma criatura, subir o tier, zerar fases e poções. **Venda, caça a shiny com pergaminhos, "Até o máximo" e "Todas em fila"** passaram apenas em testes com página e servidor falsos.
 
 ![Janela do BestiaryBot NG com menus em cascata](docs/interface.png)
 
@@ -11,10 +11,12 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
 | Menu | Função |
 | --- | --- |
-| **Main** | Status, exportar deck, limpar log, restaurar padrões, sair |
+| **Main** | Dados, status, exportar deck, limpar log, restaurar padrões, sair |
 | **Options** | Liga e desliga poção automática, junção de pergaminhos e venda automática; configurações |
-| **Tools** | Melhor time, masterizar criatura, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
+| **Tools** | Melhor time, masterizar criatura, caça a shiny, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
 | **Map** | Ir para o mapa boosted do dia; farmar o boosted com o melhor time; zerar fases |
+
+A barra de ícones embaixo do menu tem as mesmas funções a um clique; os três primeiros são os automáticos e ficam verdes quando ligados. O último abre as **Configurações**, com uma aba para cada parte.
 
 **STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
@@ -22,6 +24,10 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
 - Tudo começa desligado, inclusive depois de recarregar a página.
 - **Venda:** nunca vende criatura travada, shiny, selada, despertada, equipada, treinada, no mapa, em time salvo ou na creche. Guarda a melhor de cada espécie. A venda manual mostra a lista antes; a automática só mexe em criaturas obtidas depois de ligada.
+- **Genes altos:** com 90% ou mais (ajustável em Venda), a criatura nunca é vendida nem consumida. Também nunca entra nas sobras uma com genes melhores que a principal.
+- **Bestiário cheio:** o bot avisa, não usa pergaminhos e para de juntar cópias.
+- **Antes de cada batalha** das tarefas automáticas, confere se o mapa e o time na tela são os que ele colocou. Se você mexeu, para sem gastar stamina.
+- **Histórico:** tudo o que foi vendido ou consumido fica em Main > Dados > Histórico.
 - **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. Tudo ajustável.
 - **Pergaminhos:** juntar não pode ser desfeito. Sem o Hy'genie funciona igual, só que uma fusão por vez, como no inventário. O uso para se sair um shiny.
 - Qualquer erro ou aviso de excesso de pedidos desliga a função. Nenhum pedido é repetido.
@@ -53,7 +59,8 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 ## Suposições a confirmar no jogo real
 
-- Os pedidos de poção, venda e fusão com o Hy'genie têm o formato usado hoje pelos mods da comunidade.
+- Entre os inimigos de um mapa, o jogo sorteia por igual qual cai. As chances de cópia dependem disso.
+- Os pedidos de venda e fusão com o Hy'genie têm o formato usado hoje pelos mods da comunidade.
 - `globalThis.state` traz inventário, creche e times salvos com os nomes documentados. A leitura de criaturas, equipamentos e mapas já foi confirmada no jogo real.
 - Pausar o autoplay deixa a batalha atual terminar.
 - A verificação humana é reconhecível na página.
@@ -68,7 +75,19 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 **Map > Zerar fases** pega as fases abertas que você ainda não venceu, acha um time para cada uma e luta de verdade no modo manual. Pula as que vencem menos de 60% na simulação, tenta até 3 vezes e segue para as que forem abrindo. Raids e mapas de vários andares ficam de fora. Para quando falta stamina, a menos que a Poção automática esteja ligada.
 
-**Tools > Masterizar criatura** mostra quais criaturas estão mais perto de subir de tier e o que falta em cada uma. **Treinar** procura o mapa que dá mais XP por stamina com ela no time (ou onde as cópias caem) e liga o autoplay até a meta. **Subir tier** mostra as cópias que serão consumidas e pede confirmação, porque não dá para desfazer. Cópia travada, shiny, equipada, treinada, em time salvo ou na creche nunca entra.
+**Tools > Masterizar criatura** mostra quais criaturas estão mais perto de subir de tier e o que falta em cada uma. **Treinar** procura o mapa que dá mais XP por stamina com ela no time (ou onde as cópias caem) e liga o autoplay até a meta. **Subir tier** mostra as cópias que serão consumidas e pede confirmação, porque não dá para desfazer. Cópia travada, shiny, equipada, treinada, em time salvo ou na creche nunca entra. A janela também mostra a chance de cair a cópia que falta, em qual mapa e quanta stamina deve custar.
+
+- **Até o máximo** repete treino, cópias e subida de tier na criatura escolhida até o tier 4 no nível 50. Pergunta uma vez, no começo.
+- **Todas em fila** faz o mesmo sempre com a criatura mais perto de evoluir, e pula as que não têm como avançar.
+- **Vender sobras** lista as repetidas fracas demais para o próximo tier.
+
+## Dados e shiny
+
+**Main > Dados** guarda cada batalha que terminar com o bot aberto: XP e gold por stamina de cada mapa, genes que caíram contra o esperado, melhores drops e histórico. Fica só no seu navegador (últimas 2.000 batalhas) e dá para exportar em CSV. O treino usa esses números para escolher o mapa.
+
+**Tools > Caça a shiny** usa pergaminhos do menor para o maior até sair um. São as melhores chances: 1 em 100 por pergaminho, de qualquer tipo, contra 1 em 100 mil por drop de batalha e 1 em 10 mil em raid. Por isso, juntar pergaminhos diminui a chance de shiny. Fontes: [wiki](https://bestiaryarena.wiki.gg/wiki/Shiny) e código do jogo.
+
+## Teste no sandbox
 
 **Testar no sandbox** luta 3 vezes com cada time sugerido para o mapa aberto, no sandbox do próprio jogo (precisa estar desbloqueado). Não gasta stamina nem itens, STOP interrompe, e o mapa volta como estava. Nos mapas de vários andares, testa só o primeiro.
 

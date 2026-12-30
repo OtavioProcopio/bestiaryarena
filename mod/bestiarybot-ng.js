@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.8.1';
+  const VERSION = '0.8.2';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -1086,12 +1086,12 @@
     .strip div { flex: 1; } .on { color: #060; font-weight: bold; } .off { color: #666; }
     .btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 3px; }
     .btn:disabled { color: #999; } .stop { color: #fff; font-weight: bold; background: linear-gradient(#e06a5c, #9d1c10); border-color: #570c05; }
-    .btn:disabled img { opacity: .4; } .body { max-height: calc(100vh - 34px); overflow: auto; padding: 8px; } .body p { margin: 0 0 7px; line-height: 1.4; max-width: 400px; }
+    .btn:disabled img { opacity: .4; } .body { max-height: calc(100vh - 34px); overflow: auto; padding: 8px; max-width: 470px; } .body p { margin: 0 0 7px; line-height: 1.4; max-width: 400px; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
     input { width: 64px; padding: 2px 4px; background: #fff; color: #000; border: 1px solid #7f8bab; } input.text { width: 150px; }
     input[aria-invalid=true] { background: #fcc; }
     .list { width: 300px; height: 130px; overflow: auto; padding: 4px; margin-bottom: 7px; background: #fff; border: 1px solid #7f8bab; line-height: 1.45; }
-    .log { background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
+    .log { width: 100%; background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
     .teams { width: 100%; min-width: 340px; height: 210px; user-select: text; } .teams .head { font-weight: bold; margin-top: 5px; } .teams .unit { padding-left: 14px; }
     .near { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 4px; border: 0; background: none; color: #000; text-align: left; } .near.on { color: #060; font-weight: bold; } .near:hover { background: #dfe5f2; }
     select.pick { max-width: 250px; }
@@ -1533,7 +1533,8 @@
     try { return !room.hidden?.(player()) && room.isUnlocked(player()) === true; } catch (_) { return false; }
   });
   const roomName = (id) => globalThis.state.utils.ROOM_NAME?.[id] ?? id;
-  const pendingRooms = () => openRooms().filter((room) => !player().rooms?.[room.id]);
+  const tooHard = new Set(); // fases sem time bom o bastante nesta sessão: ficam para o fim da fila
+  const pendingRooms = () => openRooms().filter((room) => !player().rooms?.[room.id]).sort((a, b) => Number(tooHard.has(a.id)) - Number(tooHard.has(b.id)));
 
   function gotoRoom(roomId) {
     const s = readState();
@@ -1605,6 +1606,7 @@
         const team = teams[0];
         if (percentOf(team) < cfg.clearChance) {
           stuck.set(room.id, percentOf(team));
+          tooHard.add(room.id);
           log(roomName(room.id) + ': o melhor time vence só ' + percentOf(team) + '%. Pulei, sem gastar stamina.', 'warn');
           continue;
         }
@@ -1620,7 +1622,7 @@
           won = await fightOnce(room.id, team, mine);
         }
         if (won && !(await waitFor(() => player().rooms?.[room.id], 10000, mine))) throw new Halt('Venci, mas o jogo não registrou a fase. Recarregue a página.');
-        if (won) { cleared++; log('FASE ZERADA: ' + roomName(room.id) + '!', 'good'); } else stuck.set(room.id, percentOf(team));
+        if (won) { cleared++; tooHard.delete(room.id); log('FASE ZERADA: ' + roomName(room.id) + '!', 'good'); } else stuck.set(room.id, percentOf(team));
       }
     } finally {
       log('Zerar fases: ' + cleared + ' zerada(s) em ' + battles + ' batalha(s).' +
@@ -2253,6 +2255,7 @@
     const box = make('div', 'list log');
     box.style.cssText = 'margin:0;border-width:1px 0 0;height:84px';
     box.setAttribute('role', 'log');
+    win.style.width = '322px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
     win.append(menu, tools, gauges, strip, box);
     place(win, cfg.left, cfg.top);
   }

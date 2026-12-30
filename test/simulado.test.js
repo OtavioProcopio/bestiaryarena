@@ -412,7 +412,7 @@ test('configurações: abas numa janela só, valida todas e liga o automático a
   const filter = process.argv[2];
   const queue = tests.filter((t) => !filter || t.name.includes(filter));
   const total = queue.length;
-  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await runOne(queue.shift()); }));
+  await Promise.all(Array.from({ length: Math.max(4, Math.min(10, require("os").cpus().length * 2)) }, async () => { while (queue.length) await runOne(queue.shift()); }));
   await browser.close();
   console.log((total - failed) + ' de ' + total + ' testes passaram');
   process.exit(failed ? 1 : 0);
