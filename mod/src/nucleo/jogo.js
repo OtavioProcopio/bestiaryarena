@@ -82,6 +82,12 @@ export function hasFlag(name) {
   try { return new globalThis.state.utils.Flags(player().flags).isSet(name) === true; } catch (_) { return false; }
 }
 
+// O jogo só expõe a primeira lista de melhorias; as posições da segunda (flagsB) foram lidas do código dele.
+const FLAGS_B = { raids: 1, floors: 5, doctor: 11, mountainFortressB: 12, ankDlc: 14, goto: 15, staminaRefiller: 16 };
+export const hasFlagB = (name) => ((Number(player()?.flagsB) || 0) & (1 << FLAGS_B[name])) !== 0;
+export const withFlagB = (flagsB, name) => (Number(flagsB) || 0) | (1 << FLAGS_B[name]);
+export const withFlag = (flags, name) => globalThis.state.utils.Flags.getNextPlayerFlags(flags, true, name);
+
 // Criaturas no mapa, em times salvos ou na creche.
 export function inUseIds(p) {
   const inUse = new Set();

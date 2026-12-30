@@ -37,7 +37,7 @@ function fakeGame(opts) {
   if (!opts.noState) window.state = { GAME_VERSION: 7, board: part('board'), player: part('player'), gameTimer: part('gameTimer'), daily: part('daily'),
     utils: { ROOMS: [{ id: 'r', type: 'single', maxTeamSize: 4, staminaCost: 3, file: { data: { hitboxes: [true, false] } } }, { id: 'boo', type: 'multi' }],
     getEquipment: () => ({ metadata: { name: 'Boots' } }), getBoardMonstersFromRoomId: (id) => { if (id === 'boo') throw new Error('x'); return [{ tileIndex: 85, villain: true, gameId: 1, level: 10, tier: 0, equip: null }]; },
-    ROOM_NAME: { r: 'Sewers', boo: 'Boosted' }, getMonster: (id) => ({ metadata: { name: { 1: 'Rat', 2: 'Bear' }[id], baseStats: { hp: 10 } } }), Flags: class { isSet(k) { return k === 'sandbox' ? !opts.noSandbox : !opts.noGenie; } } } };
+    ROOM_NAME: { r: 'Sewers', boo: 'Boosted' }, getMonster: (id) => ({ metadata: { name: { 1: 'Rat', 2: 'Bear' }[id], baseStats: { hp: 10 } } }), Flags: class { static getNextPlayerFlags(f, on, k) { (window.compradas ||= []).push(k); return f; } isSet(k) { if ((window.compradas || []).includes(k)) return true; if (opts.sem?.includes(k)) return false; return k === 'sandbox' ? !opts.noSandbox : !opts.noGenie; } } } };
   const draw = () => { st.textContent = g.stamina; pause.style.display = ctx.board.autoplay.state === 'running' ? '' : 'none'; };
   g.draw = draw;
   let summons = 0;
@@ -64,6 +64,16 @@ function fakeGame(opts) {
       if (proc === 'inventory.removeFromDaycare') data = { removedMonster: m, updatedSlot: { id: slot.id }, addedExp: 0 };
       if (proc === 'inventory.addToDaycare') data = { addedMonster: json.monsterId, slotAddedTo: { id: slot.id, monsterId: json.monsterId, leftAt: Date.now() } };
     }
+    if (proc === 'inventory.monsterSqueezer') data = { dustDiff: 10 * json.length };
+    if (proc === 'game.equipsToDust') data = { dustDiff: 25 * json.length };
+    if (proc === 'account.redeemPlayerLevelReward') data = { nextLastLevelReward: ctx.player.lastLevelReward + 1, nextLevelReward: 0, itemKey: 'insightStone5', inventoryDiff: { insightStone5: 1 } };
+    if (proc === 'quest.seashell') data = { nextState: { streak: 2, readyAt: Date.now() + 1e8 }, expDiff: 10, itemKey: 'dust', dustDiff: 200 };
+    if (proc === 'quest.finishHuntingTask') data = { task: { rank: 4, points: 2, resetAt: 0 }, expDiff: 5, inventoryDiff: { stamina2: 1 }, xmasTokensDiff: 2000 };
+    if (proc === 'quest.setNewHuntingTask') data = { rank: 4, points: 2, resetAt: Date.now() + 1e8, gameId: 2, killCount: 0 };
+    if (proc === 'quest.xmasCashoutBank') return { ok: true, status: 200, json: async () => [{ result: { data: { json: null } } }] };
+    if (proc === 'inventory.monsterStatRune') { const k = { runeHp: 'hp', runeAr: 'armor' }[json.rune]; data = { nextStatValue: ctx.player.monsters.find((x) => x.id === json.monsterId)[k] + 1, inventoryDiff: { [json.rune]: -1 } }; }
+    if (proc === 'inventory.insightStone') data = { addedExp: 20, nextExp: 0, inventoryDiff: { insightStone5: -1 } };
+    if (proc.startsWith('store.buy')) data = { goldDiff: -15000 };
     if (proc === 'game.sellMonster') data = { goldValue: 60 };
     return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
   };

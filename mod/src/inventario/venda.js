@@ -72,16 +72,10 @@ export async function sellCreatures(ids, limit, mine, below) {
 // Cópias que a venda automática deixa quietas: as que já têm cor útil e, para quem
 // só espera cópias, as que os dados ainda podem acertar (se sobrar espaço no bestiário).
 export function herdNeeds() {
+  // Despertar não usa estas cópias: consome uma criatura selada, e selada nunca é vendida.
   const keep = new Set();
   const mastered = new Set();
   for (const m of player().monsters) if ((m.tier ?? 0) >= 4) mastered.add(m.gameId);
-  // Quem está no tier 4 ainda pede 1 amarela para despertar: guarda a pior delas, até a espécie ter uma despertada.
-  for (const gameId of mastered) {
-    const same = player().monsters.filter((m) => m.gameId === gameId);
-    if (same.some((m) => (m.tier ?? 0) > 4 || m.awaken)) continue;
-    const spare = same.filter((m) => (m.tier ?? 0) < 4 && genesOf(m) >= 80 && !m.locked && !m.shiny).sort((a, b) => genesOf(a) - genesOf(b))[0];
-    if (spare) keep.add(String(spare.id));
-  }
   const room = bestiary();
   const roomy = !room || room.size - room.have > 5;
   let plans;

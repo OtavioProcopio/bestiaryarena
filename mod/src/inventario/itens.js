@@ -1,13 +1,10 @@
 // Melhorar e buscar itens.
 import { Halt } from '../nucleo/erros.js';
-import { startBattle } from '../batalha/autoplay.js';
+import { fightUntil } from '../batalha/farmar.js';
 import { engine } from '../batalha/motor.js';
-import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
-import { FINAL_SEEDS, TEAMS_KEY, loadTeams, percentOf, randomSeed, searchTeams } from '../batalha/times.js';
-import { tally } from '../historico/batalhas.js';
-import { cfg } from '../nucleo/config.js';
-import { estado, run } from '../nucleo/estado.js';
-import { contextOf, gotoRoom, hasFlag, itemName, openRooms, player, roomName, updatePlayer } from '../nucleo/jogo.js';
+import { FINAL_SEEDS, TEAMS_KEY, loadTeams, randomSeed } from '../batalha/times.js';
+import { estado } from '../nucleo/estado.js';
+import { contextOf, hasFlag, itemName, openRooms, player, roomName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { checkEpoch, pause } from '../nucleo/tarefas.js';
@@ -112,27 +109,34 @@ export async function farmItem(gameId, status, mine) {
   const start = count();
   const [spot] = itemSpots(gameId);
   if (!spot) throw new Halt('Nenhum mapa aberto dá este item.');
-  status('Procurando um time para ' + roomName(spot.room.id) + '...');
-  const { teams: [team] } = await searchTeams(spot.room.id, 'velocidade', () => {}, mine, { quick: true });
-  if (percentOf(team) < cfg.copyChance) throw new Halt('O melhor time vence só ' + percentOf(team) + '% em ' + roomName(spot.room.id) + '. Não vou gastar stamina.');
-  let battles = 0;
-  let failed = 0;
-  while (count() === start) {
-    if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido, e o item ainda não caiu.');
-    await ensureStamina(spot.room.staminaCost, mine, true);
-    gotoRoom(spot.room.id);
-    placeTeam(team, 'autoplay');
-    status('Lutando em ' + roomName(spot.room.id) + ' até cair. STOP pausa.');
-    estado.doing = 'buscar item em ' + roomName(spot.room.id);
-    await readyToFight(spot.room.id, team, mine);
-    const before = { ...tally };
-    await startBattle(() => count() > start, cfg.masterBattles - battles);
-    if (run.phase === 'idle') throw new Halt('A batalha não começou.');
-    await sessionEnd(spot.room.staminaCost, mine);
-    const fought = tally.fights - before.fights || run.runs;
-    battles += Math.max(1, fought);
-    failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
-    if (failed >= 5) throw new Halt('Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.');
-  }
+  const battles = await fightUntil({ room: spot.room, done: () => count() > start, what: 'buscar item', status, mine });
   log('O item caiu depois de ' + battles + ' batalha(s)!', 'good');
+}
+
+// Poeira que cada item devolve ao ser desencantado (conta do jogo).
+export const dustOf = (tier) => (tier === 1 ? 25 : Math.round(20 * tier * (tier - 1)));
+
+// Itens que não fazem falta: T1 e T2 que ninguém usa, quando você tem outro igual melhor ou do mesmo tier.
+// Ficam: equipados, de time salvo ou do bot, par de forja de um item em uso e item de evento (não volta a cair).
+export function spareEquips() {
+  const p = player();
+  const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
+  for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
+  for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
+  const free = p.equips.filter((e) => !used.has(String(e.id)));
+  return free.filter((e) => {
+    if (!(e.tier <= 2) || /santa hat/i.test(itemName(e))) return false;
+    const same = p.equips.filter((x) => x.gameId === e.gameId && x.id !== e.id);
+    if (same.some((x) => used.has(String(x.id)) && x.tier === e.tier)) return false;
+    return same.some((x) => x.tier > e.tier || (x.tier === e.tier && String(x.id) > String(e.id)));
+  });
+}
+
+export async function disenchant(ids, mine) {
+  const spare = new Set(spareEquips().map((e) => e.id));
+  if (!ids.length || ids.some((id) => !spare.has(id))) throw new Halt('Seus itens mudaram. Abra o roteiro de novo.');
+  const { dustDiff } = await api('game.equipsToDust', ids, mine);
+  if (!Number.isFinite(Number(dustDiff))) throw new Halt('Resposta inesperada. Recarregue o jogo para conferir.');
+  updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(dustDiff), equips: prev.equips.filter((e) => !ids.includes(e.id)) }));
+  log('Desencantou ' + ids.length + ' item(ns): +' + dustDiff + ' de poeira.', 'good');
 }

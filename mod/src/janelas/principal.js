@@ -14,6 +14,7 @@ import { openData } from './historico.js';
 import { openItems } from './itens.js';
 import { openMastery } from './maestria.js';
 import { openTeams, worker } from './melhor-time.js';
+import { openAwaken, openPlan, openShop } from './roteiro.js';
 import { openShiny } from './shiny.js';
 import { cfg, defaults, saveConfig } from '../nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES, VERSION } from '../nucleo/constantes.js';
@@ -46,10 +47,15 @@ const MENUS = {
     ['Venda automática', () => setAuto('sell', !auto.sell), auto.sell, 'goldpile'],
     ['Creche automática', () => setAuto('care', !auto.care), auto.care, 'daycare'],
     ['Evolução automática', () => setAuto('evolve', !auto.evolve), auto.evolve, 'up'],
+    ['Quests automáticas', () => setAuto('quest', !auto.quest), auto.quest, 'quest'],
     null,
     ['Configurar', SECTIONS.map(([key, icon, name]) => [name + '...', () => openSettings(key), undefined, icon])]
   ],
   Tools: () => [
+    ['Roteiro...', openPlan, undefined, 'quest'],
+    ['Loja de melhorias...', openShop, undefined, 'goldpile'],
+    ['Despertar e runas...', openAwaken, undefined, 'star-tier-awaken'],
+    null,
     ['Melhor time...', () => openTeams(), undefined, 'autosetup'],
     ['Masterizar criatura...', () => openMastery(), undefined, 'star-tier-4'],
     ['Treinar em grupo...', openGroup, undefined, 'creature'],
@@ -134,7 +140,8 @@ export function buildMain() {
   };
   const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + ' (liga e desliga)', () => setAuto(key, !auto[key]), key);
   tools.append(
-    toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), make('hr'),
+    toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), toggle('quest', 'quest'), make('hr'),
+    tool('info', 'Roteiro: o que fazer agora', openPlan),
     tool('autosetup', 'Melhor time', () => openTeams()), tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), make('hr'),
     tool('star-tier-4', 'Masterizar criatura', () => openMastery()), tool('creature', 'Treinar em grupo', openGroup), tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice()), tool('equips', 'Melhorar itens', openItems), tool('shiny-star', 'Caça a shiny', openShiny), tool('graph', 'Dados', () => openData()), make('hr'),
     tool('upgrades', 'Configurações', () => openSettings())
@@ -151,7 +158,7 @@ export function buildMain() {
   const box = make('div', 'list log');
   box.style.cssText = 'margin:0;border-width:1px 0 0;height:84px';
   box.setAttribute('role', 'log');
-  win.style.width = '448px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
+  win.style.width = '496px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
   win.append(menu, tools, gauges, strip, box);
   place(win, cfg.left, cfg.top);
 }
@@ -166,7 +173,7 @@ export function renderLog() {
 export function refresh() {
   const line = windows.main?.querySelector('.strip div');
   if (!line) return;
-  const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.open && 'abrir', auto.sell && 'venda', auto.care && 'creche', auto.evolve && 'evolução', run.phase !== 'idle' && 'batalha', estado.testing ? 'teste no sandbox' : estado.busy && estado.doing, worker && 'calculando'].filter(Boolean);
+  const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.open && 'abrir', auto.sell && 'venda', auto.care && 'creche', auto.evolve && 'evolução', auto.quest && 'quests', run.phase !== 'idle' && 'batalha', estado.testing ? 'teste no sandbox' : estado.busy && estado.doing, worker && 'calculando'].filter(Boolean);
   line.textContent = active.length ? 'Ativo: ' + active.join(', ') : 'Parado';
   line.className = active.length ? 'on' : 'off';
   for (const node of windows.main.querySelectorAll('[data-auto]')) node.setAttribute('aria-pressed', String(auto[node.dataset.auto]));

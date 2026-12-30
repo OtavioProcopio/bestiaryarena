@@ -2,6 +2,7 @@
 import { Halt } from '../nucleo/erros.js';
 import { setupTeam } from './sandbox.js';
 import { drinkPotion, nextPotion } from '../inventario/pocoes.js';
+import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
 import { WAIT_MS } from '../nucleo/constantes.js';
 import { auto, autoStart, count, estado, run } from '../nucleo/estado.js';
@@ -16,6 +17,7 @@ export function placeTeam(team, mode) {
 
 // wait: sem poção automática, espera a stamina voltar sozinha em vez de encerrar a tarefa.
 export async function ensureStamina(cost, mine, wait = false) {
+  await ensureRoom(mine);
   for (let told = false; ;) {
     const now = readStamina();
     if (now === null) throw new Halt('Não consegui ler a stamina.');

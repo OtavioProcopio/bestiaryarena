@@ -1,0 +1,54 @@
+// Melhorias da loja compradas com gold. Beast Coins (dinheiro de verdade) nunca são usadas aqui.
+import { Halt } from '../nucleo/erros.js';
+import { hasFlag, hasFlagB, player, updatePlayer, withFlag, withFlagB } from '../nucleo/jogo.js';
+import { log } from '../nucleo/registro.js';
+import { api } from '../nucleo/servidor.js';
+import { quests } from './conta.js';
+
+const flag = (name) => ({ have: () => hasFlag(name), gain: (next) => ({ ...next, flags: withFlag(next.flags, name) }) });
+const flagB = (name) => ({ have: () => hasFlagB(name), gain: (next) => ({ ...next, flagsB: withFlagB(next.flagsB, name) }) });
+const quest = (name) => ({ have: () => !!quests()[name], gain: (next) => next });
+
+// Preços lidos do código do jogo; o servidor é quem cobra. A ordem é a sugerida: primeiro o que abre mais coisa.
+export const UPGRADES = [
+  { id: 'mountainFortress', name: 'Forte da Montanha', price: 1500, call: 'buyMountainFortress', why: 'subir o tier das criaturas', ...flag('mountainFortress') },
+  { id: 'daycare', name: 'Creche', price: 1500, call: 'buyDaycareSlot', why: 'XP de graça, o dia todo', have: () => player().daycareSlots?.length >= 1, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
+  { id: 'daycare2', name: '2ª vaga da creche', price: 2000, call: 'buyDaycareSlot', why: 'o dobro de XP de graça', needs: () => player().daycareSlots?.length >= 1, have: () => player().daycareSlots?.length >= 2, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
+  { id: 'npcTask', name: 'Tasks de caça (Grizzly Adams)', price: 3000, call: 'buyNpcTask', why: 'uma recompensa a cada 6 horas', ...quest('task') },
+  { id: 'containerSlot', name: 'Mais 10 vagas no bestiário', price: 4000, call: 'buyBestiaryContainerSlots', input: { currency: 'gold' }, why: 'para não perder criaturas', have: () => hasFlag('storeBestiaryContainer'), gain: (next, r) => ({ ...next, flags: withFlag(next.flags, 'storeBestiaryContainer'), monsterContainerTierGold: next.monsterContainerTierGold + (Number(r.monsterContainerTierGoldDiff) || 0) }) },
+  { id: 'sandbox', name: 'Sandbox', price: 3000, call: 'buySandbox', why: 'testar times sem gastar stamina', ...flag('sandbox') },
+  { id: 'autosetup', name: 'Autoconfigurar', price: 5000, call: 'buyAutosetup', why: 'quest principal', ...flag('autosetup') },
+  { id: 'boostedMap', name: 'Mapas boostados', price: 10000, call: 'buyBoostedMap', why: 'mais XP e itens', ...flag('boostedMap') },
+  { id: 'raids', name: 'Invasões', price: 20000, call: 'buyRaids', why: 'criaturas e itens exclusivos', ...flagB('raids') },
+  { id: 'yasir', name: 'Contrato do Yasir', price: 25000, call: 'buyYasir', why: 'trocar gold e poeira', ...flag('yasir') },
+  { id: 'monsterSqueezer', name: 'Espremedor', price: 30000, call: 'buyMonsterSqueezer', why: 'amarelas sobrando viram poeira', ...flag('monsterSqueezer') },
+  { id: 'forge', name: 'Forja', price: 50000, call: 'buyForge', why: 'melhorar itens', ...flag('forge') },
+  { id: 'rookgaardDlc', name: 'Expansão Rookgaard', price: 30000, call: 'buyRookgaardDlc', why: 'mapas novos', map: true, ...flag('rookgaardDlc') },
+  { id: 'monsterSoup', name: 'Caldeirão Monstruoso', price: 15000, call: 'buyMonsterSoup', why: 'é uma das próximas etapas da quest principal e permite recuperar o que for vendido por engano', ...flag('monsterSoup') },
+  { id: 'villainDlc', name: 'Covil dos Vilões', price: 40000, call: 'buyVillainDlc', why: 'mapas novos', map: true, ...flag('villainDlc') },
+  { id: 'carlinDlc', name: 'Maze of the Lost Souls', price: 50000, call: 'buyCarlinDlc', why: 'mapas novos', map: true, ...flag('carlinDlc') },
+  { id: 'floors', name: 'Andares', price: 60000, call: 'buyFloors', why: 'mais recompensa e criaturas seladas', ...flagB('floors') },
+  { id: 'ankDlc', name: 'Ankrahmun', price: 100000, call: 'buyAnkDlc', why: 'região nova inteira, e é ela que abre o caminho para Edron', map: true, ...flagB('ankDlc') },
+  { id: 'mountainFortressB', name: 'Despertar', price: 65000, call: 'buyMountainFortressB', why: 'despertar criaturas', needs: () => hasFlag('mountainFortress'), ...flagB('mountainFortressB') },
+  { id: 'doctor', name: 'Dr. Mefistófeles', price: 66666, call: 'buyDoctor', why: 'só serve depois de despertar a primeira criatura', ...flagB('doctor') },
+  { id: 'genie', name: "Hy'genie", price: 15000, call: 'buyGenie', why: 'junta tudo de uma vez; o bot já junta sozinho, só mais devagar', ...flag('genie') },
+  { id: 'plant', name: 'Planta Dragão', price: 100000, call: 'buyPlant', why: 'vende sozinha; o bot já faz isso', ...quest('plant') },
+  { id: 'goto', name: 'Teleporte Gnômico', price: 20000, call: 'buyGoto', why: 'atalho entre mapas; o bot já troca de mapa', ...flagB('goto') },
+  { id: 'staminaRefiller', name: 'Refil de Stamina', price: 150000, call: 'buyStaminaRefiller', why: 'bebe poções sozinho; o bot já faz isso', ...flagB('staminaRefiller') }
+];
+
+export const missingUpgrades = () => UPGRADES.filter((u) => !u.have() && (!u.needs || u.needs()));
+
+export async function buyUpgrade(id, mine) {
+  const item = UPGRADES.find((u) => u.id === id);
+  if (!item || item.have()) throw new Halt('Você já tem essa melhoria.');
+  if ((player().gold || 0) < item.price) throw new Halt('Falta gold: ' + (player().gold || 0) + ' de ' + item.price + '.');
+  const reply = await api('store.' + item.call, item.input, mine);
+  if (!(Number(reply.goldDiff) < 0)) throw new Halt('Resposta inesperada da loja. Recarregue o jogo para conferir.');
+  updatePlayer((prev) => {
+    const next = item.gain({ ...prev, gold: (prev.gold || 0) + Number(reply.goldDiff), questLog: { ...prev.questLog, ...reply.questLogDiff } }, reply);
+    // Expansão de mapa também devolve stamina.
+    return reply.nextStaminaWillBeFullAt ? { ...next, staminaWillBeFullAt: reply.nextStaminaWillBeFullAt, staminaExcessMs: (prev.staminaExcessMs || 0) + (Number(reply.staminaExcessMsDiff) || 0) } : next;
+  });
+  log('Comprou ' + item.name + ' por ' + -reply.goldDiff + ' de gold.', 'good');
+}

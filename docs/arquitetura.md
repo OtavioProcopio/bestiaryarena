@@ -10,6 +10,7 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 | `historico/` | Batalhas guardadas, chances de drop e exportação |
 | `batalha/` | Start e pausa, motor do jogo em memória, procura de time, sandbox e fases |
 | `inventario/` | Poções, pergaminhos, venda, creche, dados de stats, itens e evolução |
+| `roteiro/` | O que fazer agora: recompensas, tasks de caça, loja, runas, despertar e a ordem dos passos |
 | `treino/` | O que falta para evoluir, treino de uma criatura e em grupo |
 | `janelas/` | Tudo o que aparece na tela, uma janela por arquivo |
 | `automaticos.js` | Liga, desliga e roda os automáticos |

@@ -2,6 +2,7 @@
 import { careWork, tendDaycare } from './inventario/creche.js';
 import { Halt } from './nucleo/erros.js';
 import { stopBattle } from './batalha/autoplay.js';
+import { roomNeeded, roomTurn } from './inventario/espaco.js';
 import { evolveNext, evolveOne, evolveWait } from './inventario/evolucao.js';
 import { fuseScrolls, planFusions, summon } from './inventario/pergaminhos.js';
 import { drinkPotion } from './inventario/pocoes.js';
@@ -13,7 +14,11 @@ import { auto, autoStart, count, estado, run } from './nucleo/estado.js';
 import { bestiary, daycareKnown, player, readState, sessionActive, stock } from './nucleo/jogo.js';
 import { log } from './nucleo/registro.js';
 import { herdFree, runQuick } from './nucleo/tarefas.js';
+import { claimAll, readyRewards } from './roteiro/recompensas.js';
 
+// Quests: pega o que está pronto e troca a task de caça. Nada disso gasta coisa sua.
+let questCheckAt = 0;
+let roomCheckAt = 0;
 let knownIds = new Set(); // criaturas que já existiam ao ligar a venda automática
 
 export function setAuto(key, on, reason) {
@@ -48,6 +53,10 @@ export function runAutos(s) {
     return autoTask('potion', drinkPotion);
   }
   if (auto.fuse && planFusions().length) return autoTask('fuse', fuseScrolls);
+  if (auto.quest && Date.now() >= questCheckAt) {
+    questCheckAt = Date.now() + 5000;
+    if (readyRewards().length) return autoTask('quest', claimAll);
+  }
   if (!herdFree()) return;
   if (auto.evolve && Date.now() >= estado.evolveAt) {
     estado.evolveAt = Date.now() + 5000;
@@ -61,6 +70,10 @@ export function runAutos(s) {
     // Com o bestiário quase cheio, só espera abrir vaga: com batalha rodando, o jogo recusa antes da última (visto com 119 de 120).
     const room = bestiary();
     if (tier && !(room && room.size - room.have < 3)) return autoTask('open', (mine) => summon(tier, 'Pergaminho ' + SCROLL_NAMES[tier], mine));
+  }
+  if (auto.sell && Date.now() >= roomCheckAt) {
+    roomCheckAt = Date.now() + 3000;
+    if (roomNeeded()) return autoTask('sell', roomTurn);
   }
   if (auto.sell) {
     const left = cfg.sellLimit - (count.sold - autoStart.sell);

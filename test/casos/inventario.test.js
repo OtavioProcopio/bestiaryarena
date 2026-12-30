@@ -106,10 +106,16 @@ test('venda manual: lista as sobras de espécie no tier 4 e deixa as cópias út
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('sobra', 1, 14, { exp: 5, tier: 0 }), mon('presa', 1, 9, { exp: 5, tier: 0, locked: true }), mon('urso', 2, 15, { exp: 10, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.menu('Tools', 'Vender criaturas...'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Bear - 25% de genes', 'Rat - 70% de genes']); await h.click('Vender 2'); await h.says('Vendeu 2');
 }, { sellBelow: 60, protectGenes: 90 });
-test('venda: espécie no tier 4 guarda uma amarela para despertar', {}, async (h) => {
-  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 19, { exp: 45, tier: 4 }), mon('amarela1', 1, 16.4, { exp: 5, tier: 0 }), mon('amarela2', 1, 17, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
-  await h.menu('Tools', 'Vender criaturas...'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Rat - 85% de genes']);
+test('venda: espécie no tier 4 vende as amarelas que sobram, mas nunca a selada', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 19, { exp: 45, tier: 4 }), mon('amarela', 1, 16.4, { exp: 5, tier: 0 }), mon('selada', 1, 17, { exp: 5, tier: 5 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.menu('Tools', 'Vender criaturas...'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Rat - 82% de genes']);
 }, { protectGenes: 90 });
+test('vagas: com o bestiário cheio, espreme a amarela sobrando, vende o que menos vale e para ao abrir espaço', { player: { dust: 0, monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('ratCinza', 1, 9, { exp: 5, tier: 0 }), mon('ratAmarelo', 1, 16.4, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 30, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('presa', 2, 3, { exp: 5, tier: 0, locked: true })];
+    while (p.monsters.length < 40) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.menu('Options', 'Venda automática'); await h.says('+10 de poeira', 12000); await h.page.waitForTimeout(3000);
+  assert.deepEqual(await h.calls(), [['game.sellMonster', 'ratCinza'], ['inventory.monsterSqueezer', ['ratAmarelo']]]);
+}, { freeSlots: 5, protectGenes: 90 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
   await h.menu('Tools', 'Melhorar itens...'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);

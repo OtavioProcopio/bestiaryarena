@@ -4,6 +4,7 @@ import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { percentOf, searchTeams } from '../batalha/times.js';
 import { roomStats, tally } from '../historico/batalhas.js';
+import { ensureRoom } from '../inventario/espaco.js';
 import { evolveNext, evolveOne } from '../inventario/evolucao.js';
 import { cfg } from '../nucleo/config.js';
 import { auto, estado, run } from '../nucleo/estado.js';
@@ -22,6 +23,7 @@ async function findGroup(status, mine) {
   const list = learnersNow();
   if (!list.length) throw new Halt('Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.');
   const ids = new Set(list.map((x) => x.m.id));
+  const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
   const stats = roomStats();
   const rooms = openRooms().map((room) => {
     const seen = stats.get(room.id);
@@ -31,13 +33,15 @@ async function findGroup(status, mine) {
   let best = null;
   for (const [i, x] of rooms.entries()) {
     // Nem vencendo sempre com o time todo aprendendo este mapa passaria do melhor: os próximos também não.
-    if (best && x.top <= best.gain) break;
+    if (best && x.top * 1.5 <= best.gain) break;
     estado.doing = 'treino em grupo: testando ' + roomName(x.room.id);
     status('Testando ' + roomName(x.room.id) + ' (' + (i + 1) + ' de até ' + rooms.length + ')...' + (best ? ' Melhor até agora: ' + roomName(best.room.id) + ', com ' + best.count + ' aprendendo.' : ''));
     const { teams } = await searchTeams(x.room.id, 'velocidade', () => {}, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids });
     for (const team of teams) {
       const count = team.criaturas.filter((c) => ids.has(c.id)).length;
-      const gain = team.vitoria * count * x.xp / x.room.staminaCost; // XP somada, por stamina
+      // Quem já tem todas as cópias vale mais: chegando ao nível máximo, evolui e ainda libera as vagas delas.
+      const value = team.criaturas.reduce((sum, c) => sum + (ids.has(c.id) ? (ready.has(c.id) ? 1.5 : 1) : 0), 0);
+      const gain = team.vitoria * value * x.xp / x.room.staminaCost; // XP somada, por stamina
       if (count && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
     }
   }
@@ -56,6 +60,7 @@ export async function trainGroup(status, mine) {
       if (left <= 0) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido.');
       // Sobe quem já pode antes de escolher o time: com o tier novo, volta a ganhar XP.
       if (auto.evolve) await exclusive(mine, async () => { for (let next; (next = evolveNext());) await evolveOne(next, mine); });
+      await ensureRoom(mine);
       const spot = await findGroup(status, mine);
       const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
       while (missing() === spot.ids.length && battles < cfg.masterBattles) {

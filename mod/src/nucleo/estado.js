@@ -17,5 +17,5 @@ export const run = { phase: 'idle', mode: null, control: false, fresh: false, la
 export const testResults = []; // o que cada batalha deu, para calibrar o otimizador
 
 // Sempre começam desligados: recarregar a página nunca religa nada.
-export const auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false };
+export const auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false, quest: false };
 export const autoStart = { potion: 0, sell: 0, dice: 0, open: 0 };

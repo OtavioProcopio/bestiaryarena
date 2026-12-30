@@ -1,0 +1,35 @@
+// Roteiro, quests, loja e runas.
+const assert = require('assert');
+const { useEngine } = require('../ajuda/cenarios.js');
+
+module.exports = (test) => {
+const empty = (h) => h.page.evaluate(() => { Object.assign(game.ctx.player, { boardConfigs: {}, daycareSlots: [], equips: [] }); game.ctx.board.boardConfig = []; });
+
+test('roteiro: pega o que é de graça e troca a task, sem gastar nada', { player: { exp: 800, lastLevelReward: 2, dust: 0, monsterContainerTierGold: 2, monsterContainerTierCoin: 0,
+  questLog: { seashell: { streak: 1, readyAt: 0 }, task: { rank: 3, points: 1, gameId: 1, killCount: 30, resetAt: 0 }, xmas: { tokens: 5, tokensBank: 7, kills: 0, tokensSpent: 0 } } } }, async (h) => {
+  await useEngine(h); await empty(h); await h.menu('Tools', 'Roteiro...'); assert(/Pegar 4 recompensas/.test(await h.page.locator('.steps').innerText())); assert.equal((await h.calls()).length, 0);
+  await h.click('Pegar'); await h.says('Nova task: 30 Bear', 20000);
+  assert.deepEqual((await h.calls()).map((c) => c[0]), ['account.redeemPlayerLevelReward', 'quest.seashell', 'quest.xmasCashoutBank', 'quest.finishHuntingTask', 'quest.setNewHuntingTask']);
+  assert.deepEqual(await h.page.evaluate(() => { const p = game.ctx.player; return [p.questLog.xmas.tokens, p.questLog.xmas.tokensBank, p.dust, p.lastLevelReward, p.inventory.insightStone5, p.questLog.task.gameId]; }), [2012, 0, 200, 3, 1, 2]);
+});
+test('quests automáticas: pegam sozinhas o que ficou pronto', { player: { questLog: { seashell: { streak: 1, readyAt: 0 } } } }, async (h) => {
+  await useEngine(h); await empty(h); await h.menu('Options', 'Quests automáticas'); await h.says('Pegou: Concha diária', 12000); assert.deepEqual((await h.calls()).map((c) => c[0]), ['quest.seashell']);
+});
+test('loja: compra só com confirmação, desconta o gold e não oferece o que falta gold', { sem: ['monsterSoup'], player: { gold: 45000, flagsB: 0, questLog: {} } }, async (h) => {
+  await useEngine(h); await empty(h); await h.menu('Tools', 'Loja de melhorias...'); const buy = h.page.locator('.step', { hasText: 'Caldeirão' }).locator('button');
+  assert(await h.page.locator('.step', { hasText: 'Ankrahmun' }).locator('button').isDisabled()); await buy.click(); assert.equal((await h.calls()).length, 0);
+  await h.click('Comprar'); await h.says('Comprou Caldeirão'); assert.deepEqual((await h.calls()).map((c) => c[0]), ['store.buyMonsterSoup']);
+  assert.equal(await h.page.evaluate(() => game.ctx.player.gold), 30000); await h.page.waitForTimeout(500); assert.equal(await h.page.locator('.step', { hasText: 'Caldeirão' }).count(), 0);
+});
+test('runas: usa só as que faltam para 20, na criatura mais perto de despertar', { player: { inventory: { runeHp: 5, runeAr: 2 }, questLog: { tutorial: { step: 21 } } } }, async (h) => {
+  await useEngine(h); await empty(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('rat', 1, 15, { exp: 45, tier: 4 }), mon('urso', 2, 20, { hp: 18, armor: 18, exp: 30, tier: 0 })]; });
+  await h.menu('Tools', 'Roteiro...'); await h.click('Usar runas'); assert.equal((await h.calls()).length, 0); await h.page.locator('[aria-label="Deixar Bear com 100% de genes"] button', { hasText: 'Usar runas' }).click(); await h.says('100% de genes com 4 runa(s)', 15000);
+  assert.deepEqual((await h.calls()).map((c) => c[1]), [...Array(2).fill({ rune: 'runeHp', monsterId: 'urso' }), ...Array(2).fill({ rune: 'runeAr', monsterId: 'urso' })]);
+});
+test('poeira: só desencanta item parado que tem outro melhor; nunca o usado nem o par de forja', {}, async (h) => {
+  await useEngine(h); await empty(h); await h.page.evaluate(() => { const e = (id, gameId, tier) => ({ id, gameId, tier, stat: 'ad' }); const p = game.ctx.player; p.dust = 0; p.monsters = [mon('rat', 1, 15, { exp: 45, tier: 4, equipId: 'a' })];
+    p.equips = [e('a', 3, 2), e('par', 3, 2), e('velho', 3, 1), e('unico', 4, 1), e('alto', 5, 3), e('alto2', 5, 3)]; });
+  await h.menu('Tools', 'Roteiro...'); await h.click('Desencantar'); await h.page.locator('.win button', { hasText: /^Desencantar$/ }).last().click(); await h.says('+25 de poeira');
+  assert.deepEqual(await h.calls(), [['game.equipsToDust', ['velho']]]);
+});
+};

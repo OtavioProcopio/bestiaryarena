@@ -1,8 +1,18 @@
 # Versões
 
+## 0.12.0
+- **Roteiro**: analisa a conta e põe em ordem o que mais vale a pena fazer, com um botão em cada passo.
+- **Quests automáticas**: recompensas prontas (nível, concha diária, quests, tokens de Natal), entrega e troca da task de caça. A task também pode ser caçada pelo bot.
+- **Loja de melhorias**: o que falta, para que serve, preço e ordem sugerida. Compra só com gold e com confirmação.
+- **Vagas no bestiário**: com a venda automática ligada, o bot deixa vagas livres antes e durante a caça. Evolui primeiro, espreme amarelas sem uso por poeira e vende o que menos faz falta.
+- **Runas, pedras do saber e despertar**: qual criatura está mais perto, o que falta, e uso das runas com confirmação.
+- Itens parados viram poeira, com confirmação.
+- O treino em grupo dá preferência a quem já tem as cópias para subir de tier.
+- Correção: despertar consome uma criatura selada, não uma amarela. A venda não guarda mais amarela para isso.
+
 ## 0.11.0
 - Código dividido em módulos, montado com esbuild, com regras de organização conferidas a cada envio. Nada muda no uso.
-- A venda guarda uma amarela de quem está no tier 4, para despertar.
+- A venda guarda uma amarela de quem está no tier 4, para despertar. (Regra errada, corrigida na 0.12.0.)
 
 ## 0.10
 - Evolução automática e abertura de pergaminhos amarelos, com o autoplay rodando.

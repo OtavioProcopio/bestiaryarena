@@ -16,7 +16,7 @@ export const YES_NO = ['Não', 'Sim'];
 export const POTION_NAMES = ['', 'Mini', 'Strong', 'Great', 'Ultimate', 'Supreme'];
 export const MAX_SELL_EXP = 52251; // mesmo limite do Autoseller: acima disso a criatura já foi treinada
 export const GENES = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
-export const AUTO_NAMES = { potion: 'Poção automática', fuse: 'Juntar pergaminhos', sell: 'Venda automática', care: 'Creche automática', evolve: 'Evolução automática', open: 'Abrir pergaminhos' };
+export const AUTO_NAMES = { potion: 'Poção automática', fuse: 'Juntar pergaminhos', sell: 'Venda automática', care: 'Creche automática', evolve: 'Evolução automática', open: 'Abrir pergaminhos', quest: 'Quests automáticas' };
 export const STAT_NAMES = { ad: 'ataque', hp: 'vida', ap: 'habilidade' };
 
 // Regra do jogo (Mountain Fortress): no nível máximo do tier, consome cópias da mesma espécie

@@ -1,0 +1,82 @@
+// Vagas no bestiário: com ele cheio, tudo que cai na caça se perde. Aqui se decide o destino de cada sobra.
+import { copyTiers, rollable } from './dados-stats.js';
+import { sellCreatures, sellable } from './venda.js';
+import { cfg } from '../nucleo/config.js';
+import { Halt } from '../nucleo/erros.js';
+import { auto, autoStart, count } from '../nucleo/estado.js';
+import { bestiary, genesOf, hasFlag, player, rarityOf, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { log } from '../nucleo/registro.js';
+import { api } from '../nucleo/servidor.js';
+import { exclusive } from '../nucleo/tarefas.js';
+import { masteryList } from '../treino/maestria.js';
+
+const SQUEEZE = { genes: 80, level: 10, dust: 10 }; // regra do Espremedor, lida do jogo
+const KEEP_FROM = 60; // daqui para cima a criatura vale mais que a vaga: o bot não mexe sozinho
+
+const canSqueeze = (m) => hasFlag('monsterSqueezer') && !(m.tier >= 5) && genesOf(m) >= SQUEEZE.genes && globalThis.state.utils.expToCurrentLevel(m.exp) <= SQUEEZE.level;
+
+export const slotsFree = () => { const b = bestiary(); return b ? b.size - b.have : null; };
+
+// Quanto cada repetida ainda vale para evoluir a principal da espécie. Quanto menor, antes ela sai.
+function worth(m, plan, mastered) {
+  if (mastered.has(m.gameId)) return { score: genesOf(m) / 100, why: 'a espécie já está no tier 4' };
+  if (!plan) return { score: 99, why: '' };
+  if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
+  const rarity = rarityOf(genesOf(m));
+  const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
+  if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 70 : 12, why: 'só vira cópia gastando dados' };
+  // Serve para um tier mais à frente? Conta quantas dessa cor ainda serão pedidas.
+  if (rarity >= plan.tier + 2) {
+    const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || (genesOf(x) === genesOf(m) && String(x.id) < String(m.id)))).length;
+    if (better < 7 - rarity) return { score: 15 + rarity * 4 + plan.tier * 8, why: 'cópia para um tier mais à frente' };
+  }
+  return { score: 5 + genesOf(m) / 100, why: 'não serve de cópia para nenhum tier' };
+}
+
+// Sobras, da que menos vale para a que mais vale, já com o destino que rende mais.
+// A melhor de cada espécie, as de time, equipadas, trancadas, shiny, treinadas e com genes protegidos nunca entram.
+export function roomPlan() {
+  const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
+  const plans = new Map(masteryList().map((p) => [p.m.gameId, p]));
+  return sellable(null, 101).filter((m) => plans.get(m.gameId)?.m.id !== m.id)
+    .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
+    .filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
+}
+
+async function squeeze(id, mine) {
+  const m = roomPlan().find((x) => x.m.id === id && x.action === 'espremer')?.m;
+  if (!m) return false;
+  const reply = await api('inventory.monsterSqueezer', [id], mine);
+  if (!(Number(reply.dustDiff) > 0)) throw new Halt('Resposta inesperada do Espremedor. Recarregue o jogo para conferir.');
+  updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(reply.dustDiff), monsters: prev.monsters.filter((x) => x.id !== id), questLog: { ...prev.questLog, ...reply.questLogDiff } }));
+  log('Espremeu ' + speciesName(m) + ' ' + genesOf(m) + '%: +' + reply.dustDiff + ' de poeira.', 'good');
+  return true;
+}
+
+// Tira as sobras escolhidas, uma por vez, até ter as vagas pedidas.
+export async function makeRoom(target, mine, limit = 1000) {
+  let out = 0;
+  while (slotsFree() !== null && slotsFree() < target && out < limit) {
+    const [next] = roomPlan();
+    if (!next) break;
+    const done = next.action === 'espremer' ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101);
+    if (!done) break;
+    if (next.action === 'espremer') count.sold++;
+    out++;
+  }
+  return out;
+}
+
+const roomLimit = () => cfg.sellLimit - (count.sold - autoStart.sell);
+export const roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
+export const roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());
+
+// Antes de cada caça. Sem a venda automática, só avisa.
+let warned = false;
+export async function ensureRoom(mine) {
+  if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
+  const free = slotsFree();
+  if (free === null || free > 0) { warned = false; return; }
+  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (auto.sell ? 'Não sobrou nada que eu possa vender sem perder cópia útil. Veja o roteiro.' : 'Ligue a Venda automática.'), 'warn');
+  warned = true;
+}

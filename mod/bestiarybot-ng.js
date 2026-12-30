@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.11.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.12.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.11.0";
+      VERSION = "0.12.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -80,7 +80,7 @@
       POTION_NAMES = ["", "Mini", "Strong", "Great", "Ultimate", "Supreme"];
       MAX_SELL_EXP = 52251;
       GENES = ["hp", "ad", "ap", "armor", "magicResist"];
-      AUTO_NAMES = { potion: "Poção automática", fuse: "Juntar pergaminhos", sell: "Venda automática", care: "Creche automática", evolve: "Evolução automática", open: "Abrir pergaminhos" };
+      AUTO_NAMES = { potion: "Poção automática", fuse: "Juntar pergaminhos", sell: "Venda automática", care: "Creche automática", evolve: "Evolução automática", open: "Abrir pergaminhos", quest: "Quests automáticas" };
       STAT_NAMES = { ad: "ataque", hp: "vida", ap: "habilidade" };
       RARITY_NAMES = ["", "cinza", "verde", "azul", "roxa", "amarela"];
       RARITY_FROM = [0, 40, 50, 60, 70, 80];
@@ -246,6 +246,7 @@
           ["sellBelow", "Vender com genes abaixo de (%)", 50, 1, 100],
           ["sellMastered", "Vender as novas de espécie já no tier 4", 1, 0, 1],
           ["sellKeep", "Guardar as melhores de cada espécie", 1, 0, 999],
+          ["freeSlots", "Deixar vagas livres no bestiário", 5, 0, 50],
           ["sellLimit", "Máximo de vendas por ativação", 50, 1, 1e3],
           ["protectGenes", "Nunca vender nem consumir com genes a partir de (%)", 90, 50, 101]
         ],
@@ -318,7 +319,7 @@
       count = { dice: 0, potion: 0, sold: 0, gold: 0, fused: 0, scrolls: 0 };
       run = { phase: "idle", mode: null, control: false, fresh: false, last: null, until: null, runs: 0 };
       testResults = [];
-      auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false };
+      auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false, quest: false };
       autoStart = { potion: 0, sell: 0, dice: 0, open: 0 };
     }
   });
@@ -394,7 +395,7 @@
     if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: "selectRoomById", roomId });
     if (roomNow()?.id !== roomId) throw new Halt("O jogo não abriu o mapa " + roomName(roomId) + ".");
   }
-  var contextOf, player, visible, sessionActive, stock, humanCheckVisible, findButton, findStart, findPause, genesOf, rarityOf, updatePlayer, daycareKnown, updateBoard, roomNow, openRooms, roomName, inDaycareNow, itemName;
+  var contextOf, player, visible, sessionActive, stock, humanCheckVisible, findButton, findStart, findPause, genesOf, rarityOf, updatePlayer, FLAGS_B, hasFlagB, withFlagB, withFlag, daycareKnown, updateBoard, roomNow, openRooms, roomName, inDaycareNow, itemName;
   var init_jogo = __esm({
     "mod/src/nucleo/jogo.js"() {
       init_erros();
@@ -418,6 +419,10 @@
       genesOf = (m) => GENES.every((g) => Number.isFinite(m[g])) ? GENES.reduce((sum, g) => sum + m[g], 0) : null;
       rarityOf = (genes) => genes >= 80 ? 5 : genes >= 70 ? 4 : genes >= 60 ? 3 : genes >= 50 ? 2 : genes >= 40 ? 1 : 0;
       updatePlayer = (fn) => globalThis.state.player.send({ type: "setState", fn });
+      FLAGS_B = { raids: 1, floors: 5, doctor: 11, mountainFortressB: 12, ankDlc: 14, goto: 15, staminaRefiller: 16 };
+      hasFlagB = (name) => ((Number(player()?.flagsB) || 0) & 1 << FLAGS_B[name]) !== 0;
+      withFlagB = (flagsB, name) => (Number(flagsB) || 0) | 1 << FLAGS_B[name];
+      withFlag = (flags, name) => globalThis.state.utils.Flags.getNextPlayerFlags(flags, true, name);
       daycareKnown = () => Array.isArray(player()?.daycareSlots);
       updateBoard = (fn) => globalThis.state.board.send({ type: "setState", fn });
       roomNow = () => contextOf("board")?.selectedMap?.selectedRoom;
@@ -457,8 +462,8 @@
   });
 
   // mod/src/nucleo/registro.js
-  function log(text, level) {
-    logLines.push({ text: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) + " " + text, level: level || "" });
+  function log(text, level2) {
+    logLines.push({ text: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) + " " + text, level: level2 || "" });
     if (logLines.length > 200) logLines.shift();
     notify("log");
   }
@@ -730,7 +735,7 @@
   });
 
   // mod/src/nucleo/servidor.js
-  async function api(procedure, json, mine) {
+  async function api(procedure, json, mine, { vazio = false } = {}) {
     while (Date.now() < estado.nextCallAt) {
       await sleep(Math.min(200, estado.nextCallAt - Date.now()));
       checkEpoch(mine);
@@ -745,7 +750,7 @@
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json", "X-Game-Version": String(globalThis.state?.GAME_VERSION ?? "1") },
-        body: JSON.stringify({ 0: { json } })
+        body: JSON.stringify({ 0: json === void 0 ? { json: null, meta: { values: ["undefined"] } } : { json } })
       });
       body = await response.json().catch(() => null);
     } catch (_) {
@@ -756,11 +761,11 @@
       throw new Halt("O jogo pediu para ir mais devagar (429). Espere um minuto.");
     }
     const data2 = body?.[0]?.result?.data?.json;
-    if (!response.ok || body?.[0]?.error || data2 == null) {
+    if (!response.ok || body?.[0]?.error || data2 == null && !(vazio && body?.[0]?.result)) {
       const why = body?.[0]?.error?.json?.message;
       throw new Halt("O jogo recusou o pedido" + (why ? ": " + String(why).slice(0, 80) : " (" + response.status + ")") + ".");
     }
-    return data2;
+    return data2 ?? {};
   }
   var init_servidor = __esm({
     "mod/src/nucleo/servidor.js"() {
@@ -788,10 +793,10 @@
     if (!findStart()) return "Botão Start/Iniciar não encontrado ou desativado.";
     return null;
   }
-  function endBattle(text, level) {
+  function endBattle(text, level2) {
     if (run.control) window.AutoplayManager?.releaseControl?.(OWNER);
     Object.assign(run, { phase: "idle", mode: null, control: false, until: null });
-    log(text, level);
+    log(text, level2);
   }
   async function startBattle(until = null, max = Infinity) {
     if (run.phase !== "idle") return;
@@ -990,59 +995,6 @@
       init_jogo();
       init_registro();
       init_servidor();
-    }
-  });
-
-  // mod/src/batalha/preparo.js
-  function placeTeam(team, mode) {
-    if (contextOf("board").mode !== mode) globalThis.state.board.send({ type: "setPlayMode", mode });
-    setupTeam(team);
-  }
-  async function ensureStamina(cost, mine, wait = false) {
-    for (let told = false; ; ) {
-      const now = readStamina();
-      if (now === null) throw new Halt("Não consegui ler a stamina.");
-      if (now >= cost + cfg.battleReserve) return;
-      if (wait && !(auto.potion && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
-        if (!told) log("Stamina " + now + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
-        told = true;
-        estado.doing = "esperando stamina (" + now + " de " + (cost + cfg.battleReserve) + ")";
-        await sleep(1e3);
-        checkEpoch(mine);
-        continue;
-      }
-      if (!auto.potion) throw new Halt("Stamina insuficiente (" + now + "). Com a Poção automática ligada, eu continuo.");
-      if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt("Stamina insuficiente e o limite de poções acabou.");
-      await drinkPotion(mine);
-      await sleep(500);
-    }
-  }
-  async function readyToFight(roomId, team, mine) {
-    if (!await waitFor(findStart, WAIT_MS, mine)) throw new Halt("O jogo não liberou o botão Iniciar com este time.");
-    const onBoard = (contextOf("board").boardConfig || []).filter((b) => b.type === "player").map((b) => String(b.databaseId)).sort().join();
-    if (roomNow()?.id !== roomId || onBoard !== team.criaturas.map((c) => String(c.id)).sort().join()) throw new Halt("O mapa ou o time mudou antes da batalha. Parei sem gastar stamina.");
-  }
-  async function sessionEnd(cost, mine) {
-    for (; ; ) {
-      await sleep(500);
-      checkEpoch(mine);
-      const s = readState();
-      if (run.phase === "idle" && s && !sessionActive(s) && !s.fighting) break;
-      if (run.phase === "watching" && auto.potion && s?.session === "refilling") await ensureStamina(cost, mine);
-    }
-    await sleep(1500);
-  }
-  var init_preparo = __esm({
-    "mod/src/batalha/preparo.js"() {
-      init_erros();
-      init_sandbox();
-      init_pocoes();
-      init_config();
-      init_constantes();
-      init_estado();
-      init_jogo();
-      init_registro();
-      init_tarefas();
     }
   });
 
@@ -1339,6 +1291,226 @@
     }
   });
 
+  // mod/src/inventario/venda.js
+  function sellable(onlyIds, below = cfg.sellBelow) {
+    const p = player();
+    if (!p || !Array.isArray(p.monsters)) return [];
+    const inUse = inUseIds(p);
+    const best = /* @__PURE__ */ new Set();
+    const bySpecies = /* @__PURE__ */ new Map();
+    for (const m of p.monsters) if (genesOf(m) !== null) bySpecies.set(m.gameId, [...bySpecies.get(m.gameId) || [], m]);
+    for (const list of bySpecies.values()) {
+      list.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
+      list.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
+    }
+    const never = splitNames(cfg.sellNever);
+    return p.monsters.filter((m) => {
+      const id = String(m.id);
+      const genes = genesOf(m);
+      return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) && !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened && !(Number(m.tier) >= 5) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) && !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) && (!onlyIds || onlyIds.has(id));
+    });
+  }
+  async function sellCreatures(ids, limit, mine, below) {
+    let sold = 0;
+    let gold = 0;
+    try {
+      for (const id of ids) {
+        if (sold >= limit) break;
+        const monster = sellable(/* @__PURE__ */ new Set([id]), below)[0];
+        if (!monster) continue;
+        const data2 = await api("game.sellMonster", monster.id, mine);
+        if (data2.goldValue == null) throw new Halt("Resposta inesperada na venda. Recarregue o jogo.");
+        updatePlayer((prev) => ({
+          ...prev,
+          gold: (prev.gold || 0) + Number(data2.goldValue),
+          monsters: prev.monsters.filter((m) => m.id !== monster.id),
+          // Mantém a lista de vendidas do jogo, de onde dá para recomprar.
+          ...Array.isArray(prev.soldMonsters) && { soldMonsters: [{ ...monster, soldAt: Date.now() }, ...prev.soldMonsters].slice(0, 100) }
+        }));
+        noteEvent("venda", monster);
+        sold++;
+        gold += Number(data2.goldValue);
+      }
+    } finally {
+      count.sold += sold;
+      count.gold += gold;
+      if (sold) log("Vendeu " + sold + " criatura(s) por " + gold + " gold.", "good");
+    }
+    return sold;
+  }
+  function herdNeeds() {
+    const keep = /* @__PURE__ */ new Set();
+    const mastered = /* @__PURE__ */ new Set();
+    for (const m of player().monsters) if ((m.tier ?? 0) >= 4) mastered.add(m.gameId);
+    const room = bestiary();
+    const roomy = !room || room.size - room.have > 5;
+    let plans;
+    try {
+      plans = masteryList();
+    } catch (_) {
+      for (const m of player().monsters) if (!mastered.has(m.gameId) && genesOf(m) >= 50) keep.add(String(m.id));
+      return { keep, mastered };
+    }
+    for (const plan of plans) {
+      if (plan.tier >= 4) continue;
+      for (const c of plan.copies) keep.add(String(c.id));
+      if ((plan.tier || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
+    }
+    return { keep, mastered };
+  }
+  function leftovers(plan) {
+    const sim = engine();
+    const ids = new Set(player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && genesOf(x) !== null && genesOf(x) <= genesOf(plan.m) && (plan.tier >= 4 || sim.rarity(genesOf(x)) < plan.rarity)).map((x) => String(x.id)));
+    return sellable(ids, 101);
+  }
+  var init_venda = __esm({
+    "mod/src/inventario/venda.js"() {
+      init_erros();
+      init_motor();
+      init_batalhas();
+      init_dados_stats();
+      init_config();
+      init_constantes();
+      init_estado();
+      init_jogo();
+      init_registro();
+      init_servidor();
+      init_maestria();
+    }
+  });
+
+  // mod/src/inventario/espaco.js
+  function worth(m, plan, mastered) {
+    if (mastered.has(m.gameId)) return { score: genesOf(m) / 100, why: "a espécie já está no tier 4" };
+    if (!plan) return { score: 99, why: "" };
+    if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 90 : 45, why: "cópia para o tier " + (plan.tier + 1) };
+    const rarity = rarityOf(genesOf(m));
+    const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
+    if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 70 : 12, why: "só vira cópia gastando dados" };
+    if (rarity >= plan.tier + 2) {
+      const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || genesOf(x) === genesOf(m) && String(x.id) < String(m.id))).length;
+      if (better < 7 - rarity) return { score: 15 + rarity * 4 + plan.tier * 8, why: "cópia para um tier mais à frente" };
+    }
+    return { score: 5 + genesOf(m) / 100, why: "não serve de cópia para nenhum tier" };
+  }
+  function roomPlan() {
+    const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
+    const plans = new Map(masteryList().map((p) => [p.m.gameId, p]));
+    return sellable(null, 101).filter((m) => plans.get(m.gameId)?.m.id !== m.id).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
+  }
+  async function squeeze(id, mine) {
+    const m = roomPlan().find((x) => x.m.id === id && x.action === "espremer")?.m;
+    if (!m) return false;
+    const reply = await api("inventory.monsterSqueezer", [id], mine);
+    if (!(Number(reply.dustDiff) > 0)) throw new Halt("Resposta inesperada do Espremedor. Recarregue o jogo para conferir.");
+    updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(reply.dustDiff), monsters: prev.monsters.filter((x) => x.id !== id), questLog: { ...prev.questLog, ...reply.questLogDiff } }));
+    log("Espremeu " + speciesName(m) + " " + genesOf(m) + "%: +" + reply.dustDiff + " de poeira.", "good");
+    return true;
+  }
+  async function makeRoom(target, mine, limit = 1e3) {
+    let out = 0;
+    while (slotsFree() !== null && slotsFree() < target && out < limit) {
+      const [next] = roomPlan();
+      if (!next) break;
+      const done = next.action === "espremer" ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101);
+      if (!done) break;
+      if (next.action === "espremer") count.sold++;
+      out++;
+    }
+    return out;
+  }
+  async function ensureRoom(mine) {
+    if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
+    const free = slotsFree();
+    if (free === null || free > 0) {
+      warned = false;
+      return;
+    }
+    if (!warned) log("Bestiário cheio: o que cair agora se perde. " + (auto.sell ? "Não sobrou nada que eu possa vender sem perder cópia útil. Veja o roteiro." : "Ligue a Venda automática."), "warn");
+    warned = true;
+  }
+  var SQUEEZE, KEEP_FROM, canSqueeze, slotsFree, roomLimit, roomNeeded, roomTurn, warned;
+  var init_espaco = __esm({
+    "mod/src/inventario/espaco.js"() {
+      init_dados_stats();
+      init_venda();
+      init_config();
+      init_erros();
+      init_estado();
+      init_jogo();
+      init_registro();
+      init_servidor();
+      init_tarefas();
+      init_maestria();
+      SQUEEZE = { genes: 80, level: 10, dust: 10 };
+      KEEP_FROM = 60;
+      canSqueeze = (m) => hasFlag("monsterSqueezer") && !(m.tier >= 5) && genesOf(m) >= SQUEEZE.genes && globalThis.state.utils.expToCurrentLevel(m.exp) <= SQUEEZE.level;
+      slotsFree = () => {
+        const b = bestiary();
+        return b ? b.size - b.have : null;
+      };
+      roomLimit = () => cfg.sellLimit - (count.sold - autoStart.sell);
+      roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
+      roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());
+      warned = false;
+    }
+  });
+
+  // mod/src/batalha/preparo.js
+  function placeTeam(team, mode) {
+    if (contextOf("board").mode !== mode) globalThis.state.board.send({ type: "setPlayMode", mode });
+    setupTeam(team);
+  }
+  async function ensureStamina(cost, mine, wait = false) {
+    await ensureRoom(mine);
+    for (let told = false; ; ) {
+      const now = readStamina();
+      if (now === null) throw new Halt("Não consegui ler a stamina.");
+      if (now >= cost + cfg.battleReserve) return;
+      if (wait && !(auto.potion && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
+        if (!told) log("Stamina " + now + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
+        told = true;
+        estado.doing = "esperando stamina (" + now + " de " + (cost + cfg.battleReserve) + ")";
+        await sleep(1e3);
+        checkEpoch(mine);
+        continue;
+      }
+      if (!auto.potion) throw new Halt("Stamina insuficiente (" + now + "). Com a Poção automática ligada, eu continuo.");
+      if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt("Stamina insuficiente e o limite de poções acabou.");
+      await drinkPotion(mine);
+      await sleep(500);
+    }
+  }
+  async function readyToFight(roomId, team, mine) {
+    if (!await waitFor(findStart, WAIT_MS, mine)) throw new Halt("O jogo não liberou o botão Iniciar com este time.");
+    const onBoard = (contextOf("board").boardConfig || []).filter((b) => b.type === "player").map((b) => String(b.databaseId)).sort().join();
+    if (roomNow()?.id !== roomId || onBoard !== team.criaturas.map((c) => String(c.id)).sort().join()) throw new Halt("O mapa ou o time mudou antes da batalha. Parei sem gastar stamina.");
+  }
+  async function sessionEnd(cost, mine) {
+    for (; ; ) {
+      await sleep(500);
+      checkEpoch(mine);
+      const s = readState();
+      if (run.phase === "idle" && s && !sessionActive(s) && !s.fighting) break;
+      if (run.phase === "watching" && auto.potion && s?.session === "refilling") await ensureStamina(cost, mine);
+    }
+    await sleep(1500);
+  }
+  var init_preparo = __esm({
+    "mod/src/batalha/preparo.js"() {
+      init_erros();
+      init_sandbox();
+      init_pocoes();
+      init_espaco();
+      init_config();
+      init_constantes();
+      init_estado();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+    }
+  });
+
   // mod/src/inventario/evolucao.js
   function diceWorth(plan) {
     const spare = rollable(plan);
@@ -1372,8 +1544,8 @@
   });
 
   // mod/src/historico/chances.js
-  function geneOdds(level, boosted) {
-    const best = boosted ? 5 : level < 30 ? 0 : Math.min(5, Math.floor((level - 30) / 5) + 1);
+  function geneOdds(level2, boosted) {
+    const best = boosted ? 5 : level2 < 30 ? 0 : Math.min(5, Math.floor((level2 - 30) / 5) + 1);
     if (geneTables[best]) return geneTables[best];
     let sum = [1];
     for (let n = 0; n < 5; n++) {
@@ -1559,6 +1731,7 @@
     const list = learnersNow();
     if (!list.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
     const ids = new Set(list.map((x) => x.m.id));
+    const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
     const stats = roomStats();
     const rooms = openRooms().map((room) => {
       const seen = stats.get(room.id);
@@ -1567,14 +1740,15 @@
     }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
     for (const [i, x] of rooms.entries()) {
-      if (best && x.top <= best.gain) break;
+      if (best && x.top * 1.5 <= best.gain) break;
       estado.doing = "treino em grupo: testando " + roomName(x.room.id);
       status("Testando " + roomName(x.room.id) + " (" + (i + 1) + " de até " + rooms.length + ")..." + (best ? " Melhor até agora: " + roomName(best.room.id) + ", com " + best.count + " aprendendo." : ""));
       const { teams } = await searchTeams(x.room.id, "velocidade", () => {
       }, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids });
       for (const team of teams) {
         const count2 = team.criaturas.filter((c) => ids.has(c.id)).length;
-        const gain = team.vitoria * count2 * x.xp / x.room.staminaCost;
+        const value = team.criaturas.reduce((sum, c) => sum + (ids.has(c.id) ? ready.has(c.id) ? 1.5 : 1 : 0), 0);
+        const gain = team.vitoria * value * x.xp / x.room.staminaCost;
         if (count2 && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count: count2, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
       }
     }
@@ -1593,6 +1767,7 @@
         if (auto.evolve) await exclusive(mine, async () => {
           for (let next; next = evolveNext(); ) await evolveOne(next, mine);
         });
+        await ensureRoom(mine);
         const spot = await findGroup(status, mine);
         const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
         while (missing() === spot.ids.length && battles < cfg.masterBattles) {
@@ -1645,6 +1820,7 @@
       init_preparo();
       init_times();
       init_batalhas();
+      init_espaco();
       init_evolucao();
       init_config();
       init_estado();
@@ -1663,10 +1839,10 @@
     const m = player().monsters.find((x) => String(x.id) === String(slot.monsterId));
     if (!m) return null;
     const { expToCurrentLevel, expAtLevel } = globalThis.state.utils;
-    const level = expToCurrentLevel(m.exp);
+    const level2 = expToCurrentLevel(m.exp);
     const cap = engine().caps[m.tier ?? 0];
     const earned = Math.floor((Date.now() - slot.leftAt) / 6e4) * CARE_XP * (hasFlag("premium") ? 2 : 1);
-    return { m, level, cap, full: level >= cap, ready: level < cap && earned >= expAtLevel(level + 1) - m.exp };
+    return { m, level: level2, cap, full: level2 >= cap, ready: level2 < cap && earned >= expAtLevel(level2 + 1) - m.exp };
   }
   function careNext() {
     if (!herdFree()) return null;
@@ -1694,8 +1870,8 @@
         if (c.ready) {
           put(await api("inventory.levelUpAtDaycare", { slotId: id }, mine));
           const now = player().monsters.find((x) => x.id === c.m.id);
-          const level = globalThis.state.utils.expToCurrentLevel(now.exp);
-          log("Creche: " + speciesName(c.m) + " subiu para o nível " + level + (level >= c.cap ? ", o máximo do tier." : "."), "good");
+          const level2 = globalThis.state.utils.expToCurrentLevel(now.exp);
+          log("Creche: " + speciesName(c.m) + " subiu para o nível " + level2 + (level2 >= c.cap ? ", o máximo do tier." : "."), "good");
         } else if (c.full && cfg.careSwap && careNext()) {
           put(await api("inventory.removeFromDaycare", { slotId: id }, mine));
           const x = planOf(c.m.id);
@@ -1831,97 +2007,202 @@
     }
   });
 
-  // mod/src/inventario/venda.js
-  function sellable(onlyIds, below = cfg.sellBelow) {
-    const p = player();
-    if (!p || !Array.isArray(p.monsters)) return [];
-    const inUse = inUseIds(p);
-    const best = /* @__PURE__ */ new Set();
-    const bySpecies = /* @__PURE__ */ new Map();
-    for (const m of p.monsters) if (genesOf(m) !== null) bySpecies.set(m.gameId, [...bySpecies.get(m.gameId) || [], m]);
-    for (const list of bySpecies.values()) {
-      list.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
-      list.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
-    }
-    const never = splitNames(cfg.sellNever);
-    return p.monsters.filter((m) => {
-      const id = String(m.id);
-      const genes = genesOf(m);
-      return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) && !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened && !(Number(m.tier) >= 5) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) && !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) && (!onlyIds || onlyIds.has(id));
+  // mod/src/roteiro/conta.js
+  function receive(reply, extra) {
+    updatePlayer((prev) => {
+      const inventory = { ...prev.inventory };
+      for (const [key, change] of Object.entries(reply.inventoryDiff || {})) inventory[key] = Math.max(0, plus(inventory[key], change));
+      const next = {
+        ...prev,
+        inventory,
+        gold: plus(prev.gold, reply.goldDiff),
+        dust: plus(prev.dust, reply.dustDiff),
+        shards: plus(prev.shards, reply.shardsDiff),
+        exp: plus(prev.exp, reply.expDiff),
+        questLog: { ...prev.questLog, ...reply.questLogDiff }
+      };
+      const born = [...reply.addedMonsters || [], ...reply.gazers || []];
+      if (born.length) next.monsters = [...prev.monsters, ...born];
+      if (reply.nextEquip?.id) next.equips = [...prev.equips, reply.nextEquip];
+      return extra ? extra(next) : next;
     });
   }
-  async function sellCreatures(ids, limit, mine, below) {
-    let sold = 0;
-    let gold = 0;
-    try {
-      for (const id of ids) {
-        if (sold >= limit) break;
-        const monster = sellable(/* @__PURE__ */ new Set([id]), below)[0];
-        if (!monster) continue;
-        const data2 = await api("game.sellMonster", monster.id, mine);
-        if (data2.goldValue == null) throw new Halt("Resposta inesperada na venda. Recarregue o jogo.");
-        updatePlayer((prev) => ({
-          ...prev,
-          gold: (prev.gold || 0) + Number(data2.goldValue),
-          monsters: prev.monsters.filter((m) => m.id !== monster.id),
-          // Mantém a lista de vendidas do jogo, de onde dá para recomprar.
-          ...Array.isArray(prev.soldMonsters) && { soldMonsters: [{ ...monster, soldAt: Date.now() }, ...prev.soldMonsters].slice(0, 100) }
-        }));
-        noteEvent("venda", monster);
-        sold++;
-        gold += Number(data2.goldValue);
-      }
-    } finally {
-      count.sold += sold;
-      count.gold += gold;
-      if (sold) log("Vendeu " + sold + " criatura(s) por " + gold + " gold.", "good");
+  var plus, quests, setQuest;
+  var init_conta = __esm({
+    "mod/src/roteiro/conta.js"() {
+      init_jogo();
+      plus = (a, b) => (Number(a) || 0) + (Number(b) || 0);
+      quests = () => player()?.questLog || {};
+      setQuest = (name, value) => (next) => ({ ...next, questLog: { ...next.questLog, [name]: value } });
     }
-    return sold;
+  });
+
+  // mod/src/batalha/farmar.js
+  async function fightUntil({ room, done, what, status, mine }) {
+    await ensureRoom(mine);
+    status("Procurando um time para " + roomName(room.id) + "...");
+    const { teams: [team] } = await searchTeams(room.id, "velocidade", () => {
+    }, mine, { quick: true });
+    if (!team || percentOf(team) < cfg.copyChance) throw new Halt("O melhor time vence só " + (team ? percentOf(team) : 0) + "% em " + roomName(room.id) + ". Não vou gastar stamina.");
+    let battles = 0;
+    let failed = 0;
+    while (!done()) {
+      if (battles >= cfg.masterBattles) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido (" + what + ").");
+      await ensureStamina(room.staminaCost, mine, true);
+      gotoRoom(room.id);
+      placeTeam(team, "autoplay");
+      status("Lutando em " + roomName(room.id) + " (" + what + "). STOP pausa.");
+      estado.doing = what + " em " + roomName(room.id);
+      await readyToFight(room.id, team, mine);
+      const before = { ...tally };
+      await startBattle(done, cfg.masterBattles - battles);
+      if (run.phase === "idle") throw new Halt("A batalha não começou.");
+      await sessionEnd(room.staminaCost, mine);
+      const fought = tally.fights - before.fights || run.runs;
+      battles += Math.max(1, fought);
+      failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
+      if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
+    }
+    return battles;
   }
-  function herdNeeds() {
-    const keep = /* @__PURE__ */ new Set();
-    const mastered = /* @__PURE__ */ new Set();
-    for (const m of player().monsters) if ((m.tier ?? 0) >= 4) mastered.add(m.gameId);
-    for (const gameId of mastered) {
-      const same = player().monsters.filter((m) => m.gameId === gameId);
-      if (same.some((m) => (m.tier ?? 0) > 4 || m.awaken)) continue;
-      const spare = same.filter((m) => (m.tier ?? 0) < 4 && genesOf(m) >= 80 && !m.locked && !m.shiny).sort((a, b) => genesOf(a) - genesOf(b))[0];
-      if (spare) keep.add(String(spare.id));
-    }
-    const room = bestiary();
-    const roomy = !room || room.size - room.have > 5;
-    let plans;
-    try {
-      plans = masteryList();
-    } catch (_) {
-      for (const m of player().monsters) if (!mastered.has(m.gameId) && genesOf(m) >= 50) keep.add(String(m.id));
-      return { keep, mastered };
-    }
-    for (const plan of plans) {
-      if (plan.tier >= 4) continue;
-      for (const c of plan.copies) keep.add(String(c.id));
-      if ((plan.tier || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
-    }
-    return { keep, mastered };
-  }
-  function leftovers(plan) {
-    const sim = engine();
-    const ids = new Set(player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && genesOf(x) !== null && genesOf(x) <= genesOf(plan.m) && (plan.tier >= 4 || sim.rarity(genesOf(x)) < plan.rarity)).map((x) => String(x.id)));
-    return sellable(ids, 101);
-  }
-  var init_venda = __esm({
-    "mod/src/inventario/venda.js"() {
+  var init_farmar = __esm({
+    "mod/src/batalha/farmar.js"() {
       init_erros();
-      init_motor();
+      init_autoplay();
+      init_preparo();
+      init_times();
+      init_espaco();
       init_batalhas();
-      init_dados_stats();
       init_config();
-      init_constantes();
       init_estado();
+      init_jogo();
+    }
+  });
+
+  // mod/src/roteiro/caca.js
+  function taskState() {
+    const t = quests().task;
+    if (!t) return null;
+    if (!t.gameId) return { points: t.points, rank: t.rank, canStart: t.resetAt <= Date.now(), resetAt: t.resetAt };
+    const need = killsFor(t.rank);
+    return { gameId: t.gameId, name: speciesName(t), kills: t.killCount || 0, need, done: t.killCount >= need, points: t.points, rank: t.rank, resetAt: t.resetAt };
+  }
+  function huntSpot(gameId) {
+    return openRooms().map((room) => ({
+      room,
+      each: globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false && v.gameId === gameId).length
+    })).filter((x) => x.each).sort((a, b) => b.each / b.room.staminaCost - a.each / a.room.staminaCost)[0] ?? null;
+  }
+  async function newTask(mine) {
+    const task = await api("quest.setNewHuntingTask", void 0, mine);
+    if (!task.gameId) throw new Halt("Resposta inesperada. Recarregue o jogo.");
+    receive({}, setQuest("task", task));
+    log("Nova task: " + killsFor(task.rank) + " " + speciesName(task) + ".", "good");
+  }
+  async function finishTask(mine) {
+    const reply = await api("quest.finishHuntingTask", void 0, mine);
+    if (!reply.task) throw new Halt("Resposta inesperada. Recarregue o jogo.");
+    receive(reply, (next) => {
+      const { xmas } = next.questLog;
+      return { ...next, questLog: { ...next.questLog, task: reply.task, ...xmas && reply.xmasTokensDiff && { xmas: { ...xmas, tokens: xmas.tokens + reply.xmasTokensDiff } } } };
+    });
+  }
+  async function huntTask(status, mine) {
+    const task = taskState();
+    if (!task?.gameId) throw new Halt("Você não tem task de caça agora.");
+    const spot = huntSpot(task.gameId);
+    if (!spot) throw new Halt("Nenhum mapa aberto tem " + task.name + ".");
+    const done = () => taskState()?.done !== false;
+    if (!done()) await fightUntil({ room: spot.room, done, what: "task de " + task.name, status, mine });
+    await finishTask(mine);
+    log("Task de " + task.name + " entregue em " + roomName(spot.room.id) + "!", "good");
+    if (taskState()?.canStart) await newTask(mine);
+  }
+  var killsFor;
+  var init_caca = __esm({
+    "mod/src/roteiro/caca.js"() {
+      init_farmar();
+      init_erros();
       init_jogo();
       init_registro();
       init_servidor();
-      init_maestria();
+      init_conta();
+      killsFor = (rank) => rank < 3 ? 20 : rank < 8 ? 30 : rank < 16 ? 40 : rank < 29 ? 50 : 60;
+    }
+  });
+
+  // mod/src/roteiro/recompensas.js
+  async function level(mine) {
+    const reply = await api("account.redeemPlayerLevelReward", void 0, mine);
+    if (reply.nextLastLevelReward == null) throw new Halt("Resposta inesperada. Recarregue o jogo.");
+    receive(reply, (next) => ({ ...next, lastLevelReward: reply.nextLastLevelReward, nextLevelReward: reply.nextLevelReward }));
+  }
+  async function seashell(mine) {
+    const reply = await api("quest.seashell", void 0, mine);
+    if (!reply.nextState) throw new Halt("Resposta inesperada. Recarregue o jogo.");
+    receive(reply, (next) => {
+      const task = reply.taskState ?? (reply.marksDiff && next.questLog.task ? { ...next.questLog.task, points: next.questLog.task.points + reply.marksDiff } : next.questLog.task);
+      return { ...next, questLog: { ...next.questLog, seashell: reply.nextState, task } };
+    });
+  }
+  async function story(name, mine) {
+    const reply = await api("quest." + name, void 0, mine);
+    if (!reply.nextState) throw new Halt("Resposta inesperada. Recarregue o jogo.");
+    receive(reply, setQuest(name, reply.nextState));
+  }
+  async function bank(mine) {
+    const amount = quests().xmas.tokensBank;
+    await api("quest.xmasCashoutBank", amount, mine, { vazio: true });
+    receive({}, (next) => setQuest("xmas", { ...next.questLog.xmas, tokens: next.questLog.xmas.tokens + amount, tokensBank: Math.max(0, next.questLog.xmas.tokensBank - amount) })(next));
+  }
+  async function xmasQuest(call, flag2, mine) {
+    const reply = await api("quest." + call, void 0, mine);
+    receive(reply, (next) => ({
+      ...setQuest("xmas", { ...next.questLog.xmas, [flag2]: true, tokens: next.questLog.xmas.tokens + (Number(reply.xmasTokensDiff) || 0) })(next),
+      monsterContainerTierGold: (next.monsterContainerTierGold || 0) + (Number(reply.monsterContainerTierGoldDiff) || 0)
+    }));
+  }
+  function readyRewards() {
+    const p = player();
+    const q = quests();
+    const list = [];
+    const levels = playerLevel() - p.lastLevelReward;
+    if (levels > 0) list.push({ name: "Recompensa de nível" + (levels > 1 ? " (" + levels + ")" : ""), icon: "yes", run: level });
+    if (q.seashell && q.seashell.readyAt <= Date.now()) list.push({ name: "Concha diária (sequência de " + q.seashell.streak + ")", icon: "yes", run: seashell });
+    if (q.tutorial?.ready && q.tutorial.step > 7) list.push({ name: "Quest principal concluída", icon: "quest", run: (mine) => story("tutorial", mine) });
+    if (q.cards?.ready) list.push({ name: "Quest de cartas concluída", icon: "quest", run: (mine) => story("cards", mine) });
+    if (q.xmas?.tokensBank > 0) list.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
+    if (q.xmas) {
+      for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list.push({ name: "Natal: " + name, icon: "quest", run: (mine) => xmasQuest(call, flag2, mine) });
+    }
+    const task = taskState();
+    if (task?.done) list.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
+    if (task?.canStart) list.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
+    return list;
+  }
+  async function claimAll(mine) {
+    for (let i = 0; i < 30; i++) {
+      const [next] = readyRewards();
+      if (!next) return;
+      await next.run(mine);
+      log("Pegou: " + next.name + ".", "good");
+    }
+  }
+  var playerLevel, XMAS;
+  var init_recompensas = __esm({
+    "mod/src/roteiro/recompensas.js"() {
+      init_erros();
+      init_jogo();
+      init_registro();
+      init_servidor();
+      init_conta();
+      init_caca();
+      playerLevel = () => Math.floor((player()?.exp || 0) / 400) + 1;
+      XMAS = [
+        ["xmasQuestB", "gotB", "O Grynch Clan (+10 vagas no bestiário)", (x) => x.kills >= 2500],
+        ["xmasQuestD", "gotD", "Cashback do Ruprecht", (x) => x.tokensSpent >= 25e3],
+        ["xmasQuestI", "gotI", "Regicida", (x) => x.defeatedReigns?.count >= 10]
+      ];
     }
   });
 
@@ -1960,6 +2241,10 @@
       return autoTask("potion", drinkPotion);
     }
     if (auto.fuse && planFusions().length) return autoTask("fuse", fuseScrolls);
+    if (auto.quest && Date.now() >= questCheckAt) {
+      questCheckAt = Date.now() + 5e3;
+      if (readyRewards().length) return autoTask("quest", claimAll);
+    }
     if (!herdFree()) return;
     if (auto.evolve && Date.now() >= estado.evolveAt) {
       estado.evolveAt = Date.now() + 5e3;
@@ -1976,6 +2261,10 @@
       if (tier && count.scrolls - autoStart.open >= cfg.openMax) return setAuto("open", false, "Limite de pergaminhos atingido.");
       const room = bestiary();
       if (tier && !(room && room.size - room.have < 3)) return autoTask("open", (mine) => summon(tier, "Pergaminho " + SCROLL_NAMES[tier], mine));
+    }
+    if (auto.sell && Date.now() >= roomCheckAt) {
+      roomCheckAt = Date.now() + 3e3;
+      if (roomNeeded()) return autoTask("sell", roomTurn);
     }
     if (auto.sell) {
       const left = cfg.sellLimit - (count.sold - autoStart.sell);
@@ -2017,12 +2306,13 @@
       tending = false;
     }
   }
-  var knownIds, careCheckAt, tending;
+  var questCheckAt, roomCheckAt, knownIds, careCheckAt, tending;
   var init_automaticos = __esm({
     "mod/src/automaticos.js"() {
       init_creche();
       init_erros();
       init_autoplay();
+      init_espaco();
       init_evolucao();
       init_pergaminhos();
       init_pocoes();
@@ -2034,6 +2324,9 @@
       init_jogo();
       init_registro();
       init_tarefas();
+      init_recompensas();
+      questCheckAt = 0;
+      roomCheckAt = 0;
       knownIds = /* @__PURE__ */ new Set();
       careCheckAt = 0;
       tending = false;
@@ -2214,6 +2507,7 @@
   table { width: 100%; border-collapse: collapse; } th { position: sticky; top: -4px; padding: 3px 4px; font-weight: bold; text-align: right; background: #e2dfd9; } td { padding: 2px 4px; text-align: right; border-bottom: 1px solid #eee; } th:first-child, td:first-child { text-align: left; }
   .list.wide { width: 420px; height: 190px; } .hero { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; } .hero .face { width: 40px; height: 40px; } .hero p { margin: 0; }
   .meter { height: 7px; margin: 3px 0; background: #c9c6be; border: 1px solid #7f8bab; } .meter i { display: block; height: 100%; background: linear-gradient(#8ad07a, #3f9130); }
+  .steps { width: 430px; height: 330px; } .step { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid #ddd; } .step > div { flex: 1; } .step b { font-weight: bold; } .step p { margin: 2px 0 0; color: #444; line-height: 1.35; } .step > .ico { width: 18px; height: 18px; } .step .btn { flex: none; }
   .line { display: flex; align-items: center; gap: 6px; } .bars div { display: grid; grid-template-columns: 62px 1fr 150px; align-items: center; gap: 6px; }
   .menu > button { border: 0; background: none; padding: 4px 7px; color: #000; }
   .menu > button::first-letter { text-decoration: underline; }
@@ -3277,47 +3571,44 @@
     const start = count2();
     const [spot] = itemSpots(gameId);
     if (!spot) throw new Halt("Nenhum mapa aberto dá este item.");
-    status("Procurando um time para " + roomName(spot.room.id) + "...");
-    const { teams: [team] } = await searchTeams(spot.room.id, "velocidade", () => {
-    }, mine, { quick: true });
-    if (percentOf(team) < cfg.copyChance) throw new Halt("O melhor time vence só " + percentOf(team) + "% em " + roomName(spot.room.id) + ". Não vou gastar stamina.");
-    let battles = 0;
-    let failed = 0;
-    while (count2() === start) {
-      if (battles >= cfg.masterBattles) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido, e o item ainda não caiu.");
-      await ensureStamina(spot.room.staminaCost, mine, true);
-      gotoRoom(spot.room.id);
-      placeTeam(team, "autoplay");
-      status("Lutando em " + roomName(spot.room.id) + " até cair. STOP pausa.");
-      estado.doing = "buscar item em " + roomName(spot.room.id);
-      await readyToFight(spot.room.id, team, mine);
-      const before = { ...tally };
-      await startBattle(() => count2() > start, cfg.masterBattles - battles);
-      if (run.phase === "idle") throw new Halt("A batalha não começou.");
-      await sessionEnd(spot.room.staminaCost, mine);
-      const fought = tally.fights - before.fights || run.runs;
-      battles += Math.max(1, fought);
-      failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
-      if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
-    }
+    const battles = await fightUntil({ room: spot.room, done: () => count2() > start, what: "buscar item", status, mine });
     log("O item caiu depois de " + battles + " batalha(s)!", "good");
   }
-  var forgeCost;
+  function spareEquips() {
+    const p = player();
+    const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
+    for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
+    for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
+    const free = p.equips.filter((e) => !used.has(String(e.id)));
+    return free.filter((e) => {
+      if (!(e.tier <= 2) || /santa hat/i.test(itemName(e))) return false;
+      const same = p.equips.filter((x) => x.gameId === e.gameId && x.id !== e.id);
+      if (same.some((x) => used.has(String(x.id)) && x.tier === e.tier)) return false;
+      return same.some((x) => x.tier > e.tier || x.tier === e.tier && String(x.id) > String(e.id));
+    });
+  }
+  async function disenchant(ids, mine) {
+    const spare = new Set(spareEquips().map((e) => e.id));
+    if (!ids.length || ids.some((id) => !spare.has(id))) throw new Halt("Seus itens mudaram. Abra o roteiro de novo.");
+    const { dustDiff } = await api("game.equipsToDust", ids, mine);
+    if (!Number.isFinite(Number(dustDiff))) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+    updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(dustDiff), equips: prev.equips.filter((e) => !ids.includes(e.id)) }));
+    log("Desencantou " + ids.length + " item(ns): +" + dustDiff + " de poeira.", "good");
+  }
+  var forgeCost, dustOf;
   var init_itens = __esm({
     "mod/src/inventario/itens.js"() {
       init_erros();
-      init_autoplay();
+      init_farmar();
       init_motor();
-      init_preparo();
       init_times();
-      init_batalhas();
-      init_config();
       init_estado();
       init_jogo();
       init_registro();
       init_servidor();
       init_tarefas();
       forgeCost = (tier) => 50 * Math.max(tier, 1);
+      dustOf = (tier) => tier === 1 ? 25 : Math.round(20 * tier * (tier - 1));
     }
   });
 
@@ -3539,6 +3830,431 @@
     }
   });
 
+  // mod/src/roteiro/despertar.js
+  function outlook(m) {
+    const tier = m.tier ?? 0;
+    const utils = globalThis.state.utils;
+    const runes = GENES.map((g) => ({ gene: g, need: Math.max(0, 20 - m[g]), have: stock(GENE_RUNES[g]) })).filter((x) => x.need);
+    const buy = runes.reduce((sum, x) => sum + Math.max(0, x.need - x.have), 0);
+    const xp = Math.max(0, utils.expAtLevel(50) - m.exp);
+    let copies = 0;
+    for (let t = tier; t < 4; t++) copies += (5 - t) * COPY_COST[t + 2];
+    const path = speciesName(m) === "Bear" && quests().tutorial && quests().tutorial.step <= 24;
+    return { m, tier, runes, runesNeeded: runes.reduce((s, x) => s + x.need, 0), runesMissing: buy, xp, path, effort: buy * RUNE_COST + xp / XP_PER_STAMINA + copies - (path ? PATH_BONUS : 0) };
+  }
+  function awakenList() {
+    const best = /* @__PURE__ */ new Map();
+    for (const m of player().monsters) {
+      if (genesOf(m) === null || (m.tier ?? 0) > 4 || isGazer(m)) continue;
+      const x = outlook(m);
+      if (!best.has(m.gameId) || best.get(m.gameId).effort > x.effort) best.set(m.gameId, x);
+    }
+    return [...best.values()].sort((a, b) => a.effort - b.effort);
+  }
+  async function useRunes(id, mine) {
+    const target = () => {
+      const m = player().monsters.find((x) => x.id === id);
+      if (!m) throw new Halt("A criatura saiu do deck.");
+      return m;
+    };
+    let used = 0;
+    try {
+      for (const gene of GENES) {
+        while (target()[gene] < 20 && stock(GENE_RUNES[gene]) > 0) {
+          const reply = await api("inventory.monsterStatRune", { rune: GENE_RUNES[gene], monsterId: id }, mine);
+          if (!(Number(reply.nextStatValue) > target()[gene])) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+          receive({ ...reply, inventoryDiff: reply.inventoryDiff ?? { [GENE_RUNES[gene]]: -1 } });
+          updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, [gene]: Number(reply.nextStatValue) } : m) }));
+          used++;
+        }
+      }
+    } finally {
+      if (used) log(speciesName(target()) + " subiu para " + genesOf(target()) + "% de genes com " + used + " runa(s).", "good");
+    }
+  }
+  function stonesFor(id) {
+    const plan = planOf(id);
+    if (!plan?.expLeft) return null;
+    for (const tier of [5, 4, 3, 2, 1]) {
+      const amount = Math.min(stock("insightStone" + tier), Math.round(plan.expLeft / STONES[tier]));
+      if (amount) return { tier, amount, full: amount * STONES[tier] >= plan.expLeft };
+    }
+    return null;
+  }
+  async function useStones(id, mine) {
+    const first = stonesFor(id);
+    if (!first) throw new Halt("Nenhuma pedra do saber cabe agora sem desperdiçar.");
+    for (let i = 0; i < first.amount; i++) {
+      const reply = await api("inventory.insightStone", { rarity: first.tier, monsterId: id }, mine);
+      if (!(Number(reply.addedExp) > 0)) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+      receive(reply);
+      updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, exp: m.exp + Number(reply.addedExp) } : m) }));
+    }
+    const plan = planOf(id);
+    log(first.amount + " pedra(s) do saber em " + speciesName(plan.m) + ": nível " + plan.level + " de " + plan.cap + ".", "good");
+  }
+  async function useAvarice(mine) {
+    let gold = 0;
+    while (stock("runeAvarice") > 0) {
+      const reply = await api("inventory.useAvariceRune", void 0, mine);
+      if (!(Number(reply.goldDiff) > 0)) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+      receive(reply);
+      gold += Number(reply.goldDiff);
+    }
+    log("Runas Avarentas viraram " + gold + " de gold.", "good");
+  }
+  async function useBlank(mine) {
+    if (!stock("runeBlank")) throw new Halt("Você não tem runa em branco.");
+    if ((player().gold || 0) < BLANK_GOLD) throw new Halt("Falta gold: cada runa em branco custa " + BLANK_GOLD + ".");
+    const reply = await api("inventory.useBlankRune", void 0, mine);
+    if (!reply.rune) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+    receive(reply);
+    log("A runa em branco virou: " + reply.rune.replace("rune", "runa ") + ".", "good");
+  }
+  var GENE_RUNES, GENE_NAMES, STONES, RUNE_COST, XP_PER_STAMINA, COPY_COST, PATH_BONUS, isGazer, sealedFor, usableRunes, BLANK_GOLD;
+  var init_despertar = __esm({
+    "mod/src/roteiro/despertar.js"() {
+      init_erros();
+      init_constantes();
+      init_jogo();
+      init_registro();
+      init_servidor();
+      init_maestria();
+      init_conta();
+      GENE_RUNES = { hp: "runeHp", ad: "runeAd", ap: "runeAp", armor: "runeAr", magicResist: "runeMr" };
+      GENE_NAMES = { hp: "vida", ad: "ataque", ap: "habilidade", armor: "armadura", magicResist: "resist. mágica" };
+      STONES = [0, 1e4, 2e4, 5e4, 1e5, 5e5];
+      RUNE_COST = 480;
+      XP_PER_STAMINA = 9e3;
+      COPY_COST = [0, 0, 5, 15, 50, 150];
+      PATH_BONUS = 3e3;
+      isGazer = (m) => /gazer/i.test(speciesName(m));
+      sealedFor = (gameId) => player().monsters.filter((m) => m.tier === 5 && (m.gameId === gameId || isGazer(m)));
+      usableRunes = (x) => x.runes.map((r) => ({ gene: r.gene, amount: Math.min(r.need, r.have) })).filter((r) => r.amount);
+      BLANK_GOLD = 3e3;
+    }
+  });
+
+  // mod/src/roteiro/loja.js
+  async function buyUpgrade(id, mine) {
+    const item = UPGRADES.find((u) => u.id === id);
+    if (!item || item.have()) throw new Halt("Você já tem essa melhoria.");
+    if ((player().gold || 0) < item.price) throw new Halt("Falta gold: " + (player().gold || 0) + " de " + item.price + ".");
+    const reply = await api("store." + item.call, item.input, mine);
+    if (!(Number(reply.goldDiff) < 0)) throw new Halt("Resposta inesperada da loja. Recarregue o jogo para conferir.");
+    updatePlayer((prev) => {
+      const next = item.gain({ ...prev, gold: (prev.gold || 0) + Number(reply.goldDiff), questLog: { ...prev.questLog, ...reply.questLogDiff } }, reply);
+      return reply.nextStaminaWillBeFullAt ? { ...next, staminaWillBeFullAt: reply.nextStaminaWillBeFullAt, staminaExcessMs: (prev.staminaExcessMs || 0) + (Number(reply.staminaExcessMsDiff) || 0) } : next;
+    });
+    log("Comprou " + item.name + " por " + -reply.goldDiff + " de gold.", "good");
+  }
+  var flag, flagB, quest, UPGRADES, missingUpgrades;
+  var init_loja = __esm({
+    "mod/src/roteiro/loja.js"() {
+      init_erros();
+      init_jogo();
+      init_registro();
+      init_servidor();
+      init_conta();
+      flag = (name) => ({ have: () => hasFlag(name), gain: (next) => ({ ...next, flags: withFlag(next.flags, name) }) });
+      flagB = (name) => ({ have: () => hasFlagB(name), gain: (next) => ({ ...next, flagsB: withFlagB(next.flagsB, name) }) });
+      quest = (name) => ({ have: () => !!quests()[name], gain: (next) => next });
+      UPGRADES = [
+        { id: "mountainFortress", name: "Forte da Montanha", price: 1500, call: "buyMountainFortress", why: "subir o tier das criaturas", ...flag("mountainFortress") },
+        { id: "daycare", name: "Creche", price: 1500, call: "buyDaycareSlot", why: "XP de graça, o dia todo", have: () => player().daycareSlots?.length >= 1, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
+        { id: "daycare2", name: "2ª vaga da creche", price: 2e3, call: "buyDaycareSlot", why: "o dobro de XP de graça", needs: () => player().daycareSlots?.length >= 1, have: () => player().daycareSlots?.length >= 2, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
+        { id: "npcTask", name: "Tasks de caça (Grizzly Adams)", price: 3e3, call: "buyNpcTask", why: "uma recompensa a cada 6 horas", ...quest("task") },
+        { id: "containerSlot", name: "Mais 10 vagas no bestiário", price: 4e3, call: "buyBestiaryContainerSlots", input: { currency: "gold" }, why: "para não perder criaturas", have: () => hasFlag("storeBestiaryContainer"), gain: (next, r) => ({ ...next, flags: withFlag(next.flags, "storeBestiaryContainer"), monsterContainerTierGold: next.monsterContainerTierGold + (Number(r.monsterContainerTierGoldDiff) || 0) }) },
+        { id: "sandbox", name: "Sandbox", price: 3e3, call: "buySandbox", why: "testar times sem gastar stamina", ...flag("sandbox") },
+        { id: "autosetup", name: "Autoconfigurar", price: 5e3, call: "buyAutosetup", why: "quest principal", ...flag("autosetup") },
+        { id: "boostedMap", name: "Mapas boostados", price: 1e4, call: "buyBoostedMap", why: "mais XP e itens", ...flag("boostedMap") },
+        { id: "raids", name: "Invasões", price: 2e4, call: "buyRaids", why: "criaturas e itens exclusivos", ...flagB("raids") },
+        { id: "yasir", name: "Contrato do Yasir", price: 25e3, call: "buyYasir", why: "trocar gold e poeira", ...flag("yasir") },
+        { id: "monsterSqueezer", name: "Espremedor", price: 3e4, call: "buyMonsterSqueezer", why: "amarelas sobrando viram poeira", ...flag("monsterSqueezer") },
+        { id: "forge", name: "Forja", price: 5e4, call: "buyForge", why: "melhorar itens", ...flag("forge") },
+        { id: "rookgaardDlc", name: "Expansão Rookgaard", price: 3e4, call: "buyRookgaardDlc", why: "mapas novos", map: true, ...flag("rookgaardDlc") },
+        { id: "monsterSoup", name: "Caldeirão Monstruoso", price: 15e3, call: "buyMonsterSoup", why: "é uma das próximas etapas da quest principal e permite recuperar o que for vendido por engano", ...flag("monsterSoup") },
+        { id: "villainDlc", name: "Covil dos Vilões", price: 4e4, call: "buyVillainDlc", why: "mapas novos", map: true, ...flag("villainDlc") },
+        { id: "carlinDlc", name: "Maze of the Lost Souls", price: 5e4, call: "buyCarlinDlc", why: "mapas novos", map: true, ...flag("carlinDlc") },
+        { id: "floors", name: "Andares", price: 6e4, call: "buyFloors", why: "mais recompensa e criaturas seladas", ...flagB("floors") },
+        { id: "ankDlc", name: "Ankrahmun", price: 1e5, call: "buyAnkDlc", why: "região nova inteira, e é ela que abre o caminho para Edron", map: true, ...flagB("ankDlc") },
+        { id: "mountainFortressB", name: "Despertar", price: 65e3, call: "buyMountainFortressB", why: "despertar criaturas", needs: () => hasFlag("mountainFortress"), ...flagB("mountainFortressB") },
+        { id: "doctor", name: "Dr. Mefistófeles", price: 66666, call: "buyDoctor", why: "só serve depois de despertar a primeira criatura", ...flagB("doctor") },
+        { id: "genie", name: "Hy'genie", price: 15e3, call: "buyGenie", why: "junta tudo de uma vez; o bot já junta sozinho, só mais devagar", ...flag("genie") },
+        { id: "plant", name: "Planta Dragão", price: 1e5, call: "buyPlant", why: "vende sozinha; o bot já faz isso", ...quest("plant") },
+        { id: "goto", name: "Teleporte Gnômico", price: 2e4, call: "buyGoto", why: "atalho entre mapas; o bot já troca de mapa", ...flagB("goto") },
+        { id: "staminaRefiller", name: "Refil de Stamina", price: 15e4, call: "buyStaminaRefiller", why: "bebe poções sozinho; o bot já faz isso", ...flagB("staminaRefiller") }
+      ];
+      missingUpgrades = () => UPGRADES.filter((u) => !u.have() && (!u.needs || u.needs()));
+    }
+  });
+
+  // mod/src/roteiro/passos.js
+  function nextSteps() {
+    const p = player();
+    const steps = [];
+    const add = (weight, step) => steps.push({ weight, ...step });
+    const gold = p.gold || 0;
+    const rewards = readyRewards();
+    if (rewards.length) add(100, { id: "premios", icon: "yes", title: "Pegar " + rewards.length + " recompensa" + (rewards.length > 1 ? "s" : "") + " pronta" + (rewards.length > 1 ? "s" : ""), why: rewards.map((r) => r.name).join(", ") + ". De graça.", action: { label: "Pegar", run: (mine) => claimAll(mine) } });
+    const plans = masteryList();
+    for (const x of plans.filter((y) => y.ready).slice(0, 3)) {
+      add(95, {
+        id: "tier-" + x.m.id,
+        icon: "up",
+        title: "Subir " + speciesName(x.m) + " para o tier " + (x.tier + 1),
+        why: "Já está pronta, e as " + x.need + " cópias saem do bestiário.",
+        action: { label: "Subir", text: "Estas cópias somem. Não dá para desfazer.", lines: x.copies.map((c) => speciesName(c) + " " + genesOf(c) + "%"), run: (mine) => upgradeTier(x.m.id, x.copies.map((c) => c.id), mine) }
+      });
+    }
+    const free = slotsFree();
+    if (free !== null && free < cfg.freeSlots) {
+      const out = roomPlan().slice(0, Math.max(cfg.freeSlots - free, 1));
+      const target = free + out.length;
+      add(free ? 88 : 98, {
+        id: "vagas",
+        icon: "creature",
+        title: free ? "Só " + free + " vaga(s) no bestiário" : "Bestiário cheio: o que cai se perde",
+        why: out.length ? "Dá para abrir " + out.length + " vaga(s) com as sobras que menos fazem falta." : "Não há sobra segura para tirar. Suba tiers, ou venda à mão as criaturas que não quer.",
+        ...out.length ? { action: { label: "Abrir vagas", text: "Destino de cada uma, da que menos vale para a que mais vale:", lines: out.map((x) => (x.action === "espremer" ? "Espremer (+10 de poeira): " : "Vender: ") + speciesName(x.m) + " " + genesOf(x.m) + "%, " + x.why), run: (mine) => makeRoom(target, mine, out.length) } } : {}
+      });
+    }
+    const quick = plans.filter((x) => x.tier < 4 && x.expLeft && !bodiesMissing(x)).map((x) => ({ x, s: stonesFor(x.m.id) })).filter((y) => y.s?.full).sort((a, b) => b.x.need / b.s.amount - a.x.need / a.s.amount)[0];
+    if (quick) add(84, {
+      id: "pedras",
+      icon: "insightstone5",
+      title: quick.s.amount + " pedra(s) do saber em " + speciesName(quick.x.m),
+      why: "Chega ao nível " + quick.x.cap + " na hora. As " + quick.x.need + " cópias " + RARITY_NAMES[quick.x.rarity] + " " + (quick.x.missing ? "saem com as repetidas e dados" : "você já tem") + ", e subir o tier abre " + quick.x.need + " vagas.",
+      action: { label: "Usar", text: "As pedras são gastas. Não dá para desfazer.", lines: [title(quick.x) + ": " + quick.s.amount + " de " + stock("insightStone" + quick.s.tier) + " pedras"], run: (mine) => useStones(quick.x.m.id, mine) }
+    });
+    const task = taskState();
+    if (task?.gameId && !task.done) {
+      const spot = huntSpot(task.gameId);
+      const left = task.need - task.kills;
+      add(80, {
+        id: "task",
+        icon: "quest",
+        title: "Task: " + task.name + " " + task.kills + "/" + task.need,
+        why: spot ? "Melhor mapa: " + roomName(spot.room.id) + ", cerca de " + big(Math.ceil(left / spot.each) * spot.room.staminaCost) + " de stamina. Dá marca de caça, XP e poção" + (quests().xmas ? ", e tokens de Natal" : "") + "." : "Nenhum mapa aberto tem essa criatura.",
+        ...spot ? { action: { label: "Caçar", long: true, run: (mine, status) => huntTask(status, mine) } } : {}
+      });
+    }
+    const story2 = quests().tutorial;
+    if (story2 && !story2.ready && STORY[story2.step]) {
+      const runes = story2.step === 19 && stock("runeAvarice");
+      add(runes ? 82 : 60, {
+        id: "quest",
+        icon: "quest",
+        title: "Quest principal: " + STORY[story2.step],
+        why: runes ? "Você tem " + runes + " runa(s) Avarenta(s), que valem 2.000 de gold cada e contam para a quest." : "É a próxima etapa.",
+        ...runes ? { action: { label: "Usar " + runes, text: "As runas viram gold. Não dá para desfazer.", lines: [], run: useAvarice } } : {}
+      });
+    }
+    const [next] = awakenList();
+    if (next) {
+      const name = speciesName(next.m);
+      const runes = usableRunes(next);
+      const sealed = sealedFor(next.m.gameId).length;
+      const pending = [next.runesNeeded && next.runesNeeded + " ponto(s) de gene", next.xp && big(next.xp) + " de XP até o nível 50", next.tier < 4 && "subir do tier " + next.tier + " ao 4", !sealed && "uma " + name + " selada (cai do andar 11 para cima) ou um Gazer", !hasFlagB("mountainFortressB") && "a melhoria Despertar"].filter(Boolean);
+      add(74, { id: "despertar", icon: "star-tier-awaken", title: "Despertar: " + name + " é a mais perto", why: "Está com " + genesOf(next.m) + "%. Falta " + pending.join(", ") + "." + (next.path ? " A trilha de quests do jogo pede justamente o Bear e devolve 50 mil de gold, runas, pedras e Gazers." : ""), open: "awaken" });
+      if (runes.length && (next.path || next.tier >= 2) && next.runesMissing === 0) add(83, {
+        id: "runas",
+        icon: "rune-ar",
+        title: "Deixar " + name + " com 100% de genes",
+        why: "As runas que faltam você já tem: " + runes.map((r) => r.amount + " de " + GENE_NAMES[r.gene]).join(" e ") + ".",
+        action: { label: "Usar runas", text: "As runas são gastas nesta criatura. Não dá para desfazer.", lines: [title({ ...next, level: globalThis.state.utils.expToCurrentLevel(next.m.exp) }), ...runes.map((r) => r.amount + " runa(s) de " + GENE_NAMES[r.gene])], run: (mine) => useRunes(next.m.id, mine) }
+      });
+    }
+    const shop = missingUpgrades();
+    if (shop.length) {
+      const [u] = shop;
+      const can = gold >= u.price;
+      add(can ? 78 : 55, { id: "loja", icon: "goldpile", title: (can ? "Comprar " : "Juntar gold para ") + u.name + " (" + big(u.price) + ")", why: "Serve para " + u.why + "." + (can ? "" : " Faltam " + big(u.price - gold) + ".") + " Faltam " + shop.length + " melhorias na loja.", open: "shop" });
+    }
+    const teamItems = new Set([...p.monsters.map((m) => m.equipId), ...Object.values(loadTeams()).flat(2).map((x) => x.equipId)].filter(Boolean).map(String));
+    const pairs = p.equips.filter((e) => teamItems.has(String(e.id)) && e.tier < 5 && forgePair(e)).sort((a, b) => a.tier - b.tier);
+    const spare = spareEquips();
+    const gain = spare.reduce((sum, e) => sum + dustOf(e.tier), 0);
+    const [pair] = pairs;
+    if (pair && hasFlag("forge") && (p.dust || 0) >= forgeCost(pair.tier)) {
+      const other = forgePair(pair);
+      add(77, { id: "forja", icon: "equips", title: "Melhorar " + itemName(pair), why: "Você tem o par e a poeira (" + forgeCost(pair.tier) + ").", action: { label: "Melhorar", text: "Os dois viram um T" + (pair.tier + 1) + ". Não dá para desfazer." + (other.stat !== pair.stat ? " ATENÇÃO: os atributos são diferentes, e o jogo sorteia qual fica." : ""), lines: [itemName(pair), itemName(other)], run: (mine) => forge(pair.id, other.id, mine) } });
+    } else if (spare.length) add(70, {
+      id: "poeira",
+      icon: "dust",
+      title: "Desencantar " + spare.length + " item(ns) parados: +" + gain + " de poeira",
+      why: "Ninguém usa e você tem outro igual ou melhor." + (pair ? " Para melhorar " + itemName(pair) + " custa " + forgeCost(pair.tier) + ", e você tem " + (p.dust || 0) + "." : ""),
+      action: { label: "Desencantar", text: "Os itens somem e viram poeira. Não dá para desfazer.", lines: spare.map((e) => itemName(e) + ": +" + dustOf(e.tier)), run: (mine) => disenchant(spare.map((e) => e.id), mine) }
+    });
+    if (stock("runeBlank") && gold >= BLANK_GOLD) add(50, { id: "branco", icon: "rune-blank", title: "Transformar runa em branco (" + stock("runeBlank") + ")", why: "Vira uma runa sorteada por 3.000 de gold. Pouco mais da metade das vezes sai uma runa de gene.", action: { label: "Transformar 1", text: "Gasta a runa e 3.000 de gold. O resultado é sorteado.", lines: [], run: useBlank } });
+    if (task && task.points >= 2) add(48, { id: "marcas", icon: "quest", title: "Você tem " + task.points + " marcas de caça para gastar", why: "No jogo, a runa em branco custa 2 marcas e o pergaminho Special custa 1. A partir de 29 tasks abre o baú de equipamento, por 3." });
+    const { xmas } = quests();
+    if (xmas && Date.now() < Date.parse("2027-01-04T02:59:59Z")) {
+      const left = [!xmas.gotB && "matar goblins do Grynch (" + xmas.kills + " de 2500), que dá 10 vagas no bestiário", !xmas.gotI && "vencer reis (" + (xmas.defeatedReigns?.count || 0) + " de 10)"].filter(Boolean);
+      if (left.length || xmas.tokens) add(66, { id: "natal", icon: "xmas-token", title: "Natal acaba em 3 de janeiro, à meia-noite", why: "Você tem " + big(xmas.tokens) + " tokens." + (left.length ? " Falta " + left.join(" e ") + "." : "") + " Na loja do Ruprecht, a runa em branco custa 2.500 e o baú de equipamento, 3.000." });
+    }
+    const rooms = pendingRooms();
+    if (rooms.length) add(64, { id: "fases", icon: "map", title: rooms.length + " fase(s) por zerar", why: "Próxima: " + roomName(rooms[0].id) + ". Zerar abre mapas novos.", open: "clear" });
+    const learners = learnersNow();
+    if (learners.length) add(62, { id: "treino", icon: "creature", title: "Treinar em grupo", why: learners.length + " criaturas ainda ganham XP. É o melhor uso da stamina quando não há task.", open: "group" });
+    const { boostedMap } = contextOf("daily") || {};
+    if (boostedMap?.equipId && pairs.length === 0) {
+      const wanted = p.equips.find((e) => teamItems.has(String(e.id)) && e.gameId === boostedMap.equipId && e.tier < 5);
+      const [spot] = wanted ? itemSpots(wanted.gameId) : [];
+      if (spot?.boosted) add(68, { id: "boosted", icon: "boosted-map", title: "Boosted de hoje dá " + itemName(wanted), why: "Seu time usa esse item, e a chance hoje é maior em " + roomName(spot.room.id) + ".", open: "items" });
+    }
+    if (copyTiers().length === 0 && plans.some((x) => !x.expLeft && x.missing)) add(40, { id: "dados", icon: "mini-dicemanipulator", title: "Sem dados para acertar as cópias", why: "Ligue o uso de dados nas cópias ou junte mais.", open: "dice" });
+    return steps.sort((a, b) => b.weight - a.weight);
+  }
+  var STORY;
+  var init_passos = __esm({
+    "mod/src/roteiro/passos.js"() {
+      init_itens();
+      init_dados_stats();
+      init_espaco();
+      init_fases();
+      init_times();
+      init_config();
+      init_constantes();
+      init_formato();
+      init_jogo();
+      init_grupo();
+      init_maestria();
+      init_caca();
+      init_conta();
+      init_despertar();
+      init_loja();
+      init_recompensas();
+      STORY = {
+        11: "derrotar 50 criaturas",
+        12: "liberar as tasks de caça",
+        13: "liberar a autoconfiguração",
+        14: "liberar os mapas boostados",
+        15: "assinar o contrato do Yasir",
+        16: "espremer uma criatura",
+        17: "liberar a forja",
+        18: "liberar as invasões",
+        19: "ganhar 10.000 de gold com Runas Avarentas (caem em Rookgaard)",
+        20: "recuperar uma criatura no Caldeirão Monstruoso",
+        21: "levar um Bear ao nível 50",
+        22: "deixar um Bear com 100% de genes",
+        23: "chegar aos andares vermelhos da Honeyflower Tower",
+        24: "despertar um Bear",
+        25: "injetar uma selada no Bear com o Dr. Mefistófeles",
+        26: "injetar um Gazer em qualquer criatura"
+      };
+    }
+  });
+
+  // mod/src/janelas/roteiro.js
+  function card(icon, title2, why, action) {
+    const row = make("div", "step");
+    const text = make("div");
+    text.append(make("b", "", title2), make("p", "", why));
+    row.append(ico(icon), text);
+    if (action) row.append(action);
+    return row;
+  }
+  function openPlan() {
+    if (!player()) return log("Estado do jogo indisponível.", "bad");
+    const steps = reading("Roteiro", nextSteps);
+    if (!steps) return;
+    openPanel("plan", "Roteiro", (body) => {
+      const status = make("p", "", "O que mais vale a pena agora na sua conta, em ordem.");
+      const box = make("div", "list steps");
+      const again = () => {
+        if (windows.plan) openPlan();
+      };
+      for (const s of steps) {
+        let act = null;
+        if (s.open) act = button("btn", null, "Abrir", OPEN[s.open]);
+        if (s.action) act = button("btn", null, s.action.label, () => {
+          const { long, run: run2, text, lines } = s.action;
+          const start = () => (long ? runTask(s.title, (mine) => run2(mine, (t) => {
+            status.textContent = t;
+          })) : runQuick(s.title, (mine) => run2(mine))).then(again);
+          if (text) confirmAction(s.title, text, lines, s.action.label, start);
+          else start();
+        });
+        box.append(card(s.icon, s.title, s.why, act));
+      }
+      if (!steps.length) box.append(make("div", "off", "Tudo em dia."));
+      const end = make("div", "end");
+      end.append(button("btn", auto.quest ? "yes" : "quest", auto.quest ? "Quests automáticas ligadas" : "Ligar quests automáticas", () => {
+        setAuto("quest", !auto.quest);
+        openPlan();
+      }), button("btn", "goldpile", "Loja", openShop), button("btn", "refresh", "Atualizar", openPlan));
+      body.append(status, box, end);
+    });
+  }
+  function openShop() {
+    if (!player()) return log("Estado do jogo indisponível.", "bad");
+    openPanel("shop", "Melhorias da loja", (body) => {
+      const missing = missingUpgrades();
+      const box = make("div", "list steps");
+      for (const [i, u] of missing.entries()) {
+        const buy = button("btn", "goldpile", big(u.price), () => confirmAction("Comprar melhoria", "Gasta " + big(u.price) + " de gold. Você tem " + big(player().gold || 0) + ". Não dá para desfazer.", [u.name + ": " + u.why], "Comprar", () => runQuick("Loja", (mine) => buyUpgrade(u.id, mine)).then(() => {
+          if (windows.shop) openShop();
+        })));
+        buy.disabled = (player().gold || 0) < u.price;
+        box.append(card(u.map ? "map" : "upgrades", i + 1 + ". " + u.name, "Serve para " + u.why + ".", buy));
+      }
+      if (!missing.length) box.append(make("div", "off", "Você já tem todas as melhorias que se compram com gold."));
+      body.append(make("p", "", "Você tem " + big(player().gold || 0) + " de gold e " + UPGRADES.filter((u) => u.have()).length + " de " + UPGRADES.length + " melhorias. A ordem é a que mais ajuda agora. Beast Coins nunca são usadas."), box);
+    });
+  }
+  function openAwaken() {
+    const list = reading("Despertar", awakenList);
+    if (!list) return;
+    openPanel("awaken", "Despertar e runas", (body) => {
+      const box = make("div", "list steps");
+      for (const x of list.slice(0, 12)) {
+        const runes = usableRunes(x);
+        const row = card("star-tier-awaken", speciesName(x.m) + " " + genesOf(x.m) + "%, tier " + x.tier, [
+          x.runes.length ? "Runas: " + x.runes.map((r) => GENE_NAMES[r.gene] + " " + r.need + " (tem " + r.have + ")").join(", ") : "Genes completos",
+          x.xp ? big(x.xp) + " de XP até o nível 50" : "nível 50",
+          sealedFor(x.m.gameId).length ? "você já tem selada" : "falta uma selada"
+        ].join(". ") + ".", runes.length ? button("btn", null, "Usar runas", () => confirmAction("Usar runas", "As runas são gastas nesta criatura. Não dá para desfazer.", runes.map((r) => r.amount + " runa(s) de " + GENE_NAMES[r.gene]), "Usar", () => {
+          closeWindow("awaken");
+          runQuick("Runas", (mine) => useRunes(x.m.id, mine)).then(openAwaken);
+        })) : null);
+        row.replaceChild(face(x.m.gameId, genesOf(x.m), x.m.shiny), row.firstChild);
+        box.append(row);
+      }
+      body.append(make("p", "", "Para despertar: nível 50, tier 4, os 5 genes em 20 e uma criatura selada da mesma espécie (ou um Gazer), além do gold." + (hasFlagB("mountainFortressB") ? "" : " Ainda falta comprar a melhoria Despertar.") + " Da mais perto para a mais longe. O bot não desperta sozinho."), box);
+    });
+  }
+  var reading, OPEN;
+  var init_roteiro = __esm({
+    "mod/src/janelas/roteiro.js"() {
+      init_automaticos();
+      init_base();
+      init_confirmacoes();
+      init_dados_stats2();
+      init_grupo2();
+      init_itens2();
+      init_erros();
+      init_estado();
+      init_formato();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+      init_despertar();
+      init_loja();
+      init_passos();
+      reading = (name, fn) => {
+        try {
+          return fn();
+        } catch (error) {
+          if (!(error instanceof Halt)) console.error("[BestiaryBot NG]", error);
+          log(name + ": " + (error instanceof Halt ? error.message : "não consegui ler a sua conta."), "bad");
+          return null;
+        }
+      };
+      OPEN = { shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
+    }
+  });
+
   // mod/src/janelas/principal.js
   function showStatus() {
     openPanel("status", "Status", (body) => {
@@ -3546,12 +4262,12 @@
     });
     refresh();
   }
-  function dropdown(items, left, top, level) {
+  function dropdown(items, left, top, level2) {
     root.querySelectorAll(".drop").forEach((d) => {
-      if (Number(d.dataset.level) >= level) d.remove();
+      if (Number(d.dataset.level) >= level2) d.remove();
     });
     const drop = make("div", "drop");
-    drop.dataset.level = level;
+    drop.dataset.level = level2;
     drop.setAttribute("role", "menu");
     for (const item of items) {
       if (!item) {
@@ -3568,7 +4284,7 @@
       button2.append(mark, make("span", "", label), make("span", "", sub ? "▸" : checked ? "✓" : ""));
       const openSub = () => {
         const r = button2.getBoundingClientRect();
-        dropdown(action, r.right - 2, r.top - 3, level + 1);
+        dropdown(action, r.right - 2, r.top - 3, level2 + 1);
       };
       button2.addEventListener("click", () => {
         if (sub) return openSub();
@@ -3579,7 +4295,7 @@
         if (e.pointerType !== "mouse") return;
         if (sub) openSub();
         else root.querySelectorAll(".drop").forEach((d) => {
-          if (Number(d.dataset.level) > level) d.remove();
+          if (Number(d.dataset.level) > level2) d.remove();
         });
       });
       drop.append(button2);
@@ -3626,7 +4342,9 @@
       toggle("goldpile", "sell"),
       toggle("daycare", "care"),
       toggle("up", "evolve"),
+      toggle("quest", "quest"),
       make("hr"),
+      tool("info", "Roteiro: o que fazer agora", openPlan),
       tool("autosetup", "Melhor time", () => openTeams()),
       tool("boosted-map", "Farmar o boosted", farmBoosted),
       tool("map", "Zerar fases", askClear),
@@ -3652,7 +4370,7 @@
     const box = make("div", "list log");
     box.style.cssText = "margin:0;border-width:1px 0 0;height:84px";
     box.setAttribute("role", "log");
-    win.style.width = "448px";
+    win.style.width = "496px";
     win.append(menu, tools, gauges, strip, box);
     place(win, cfg.left, cfg.top);
   }
@@ -3665,7 +4383,7 @@
   function refresh() {
     const line = windows.main?.querySelector(".strip div");
     if (!line) return;
-    const active = [auto.potion && "poção", auto.fuse && "juntar", auto.open && "abrir", auto.sell && "venda", auto.care && "creche", auto.evolve && "evolução", run.phase !== "idle" && "batalha", estado.testing ? "teste no sandbox" : estado.busy && estado.doing, worker && "calculando"].filter(Boolean);
+    const active = [auto.potion && "poção", auto.fuse && "juntar", auto.open && "abrir", auto.sell && "venda", auto.care && "creche", auto.evolve && "evolução", auto.quest && "quests", run.phase !== "idle" && "batalha", estado.testing ? "teste no sandbox" : estado.busy && estado.doing, worker && "calculando"].filter(Boolean);
     line.textContent = active.length ? "Ativo: " + active.join(", ") : "Parado";
     line.className = active.length ? "on" : "off";
     for (const node of windows.main.querySelectorAll("[data-auto]")) node.setAttribute("aria-pressed", String(auto[node.dataset.auto]));
@@ -3713,6 +4431,7 @@
       init_itens2();
       init_maestria2();
       init_melhor_time();
+      init_roteiro();
       init_shiny();
       init_config();
       init_constantes();
@@ -3745,10 +4464,15 @@
           ["Venda automática", () => setAuto("sell", !auto.sell), auto.sell, "goldpile"],
           ["Creche automática", () => setAuto("care", !auto.care), auto.care, "daycare"],
           ["Evolução automática", () => setAuto("evolve", !auto.evolve), auto.evolve, "up"],
+          ["Quests automáticas", () => setAuto("quest", !auto.quest), auto.quest, "quest"],
           null,
           ["Configurar", SECTIONS.map(([key, icon, name]) => [name + "...", () => openSettings(key), void 0, icon])]
         ],
         Tools: () => [
+          ["Roteiro...", openPlan, void 0, "quest"],
+          ["Loja de melhorias...", openShop, void 0, "goldpile"],
+          ["Despertar e runas...", openAwaken, void 0, "star-tier-awaken"],
+          null,
           ["Melhor time...", () => openTeams(), void 0, "autosetup"],
           ["Masterizar criatura...", () => openMastery(), void 0, "star-tier-4"],
           ["Treinar em grupo...", openGroup, void 0, "creature"],

@@ -23,6 +23,7 @@ export const FIELDS = {
     ['sellBelow', 'Vender com genes abaixo de (%)', 50, 1, 100],
     ['sellMastered', 'Vender as novas de espécie já no tier 4', 1, 0, 1],
     ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
+    ['freeSlots', 'Deixar vagas livres no bestiário', 5, 0, 50],
     ['sellLimit', 'Máximo de vendas por ativação', 50, 1, 1000],
     ['protectGenes', 'Nunca vender nem consumir com genes a partir de (%)', 90, 50, 101]
   ],

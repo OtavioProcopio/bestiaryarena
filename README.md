@@ -85,6 +85,10 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 ## Treino em grupo, creche, dados de stats e itens
 
+**Tools > Roteiro** olha a conta inteira (recompensas, quests, task de caça, vagas, tiers, runas, pedras, itens, loja, evento) e lista o que mais vale a pena fazer, em ordem. Cada passo tem um botão; o que gasta algo sem volta mostra antes o que vai ser gasto. **Loja de melhorias** compra com gold e nunca usa Beast Coins. O bot não desperta criaturas sozinho.
+
+Com a **venda automática** ligada, o bot mantém vagas livres no bestiário (padrão: 5) antes e durante a caça. A ordem é: subir o tier de quem está pronto, espremer amarelas sem uso (+10 de poeira) e vender o que menos serve de cópia. A melhor de cada espécie nunca sai.
+
 **Tools > Treinar em grupo** leva o máximo de criaturas que ainda ganham XP. No jogo, cada uma do time recebe a XP inteira. O bot procura o mapa com mais XP somada por stamina em que o time ainda vence, e troca quem chega ao nível máximo. Só entra a melhor de cada espécie.
 
 **Options > Creche automática** confirma cada nível, porque a creche para de dar XP até alguém confirmar. Quem chega ao máximo do tier sai e entra a próxima que não esteja num time (dá para desligar a troca). Funciona junto com as batalhas, mas a troca espera a tarefa atual acabar.
