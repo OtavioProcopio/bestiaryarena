@@ -10,7 +10,7 @@ export const estado = {
   testing: false, // teste no sandbox em curso
   hunting: null, // espécie que você mandou farmar: a venda não leva as que caem
   task: null, // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
-  farming: null, // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
+  farming: null, // principal que o bot está masterizando agora: a venda não leva as repetidas que ainda servem
   diceOver: false, // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
   handRolled: new Set(), // criaturas em que você rodou dados à mão: a venda automática não toca nelas
   openMenu: null // menu aberto na janela principal

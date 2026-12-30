@@ -23,10 +23,10 @@ export const slotsFree = () => { const b = bestiary(); return b ? b.size - b.hav
 function worth(m, plan, mastered) {
   if (mastered.has(m.gameId)) return { score: genesOf(m) / 100, why: 'a espécie já está no tier 4' };
   if (!plan) return { score: 99, why: '' };
-  if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
+  if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
   const rarity = rarityOf(genesOf(m));
   const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
-  if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 70 : 12, why: 'só vira cópia gastando dados' };
+  if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 70 : 12, why: 'só vira cópia gastando dados' };
   // Serve para um tier mais à frente? Conta quantas dessa cor ainda serão pedidas.
   if (rarity >= plan.tier + 2) {
     const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || (genesOf(x) === genesOf(m) && String(x.id) < String(m.id)))).length;

@@ -355,7 +355,7 @@ function ligar() {
         task: null,
         // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
         farming: null,
-        // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
+        // principal que o bot está masterizando agora: a venda não leva as repetidas que ainda servem
         diceOver: false,
         // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
         handRolled: /* @__PURE__ */ new Set(),
@@ -1603,10 +1603,10 @@ function ligar() {
   function worth(m, plan, mastered) {
     if (mastered.has(m.gameId)) return { score: genesOf(m) / 100, why: "a espécie já está no tier 4" };
     if (!plan) return { score: 99, why: "" };
-    if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 90 : 45, why: "cópia para o tier " + (plan.tier + 1) };
+    if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: "cópia para o tier " + (plan.tier + 1) };
     const rarity = rarityOf(genesOf(m));
     const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
-    if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft ? 70 : 12, why: "só vira cópia gastando dados" };
+    if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 70 : 12, why: "só vira cópia gastando dados" };
     if (rarity >= plan.tier + 2) {
       const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || genesOf(x) === genesOf(m) && String(x.id) < String(m.id))).length;
       if (better < 7 - rarity) return { score: 15 + rarity * 4 + plan.tier * 8, why: "cópia para um tier mais à frente" };
@@ -2205,7 +2205,7 @@ function ligar() {
     status("Treinando em " + roomName(room.id) + ". STOP pausa.");
     estado.doing = "treino de " + name + " em " + roomName(room.id);
     await readyToFight(room.id, team, mine);
-    estado.farming = forExp ? null : id;
+    estado.farming = id;
     await startBattle(() => {
       const now = planOf(id);
       return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);

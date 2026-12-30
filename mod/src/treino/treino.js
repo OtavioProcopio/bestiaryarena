@@ -98,7 +98,7 @@ async function beginTraining(id, { room, team, forExp, same, along }, status, mi
   status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
   estado.doing = 'treino de ' + name + ' em ' + roomName(room.id);
   await readyToFight(room.id, team, mine);
-  estado.farming = forExp ? null : id;
+  estado.farming = id; // as repetidas dela ficam guardadas também durante o treino
   await startBattle(() => {
     const now = planOf(id);
     return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);
