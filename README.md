@@ -93,6 +93,8 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 **Tools > Melhorar itens** repete suas batalhas em memória com cada item um tier acima e ordena pelo que mais ajuda. Mostra o par que falta, a poeira e onde o item cai. Juntar pede confirmação.
 
+Subir tier, juntar itens e rodar dados funcionam na hora, mesmo com um treino rodando.
+
 ## Dados e shiny
 
 **Main > Dados** guarda cada batalha que terminar com o bot aberto: XP e gold por stamina de cada mapa, genes que caíram contra o esperado, melhores drops e histórico. Fica só no seu navegador (últimas 2.000 batalhas) e dá para exportar em CSV. O treino usa esses números para escolher o mapa.

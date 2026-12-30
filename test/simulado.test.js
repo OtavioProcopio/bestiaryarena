@@ -427,6 +427,11 @@ test('stats: se a repetida cair numa cor de tier mais alto, guarda e segue com a
   await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.body .near').first().click(); await h.click('Rodar'); await h.says('Dados: 2 usado(s), 0 cópia(s)', 15000);
   assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.page.locator('.log').innerText()).includes('mudou'));
 });
+test('grupo: subir tier funciona na hora, com o treino ainda procurando time', {}, async (h) => {
+  await useEngine(h); await herd(h); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); await h.page.getByText(/^Testando /).waitFor();
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Subir tier'); await h.click('Consumir 2'); await h.says('subiu para o tier 4', 5000);
+  assert.equal((await h.calls()).length, 1); assert(!(await h.page.locator('.log').innerText()).includes('Aguarde')); await h.click('STOP');
+}, { teamSeconds: 60 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
   await h.menu('Tools', 'Melhorar itens...'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);

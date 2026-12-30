@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.9.1';
+  const VERSION = '0.9.2';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -245,8 +245,8 @@
     const map = new Map();
     for (const b of data.batalhas) {
       const key = b.m + (b.b ? '*' : '');
-      const s = map.get(key) || { id: b.m, boosted: !!b.b, n: 0, wins: 0, xp: 0, gold: 0, stamina: 0, drops: 0 };
-      s.n++; s.wins += b.w; s.xp += b.x; s.gold += b.o; s.stamina += b.c; s.drops += b.d ? 1 : 0;
+      const s = map.get(key) || { id: b.m, boosted: !!b.b, n: 0, wins: 0, xp: 0, xpWon: 0, gold: 0, stamina: 0, drops: 0 };
+      s.n++; s.wins += b.w; s.xp += b.x; s.xpWon += b.w ? b.x : 0; s.gold += b.o; s.stamina += b.c; s.drops += b.d ? 1 : 0;
       map.set(key, s);
     }
     return map;
@@ -361,6 +361,27 @@
   }
 
   // Executa uma tarefa por vez e devolve true se ela terminou bem.
+  // Ações curtas que você confirmou na janela não esperam o treino nem a procura de time: rodam junto.
+  // Cada uma confere de novo as criaturas antes de pedir ao jogo, e os pedidos continuam um por vez.
+  let quick = false;
+  async function runQuick(name, fn) {
+    if (quick) { log('Aguarde a ação anterior terminar.', 'warn'); return false; }
+    quick = true;
+    const mine = epoch;
+    try {
+      if (!player()) throw new Halt('Estado do jogo indisponível.');
+      await fn(mine);
+      return true;
+    } catch (error) {
+      if (!(error instanceof Halt)) console.error('[BestiaryBot NG]', error);
+      if (mine === epoch) log(name + ': ' + (error instanceof Halt ? error.message : 'erro inesperado, veja o console.'), 'bad');
+      return false;
+    } finally {
+      quick = false;
+      refresh();
+    }
+  }
+
   async function runTask(name, fn) {
     if (busy) { log('Aguarde: ' + (doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
     busy = true;
@@ -1826,6 +1847,8 @@
     log(speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.', 'good');
   }
 
+  // Inimigo acima do nível 50 conta como 50 (conferido em 12 batalhas reais: Dragon 500 e Corym 120/170).
+  const xpLevels = (roomId) => globalThis.state.utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).reduce((sum, v) => sum + Math.min(50, v.level || 0), 0);
   const XP_PER_LEVEL = 562.5; // wiki, Experience Formula: soma dos níveis vencidos x 562,5, com sorteio de -9% a +10%
 
   // Mapas abertos onde vale treinar. Com XP faltando, usa a XP por stamina que você já teve em cada mapa
@@ -1836,10 +1859,9 @@
     const drops = new Map(plan.missing ? dropSpots(plan.m.gameId, copyTiers().length ? null : plan.rarity).map((x) => [x.room.id, x.perStamina]) : []);
     const stats = roomStats();
     const rooms = openRooms().map((room) => {
-      const foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false);
-      return { room, same: drops.get(room.id) || 0, levels: foes.reduce((sum, v) => sum + (v.level || 0), 0), seen: stats.get(room.id) };
+      return { room, same: drops.get(room.id) || 0, levels: xpLevels(room.id), seen: stats.get(room.id) };
     });
-    for (const x of rooms) x.value = forExp ? (x.seen?.wins ? x.seen.xp / x.seen.wins : x.levels * XP_PER_LEVEL) / x.room.staminaCost : x.same;
+    for (const x of rooms) x.value = forExp ? (x.seen?.wins ? x.seen.xpWon / x.seen.wins : x.levels * XP_PER_LEVEL) / x.room.staminaCost : x.same;
     return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
   }
 
@@ -1970,20 +1992,18 @@
     if (!list.length) throw new Halt('Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.');
     const ids = new Set(list.map((x) => x.m.id));
     const stats = roomStats();
-    const utils = globalThis.state.utils;
     const rooms = openRooms().map((room) => {
       const seen = stats.get(room.id);
-      const levels = utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false).reduce((sum, v) => sum + (v.level || 0), 0);
-      const xp = seen?.wins ? seen.xp / seen.wins : levels * XP_PER_LEVEL;
+      const xp = seen?.wins ? seen.xpWon / seen.wins : xpLevels(room.id) * XP_PER_LEVEL;
       return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
-    }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 12);
+    }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
     for (const [i, x] of rooms.entries()) {
       // Nem vencendo sempre com o time todo aprendendo este mapa passaria do melhor: os próximos também não.
       if (best && x.top <= best.gain) break;
       doing = 'treino em grupo: testando ' + roomName(x.room.id);
       status('Testando ' + roomName(x.room.id) + ' (' + (i + 1) + ' de até ' + rooms.length + ')...' + (best ? ' Melhor até agora: ' + roomName(best.room.id) + ', com ' + best.count + ' aprendendo.' : ''));
-      const { teams } = await searchTeams(x.room.id, 'velocidade', () => {}, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 3)), quick: true, learners: ids });
+      const { teams } = await searchTeams(x.room.id, 'velocidade', () => {}, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids });
       for (const team of teams) {
         const count = team.criaturas.filter((c) => ids.has(c.id)).length;
         const gain = team.vitoria * count * x.xp / x.room.staminaCost; // XP somada, por stamina
@@ -2007,6 +2027,8 @@
         const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
         while (missing() === spot.ids.length && battles < cfg.masterBattles) {
           await ensureStamina(spot.room.staminaCost, mine, true);
+          const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id));
+          if (gone) { log('Uma criatura do time não existe mais. Vou procurar outro time.', 'warn'); break; }
           gotoRoom(spot.room.id);
           placeTeam(spot.team, 'autoplay');
           const names = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + ' ' + c.nivel).join(', ');
@@ -2017,7 +2039,7 @@
           const before = { ...tally };
           const exp = levels();
           // Para quando alguma chega ao nível máximo, para outra entrar no lugar, ou se o mapa novo render bem menos que o previsto.
-          const worse = () => { const s = roomStats().get(spot.room.id); return !spot.seen && s?.wins && s.xp / s.wins < spot.xp * 0.8; };
+          const worse = () => { const s = roomStats().get(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
           await startBattle(() => missing() < spot.ids.length || worse(), cfg.masterBattles - battles);
           if (run.phase === 'idle') throw new Halt('O treino não começou.');
           await sessionEnd(spot.room.staminaCost, mine);
@@ -2200,7 +2222,7 @@
         const pair = forgePair(e);
         confirmAction('Melhorar item', 'Os dois itens somem e viram um T' + (e.tier + 1) + ', por ' + forgeCost(e.tier) + ' de poeira (você tem ' + (player().dust || 0) + '). Não dá para desfazer.' +
           (pair.stat !== e.stat ? ' ATENÇÃO: os atributos são diferentes, então o jogo sorteia qual dos dois fica.' : ''), [itemName(e), itemName(pair)], 'Juntar os 2',
-          () => runTask('Melhorar item', (mine) => forge(e.id, pair.id, mine)).then((ok) => { if (ok) openItems(); }));
+          () => runQuick('Melhorar item', (mine) => forge(e.id, pair.id, mine)).then((ok) => { if (ok) openItems(); }));
       });
       const farm = button('btn', 'fight', 'Buscar o par', () => runTask('Buscar item', (mine) => farmItem(current.e.gameId, say, mine)).then((ok) => say(ok ? 'Pronto. Analise de novo.' : 'Parou. Veja o log.')));
       const pick = (item) => {
@@ -2326,7 +2348,7 @@
         const target = plan?.missing ? rollable(plan)[0] : null;
         if (!target || !copyTiers().length || used >= max) return used;
         const from = genesOf(target);
-        doing = 'dados: ' + speciesName(target) + ' até ficar ' + RARITY_NAMES[plan.rarity];
+        if (!busy) doing = 'dados: ' + speciesName(target) + ' até ficar ' + RARITY_NAMES[plan.rarity];
         const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, (m) => rollable(planOf(id)).some((x) => x.id === m.id));
         used += r.used;
         // Saiu numa cor que ainda vai servir (ou melhor que a principal): guarda e segue com outra repetida.
@@ -2358,7 +2380,7 @@
           const row = make('button', 'near', null, () => {
             if (!roll) return log('Você não tem dados do tipo permitido em Configurações > Dados.', 'warn');
             confirmAction('Rodar cópias', 'Vou rolar ' + speciesName(x.m) + ' até ' + uses + ' ficar(em) ' + RARITY_NAMES[x.rarity] + '. Gasta em média ' + big(Math.ceil(uses / roll.chance)) + ' dados, no máximo ' + cfg.diceMax + '. Os genes antigos se perdem. A principal (' + genesOf(x.m) + '%) não é rolada.',
-              spare.slice(0, uses).map((c) => creatureLine(c, speciesName(c) + ' - ' + genesOf(c) + '% de genes')), 'Rodar', () => runTask('Dados', (mine) => rollCopies(x.m.id, cfg.diceMax, mine)).then(() => openDice()));
+              spare.slice(0, uses).map((c) => creatureLine(c, speciesName(c) + ' - ' + genesOf(c) + '% de genes')), 'Rodar', () => runQuick('Dados', (mine) => rollCopies(x.m.id, cfg.diceMax, mine)).then(() => openDice()));
           });
           row.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ': ' + uses + ' de ' + x.missing + ' ' + RARITY_NAMES[x.rarity] + '(s) que faltam, ' + (roll ? pct(roll.chance) + ' por dado' : 'sem dados'));
           list.append(row);
@@ -2397,7 +2419,7 @@
           const roll = rollNow();
           if (!Number.isInteger(want) || want > 100 || !roll || genesOf(m) >= want) return log('Escolha um valor de genes acima do atual e que os dados alcancem.', 'warn');
           confirmAction('Rodar stats', speciesName(m) + ' tem ' + genesOf(m) + '%. Vou rolar até ' + want + '% ou mais, só com dados ' + DICE_NAMES[tier] + ', no máximo ' + Math.min(cfg.diceMax, roll.have) + '. ATENÇÃO: cada dado troca os genes na hora, e não dá para voltar. Se os dados acabarem antes, ela pode ficar pior do que está.',
-            [creatureLine(m, 'Primeiro dado: ' + pct(roll.chance) + ' de chegar lá, ' + pct(1 - roll.better) + ' de não melhorar')], 'Rodar', () => runTask('Dados', async (mine) => {
+            [creatureLine(m, 'Primeiro dado: ' + pct(roll.chance) + ' de chegar lá, ' + pct(1 - roll.better) + ' de não melhorar')], 'Rodar', () => runQuick('Dados', async (mine) => {
               const from = genesOf(m);
               const r = await rollUntil(m.id, want, 100, [tier], cfg.diceMax, mine);
               log(speciesName(m) + ' foi de ' + from + '% para ' + r.genes + '% com ' + r.used + ' dado(s).' + (r.why ? ' ' + r.why : ''), r.done ? 'good' : 'warn');
@@ -2458,7 +2480,7 @@
         const ids = x.copies.map((c) => c.id);
         confirmAction('Subir tier', speciesName(x.m) + ' vai para o tier ' + (x.tier + 1) + '. Estas criaturas serão consumidas e não voltam:',
           x.copies.map((c) => creatureLine(c, speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes')), 'Consumir ' + ids.length,
-          () => runTask('Subir tier', (mine) => upgradeTier(x.m.id, ids, mine)).then(() => openMastery(x.m.id)));
+          () => runQuick('Subir tier', (mine) => upgradeTier(x.m.id, ids, mine)).then(() => openMastery(x.m.id)));
       });
       const say = (text) => { status.textContent = text; };
       const start = async (name, fn) => {
