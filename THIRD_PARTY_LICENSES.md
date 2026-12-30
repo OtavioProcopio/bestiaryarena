@@ -5,6 +5,8 @@ As funções de poção, pergaminhos e venda em `mod/bestiarybot-ng.js` foram ad
 - [Bestiary Arena Mod Loader](https://github.com/TheMegafuji/bestiary-arena-mod-loader), de TheMegafuji e MathiasBynens
 - [BestiaryArena SuperMod Loader](https://github.com/styrserver/BestiaryArena-SuperMod-Loader), de Muhamad, derivado do anterior
 
+O acesso ao motor de batalha do jogo foi adaptado do código de Orw (Better Board Analyzer), como distribuído no Board Analyzer do SuperMod Loader.
+
 Os dois trazem a mesma licença:
 
 ```

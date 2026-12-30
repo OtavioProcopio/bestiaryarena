@@ -3,7 +3,7 @@
 Mod para o [Bestiary Arena](https://bestiaryarena.com/) com a cara do antigo TibiaBot NG.
 Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
-> **Só a leitura do deck foi confirmada no jogo real.** Batalhas, poções, pergaminhos e venda passaram apenas em testes com página e servidor falsos.
+> **Confirmado no jogo real em 30/12/2026:** status, melhor time, teste no sandbox, juntar e usar pergaminhos (sem Hy'genie) e autoplay no mapa boosted. **Poções e venda** passaram apenas em testes com página e servidor falsos.
 
 ![Janela do BestiaryBot NG com menus em cascata](docs/interface.png)
 
@@ -14,7 +14,7 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 | **Main** | Status, exportar deck, limpar log, restaurar padrões, sair |
 | **Options** | Liga e desliga poção automática, junção de pergaminhos e venda automática; configurações |
 | **Tools** | Melhor time, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
-| **Map** | Ir para o mapa boosted do dia |
+| **Map** | Ir para o mapa boosted do dia; farmar o boosted com o melhor time |
 
 **STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
@@ -53,19 +53,22 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 ## Suposições a confirmar no jogo real
 
-- Os pedidos de poção, fusão, pergaminho e venda têm o formato usado hoje pelos mods da comunidade.
+- Os pedidos de poção, venda e fusão com o Hy'genie têm o formato usado hoje pelos mods da comunidade.
 - `globalThis.state` traz inventário, creche e times salvos com os nomes documentados. A leitura de criaturas, equipamentos e mapas já foi confirmada no jogo real.
-- A stamina está no elemento com título "Stamina", o início em um botão "Start" ou "Iniciar" e a pausa no ícone `lucide-pause`.
 - Pausar o autoplay deixa a batalha atual terminar.
 - A verificação humana é reconhecível na página.
 
 ## Melhor time
 
-**Tools > Melhor time** lê suas criaturas e itens direto do jogo e sugere times para o mapa aberto ou para todos (alguns minutos; STOP cancela). O cálculo roda no seu navegador e não envia nada. É uma estimativa: ainda não considera habilidades nem posição no mapa. O mod só sugere; quem monta o time e equipa os itens é você.
+**Tools > Melhor time > Mapa atual** lê suas criaturas e itens e luta milhares de batalhas em memória com o motor do próprio jogo, com habilidades, itens e posição. Leva 40 segundos (ajuste em Options > Configurar > Melhor time) e não gasta nada nem fala com o servidor. Os finalistas lutam 20 batalhas novas, e o bot lembra os melhores de cada mapa para partir deles na próxima vez. A busca é por tentativa, então rodar de novo pode achar um time melhor.
+
+**Todos os mapas** ainda usa a estimativa antiga, sem habilidades nem posição, e erra em mapas difíceis. **Usar o 1º** põe o time no mapa.
+
+**Map > Farmar o boosted com o melhor time** procura o time, só segue se ele vencer pelo menos 90% das batalhas simuladas e então liga o autoplay do jogo. Gasta stamina e respeita o limite de batalhas e a reserva em Options > Configurar > Batalha.
 
 **Testar no sandbox** luta 3 vezes com cada time sugerido para o mapa aberto, no sandbox do próprio jogo (precisa estar desbloqueado). Não gasta stamina nem itens, STOP interrompe, e o mapa volta como estava. Nos mapas de vários andares, testa só o primeiro.
 
-Detalhes em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
+Detalhes da estimativa em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
 
 ## Desenvolvimento
 
