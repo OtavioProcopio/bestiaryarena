@@ -1,5 +1,11 @@
 # Versões
 
+## 0.13.0
+- Iniciar batalha abre uma janela com as escolhas: melhor time ou o time do mapa, autoplay ou uma batalha só, objetivo e limite de batalhas. Elas ficam guardadas.
+- Com o melhor time, só luta se a chance passar do mínimo (60%, em Configurar, Batalha). Em mapa já calculado, a procura leva 10 segundos.
+- Visual: botões grandes para Iniciar, Roteiro e Melhor time; ícones separados por grupo; luz de ligado; gold e mapa no rodapé; hora apagada no log.
+- As janelas recolhem (botão ou dois cliques na barra), com o STOP sempre à mão, e a que você clica vem para a frente.
+
 ## 0.12.3
 - Melhor time funciona no King of the Hill, contra o time do rei atual.
 

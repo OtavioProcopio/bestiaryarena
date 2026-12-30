@@ -13,7 +13,7 @@ import { readState, roomNow, sessionActive } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
 
-const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga']];
+export const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga']];
 export let worker = null;
 export let suggested = null; // últimas sugestões do mapa calculado sozinho, com casas
 

@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.12.3. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.13.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.12.3";
+      VERSION = "0.13.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -258,7 +258,8 @@
         ],
         battle: [
           ["battleMax", "Máximo de batalhas (autoplay)", 20, 1, 1e3],
-          ["battleReserve", "Reserva de stamina", 0, 0, 9999]
+          ["battleReserve", "Reserva de stamina", 0, 0, 9999],
+          ["battleChance", "Melhor time: só lutar se vencer pelo menos (%)", 60, 0, 100]
         ],
         clear: [
           ["clearChance", "Só tentar se vencer pelo menos (%)", 60, 10, 100],
@@ -283,7 +284,7 @@
         ]
       };
       CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-      defaults = { sellNever: "", scrollWanted: "", left: 80, top: 80 };
+      defaults = { sellNever: "", scrollWanted: "", left: 80, top: 80, rolled: 0, startBest: 1, startAuto: 1, startGoal: "velocidade" };
       for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
@@ -2395,6 +2396,13 @@
     windows[key]?.remove();
     delete windows[key];
   }
+  function raise(win) {
+    win.style.order = ++front;
+    for (const [i, w] of Object.values(windows).sort((a, b) => a.style.order - b.style.order).entries()) {
+      w.style.zIndex = 99900 + i;
+      w.classList.toggle("front", w === win);
+    }
+  }
   function openWindow(key, title2, onClose = () => closeWindow(key)) {
     closeWindow(key);
     const win = make("div", "win");
@@ -2403,9 +2411,25 @@
     const bar = make("div", "bar");
     const close = make("button", "", "×", onClose);
     close.setAttribute("aria-label", "Fechar");
-    bar.append(make("i"), make("b", "", title2), close);
+    bar.append(make("i"), make("b", "", title2));
+    const roll = make("button", "", "", () => setRolled(!win.classList.contains("rolled")));
+    const setRolled = (on) => {
+      win.classList.toggle("rolled", on);
+      roll.textContent = on ? "+" : "–";
+      roll.setAttribute("aria-label", on ? "Abrir" : "Recolher");
+      if (key === "main") {
+        cfg.rolled = Number(on);
+        saveConfig();
+      }
+      if (win.isConnected) place(win, win.offsetLeft, win.offsetTop);
+    };
+    bar.append(roll, close);
+    bar.addEventListener("dblclick", (e) => {
+      if (e.target.tagName !== "BUTTON") setRolled(!win.classList.contains("rolled"));
+    });
+    win.addEventListener("pointerdown", () => raise(win), true);
     bar.addEventListener("pointerdown", (e) => {
-      if (e.target === close) return;
+      if (e.target.tagName === "BUTTON") return;
       const dx = e.clientX - win.offsetLeft;
       const dy = e.clientY - win.offsetTop;
       const move = (ev) => place(win, ev.clientX - dx, ev.clientY - dy);
@@ -2425,6 +2449,8 @@
     win.appendChild(bar);
     root.appendChild(win);
     windows[key] = win;
+    raise(win);
+    setRolled(key === "main" && !!cfg.rolled);
     return win;
   }
   function openPanel(key, title2, build, onClosed) {
@@ -2464,7 +2490,7 @@
       body.append(end);
     });
   }
-  var host, root, ico, face, windows;
+  var host, root, ico, face, windows, front;
   var init_base = __esm({
     "mod/src/janelas/base.js"() {
       init_estado();
@@ -2478,6 +2504,7 @@
       ico = (name) => image("/assets/icons/" + name + ".png", "ico");
       face = (gameId, genes, shiny) => image("/assets/portraits/" + gameId + (shiny ? "-shiny" : "") + ".png", "face r" + rarityOf(genes || 0));
       windows = {};
+      front = 0;
     }
   });
 
@@ -2494,17 +2521,26 @@
     border-radius: 4px 4px 0 0; color: #fff; background: linear-gradient(#a9b5cd, #64749a 45%, #3c4a6c 50%, #56678f); }
   .bar b { flex: 1; font-size: 13px; font-weight: bold; text-shadow: 1px 1px 1px #000; padding-left: 5px; }
   .bar i { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #8292b6 45%, #26304a); }
+  .win:not(.front) .bar { background: linear-gradient(#c3c9d6, #8f99ad 45%, #717c94 50%, #8791a8); }
+  .rolled > :not(.bar):not(.keep) { display: none; } [hidden] { display: none !important; }
+  .bar button + button { margin-left: 3px; } .bar button:hover { background: linear-gradient(#b3bfdb, #5d6da0); }
   .bar button { width: 17px; height: 16px; padding: 0; line-height: 12px; border: 1px solid #28324c; border-radius: 3px; color: #fff; background: linear-gradient(#8e9cbb, #44527a); }
   .menu { display: flex; background: linear-gradient(#fdfdfd, #d9d8d8); border-bottom: 1px solid #9a9a9a; }
   img { image-rendering: pixelated; vertical-align: middle; flex: none; } .ico { width: 14px; height: 14px; object-fit: contain; }
   .face { width: 24px; height: 24px; object-fit: contain; border: 1px solid #7f8bab; border-radius: 2px; background: #3b4256; }
   .face.r1 { border-color: #888; } .face.r2 { border-color: #2f9e3a; } .face.r3 { border-color: #2d6fe0; } .face.r4 { border-color: #9a3fd6; } .face.r5 { border-color: #d9a400; }
-  .tools { display: flex; align-items: center; gap: 2px; padding: 3px 5px; border-bottom: 1px solid #b5b1a9; background: #e2dfd9; }
-  .tools hr { width: 1px; height: 18px; margin: 0 3px; border: 0; background: #a5a199; }
+  .main { display: flex; gap: 5px; padding: 6px 6px 2px; }
+  .big { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; height: 30px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 4px; font-size: 12px; font-weight: bold; }
+  .big .ico { width: 18px; height: 18px; } .big:hover, .btn:hover:not(:disabled):not(.stop):not(.go) { border-color: #44527a; background: linear-gradient(#fff, #c6d0e8); }
+  .big.go, .btn.go { color: #fff; background: linear-gradient(#7cc069, #2f7d20); border-color: #1d5212; text-shadow: 0 1px 1px #0008; } .btn.go:disabled { color: #dfeeda; opacity: .6; } .big.go:hover, .btn.go:hover:not(:disabled) { background: linear-gradient(#8fd37b, #37902a); }
+  .big:active, .btn:active:not(:disabled), .tool:active { box-shadow: inset 0 1px 3px #0007; }
+  .tools { display: flex; justify-content: space-between; gap: 5px; padding: 9px 6px 5px; }
+  .group { position: relative; display: flex; gap: 2px; padding: 8px 4px 4px; border: 1px solid #b5b1a9; border-radius: 4px; }
+  .group > span { position: absolute; top: -7px; left: 6px; padding: 0 3px; color: #44527a; background: #ece9e4; font-weight: bold; }
   .tool { position: relative; display: flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #98a0b5; border-radius: 3px; }
   .tool:hover { border-color: #44527a; background: linear-gradient(#fff, #c6d0e8); } .tool .ico { width: 16px; height: 16px; }
   .tool[aria-pressed=true] { background: linear-gradient(#bfe8b4, #7fc46d); border-color: #2c7a1c; box-shadow: inset 0 1px 3px #0005; }
-  .gauges { display: flex; gap: 10px; padding: 4px 7px 0; } .gauges span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .gauges .bad { color: #b01005; font-weight: bold; }
+  .gauges { display: flex; gap: 12px; padding: 4px 7px; border-top: 1px solid #fff; background: #e2dfd9; } .gauges span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .gauges > span:last-child { margin-left: auto; } .gauges span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; } .gauges .bad { color: #b01005; font-weight: bold; }
   .opts { display: flex; min-height: 210px; } .opts nav { display: flex; flex-direction: column; padding: 4px; background: #fff; border-right: 1px solid #b5b1a9; }
   .opts nav button { display: flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 0; border-radius: 3px; background: none; color: #000; text-align: left; white-space: nowrap; }
   .opts nav button:hover { background: #dfe5f2; } .opts nav [aria-selected=true], .tabs [aria-selected=true] { background: linear-gradient(#8d9bbb, #54648c); color: #fff; }
@@ -2526,7 +2562,7 @@
   .drop button span:first-child { width: 20px; text-align: center; } .drop button[aria-checked=true] span:first-child { background: #bfe8b4; border-radius: 3px; } .drop button span:nth-child(2) { flex: 1; padding-right: 14px; }
   .drop button:disabled { color: #999; } .drop hr { border: 0; border-top: 1px solid #ccc; margin: 3px 2px 3px 22px; }
   .strip { display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
-  .strip div { flex: 1; } .on { color: #060; font-weight: bold; } .off { color: #666; }
+  .strip div { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .led { width: 9px; height: 9px; flex: none; border: 1px solid #555; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ddd, #888); } .led.lit { border-color: #1d5212; background: radial-gradient(circle at 35% 30%, #d6ffc9, #35a51f); } .on { color: #060; font-weight: bold; } .off { color: #666; }
   .btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #6c7690; border-radius: 3px; }
   .btn:disabled { color: #999; } .stop { color: #fff; font-weight: bold; background: linear-gradient(#e06a5c, #9d1c10); border-color: #570c05; }
   .btn:disabled img { opacity: .4; } .body { max-height: calc(100vh - 34px); overflow: auto; padding: 8px; max-width: 470px; } .body p { margin: 0 0 7px; line-height: 1.4; max-width: 400px; }
@@ -2534,11 +2570,16 @@
   input { width: 64px; padding: 2px 4px; background: #fff; color: #000; border: 1px solid #7f8bab; } input.text { width: 150px; }
   input[aria-invalid=true] { background: #fcc; }
   .list { width: 300px; height: 130px; overflow: auto; padding: 4px; margin-bottom: 7px; background: #fff; border: 1px solid #7f8bab; line-height: 1.45; }
-  .log { width: 100%; background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
+  .log { width: 100%; height: 96px; margin: 0; border-width: 1px 0; user-select: text; } .log time { color: #6f7788; } .log { background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
   .teams { width: 100%; min-width: 340px; height: 210px; user-select: text; } .teams .head { font-weight: bold; margin-top: 5px; } .teams .unit { padding-left: 14px; }
   .near { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 4px; border: 0; background: none; color: #000; text-align: left; } .near.on { color: #060; font-weight: bold; } .near:hover { background: #dfe5f2; }
   select.pick { max-width: 250px; }
   select { padding: 2px; background: #fff; color: #000; border: 1px solid #7f8bab; }
+  .here { padding: 5px 7px; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; font-weight: bold; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .card { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 2px 6px; padding: 7px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; cursor: pointer; }
+  .card input { position: absolute; opacity: 0; width: 1px; } .card b { font-size: 12px; font-weight: bold; } .card span { grid-column: 2; color: #555; } .card .ico { width: 18px; height: 18px; }
+  .card:hover { border-color: #44527a; } .card:has(input:checked) { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; box-shadow: inset 0 0 0 1px #2c7a1c; } .card:has(input:focus-visible) { outline: 1px dotted #000; }
   .end { display: flex; justify-content: flex-end; gap: 6px; }
   button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }`;
     }
@@ -3487,6 +3528,158 @@
     }
   });
 
+  // mod/src/batalha/iniciar.js
+  function checkFree(roomId) {
+    const s = readState();
+    if (humanCheckVisible()) throw new Halt("Há uma verificação humana na tela. Resolva você mesmo.");
+    if (!s || !roomNow()) throw new Halt("Escolha um mapa no jogo antes.");
+    if (s.fighting || sessionActive(s) || run.phase !== "idle") throw new Halt("Já existe uma batalha em andamento.");
+    if (roomId && roomNow().id !== roomId) throw new Halt("Você trocou de mapa. Parei sem gastar stamina.");
+    return s;
+  }
+  async function startHere({ best, goal, mode }, status, mine) {
+    const { cost, allies } = checkFree();
+    const room = { ...roomNow() };
+    let team = null;
+    if (best) {
+      if (contextOf("board").floor > 0) throw new Halt("O melhor time só é calculado para o primeiro andar. Use o time do mapa.");
+      const seconds = loadTeams()[room.id]?.length ? Math.min(KNOWN_SECONDS, cfg.teamSeconds) : cfg.teamSeconds;
+      const { teams } = await searchTeams(room.id, goal, (percent) => status("Procurando o melhor time: " + percent + "%", percent), mine, { seconds });
+      team = teams[0];
+      const chance = team ? percentOf(team) : 0;
+      if (chance < cfg.battleChance) throw new Halt("O melhor time vence só " + chance + "% em " + roomName(room.id) + " e o mínimo é " + cfg.battleChance + "%. Não gastei stamina.");
+      log("Melhor time em " + roomName(room.id) + " (vence " + chance + "%): " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
+    } else if (!allies) throw new Halt("Coloque suas criaturas no mapa antes, ou escolha o melhor time.");
+    status("Preparando a batalha...", 100);
+    await ensureStamina(cost ?? room.staminaCost ?? 0, mine);
+    checkFree(room.id);
+    if (team) {
+      placeTeam(team, mode);
+      await readyToFight(room.id, team, mine);
+    } else {
+      if (contextOf("board").mode !== mode) globalThis.state.board.send({ type: "setPlayMode", mode });
+      if (!await waitFor(findStart, WAIT_MS, mine)) throw new Halt("O jogo não liberou o botão Iniciar.");
+    }
+    await startBattle();
+    if (run.phase === "idle") throw new Halt("A batalha não começou.");
+  }
+  var KNOWN_SECONDS;
+  var init_iniciar = __esm({
+    "mod/src/batalha/iniciar.js"() {
+      init_autoplay();
+      init_preparo();
+      init_times();
+      init_config();
+      init_constantes();
+      init_erros();
+      init_estado();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+      KNOWN_SECONDS = 10;
+    }
+  });
+
+  // mod/src/janelas/iniciar.js
+  function cards(name, options, value, onPick) {
+    const box = make("div", "cards");
+    for (const [key, icon, title2, why] of options) {
+      const card2 = make("label", "card");
+      const radio = make("input");
+      Object.assign(radio, { type: "radio", name, value: key, checked: key === value });
+      radio.addEventListener("change", () => onPick(key));
+      card2.append(radio, ico(icon), make("b", "", title2), make("span", "", why));
+      box.append(card2);
+    }
+    return box;
+  }
+  function openStart() {
+    if (!readState()) return log("Estado do jogo indisponível.", "bad");
+    const win = openPanel("start", "Iniciar batalha", (body) => {
+      const here = make("p", "here");
+      const status = make("p", "off", "As escolhas ficam guardadas para a próxima vez.");
+      const meter = make("div", "meter");
+      const fill = make("i");
+      meter.append(fill);
+      meter.hidden = true;
+      const goal = make("select");
+      goal.name = "startGoal";
+      for (const [value, label] of GOALS) {
+        const o = make("option", "", label);
+        o.value = value;
+        goal.append(o);
+      }
+      goal.value = GOALS.some(([value]) => value === cfg.startGoal) ? cfg.startGoal : "velocidade";
+      const max = make("input");
+      Object.assign(max, { type: "number", name: "startMax", min: 1, max: 1e3, value: cfg.battleMax });
+      const goalRow = make("label", "row");
+      goalRow.append(make("span", "", "Procurar o time que consegue"), goal);
+      const maxRow = make("label", "row");
+      maxRow.append(make("span", "", "Parar depois de quantas batalhas"), max);
+      const adapt = () => {
+        goalRow.hidden = !cfg.startBest;
+        maxRow.hidden = !cfg.startAuto;
+      };
+      const go = button("btn go", "fight", "Começar", async () => {
+        const limit = Number(max.value);
+        max.setAttribute("aria-invalid", String(!(Number.isInteger(limit) && limit >= 1 && limit <= 1e3)));
+        if (max.getAttribute("aria-invalid") === "true") return log("O número de batalhas vai de 1 a 1000.", "bad");
+        Object.assign(cfg, { battleMax: limit, startGoal: goal.value });
+        saveConfig();
+        go.disabled = true;
+        const ok = await runTask("Iniciar batalha", (mine) => startHere({ best: !!cfg.startBest, goal: goal.value, mode: cfg.startAuto ? "autoplay" : "manual" }, (text, percent) => {
+          status.textContent = text;
+          meter.hidden = false;
+          fill.style.width = percent + "%";
+        }, mine));
+        go.disabled = false;
+        meter.hidden = true;
+        status.textContent = ok ? "Batalha em andamento. STOP para." : "Não começou. Veja o motivo no log.";
+      });
+      const end = make("div", "end");
+      end.append(button("btn", "upgrades", "Configurar", () => openSettings("battle")), go);
+      body.append(
+        here,
+        cards("startTeam", [["1", "autosetup", "Melhor time", "Procuro e coloco no mapa."], ["0", "creature", "Time do mapa", "Uso quem já está lá."]], String(cfg.startBest), (v) => {
+          cfg.startBest = Number(v);
+          saveConfig();
+          adapt();
+        }),
+        cards("startMode", [["1", "autoplay", "Autoplay", "Repete até o limite."], ["0", "fight", "Uma batalha", "Luta uma vez e para."]], String(cfg.startAuto), (v) => {
+          cfg.startAuto = Number(v);
+          saveConfig();
+          adapt();
+        }),
+        goalRow,
+        maxRow,
+        status,
+        meter,
+        end
+      );
+      adapt();
+      body.redraw = () => {
+        const s = readState();
+        const fits = s?.cost && s.stamina !== null ? Math.max(0, Math.floor((s.stamina - cfg.battleReserve) / s.cost)) : null;
+        here.textContent = !s?.map ? "Escolha um mapa no jogo." : s.map + (s.cost ? ": " + s.cost + " de stamina por batalha" : "") + (fits === null ? "." : fits ? ", dá para " + fits + " agora." : ", falta stamina agora.");
+      };
+      body.redraw();
+    });
+    win.redraw = win.querySelector(".body").redraw;
+    return windows.start;
+  }
+  var init_iniciar2 = __esm({
+    "mod/src/janelas/iniciar.js"() {
+      init_iniciar();
+      init_base();
+      init_configuracoes();
+      init_melhor_time();
+      init_config();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+    }
+  });
+
   // mod/src/inventario/itens.js
   async function rankItems(status, mine) {
     const sim = engine();
@@ -4284,29 +4477,29 @@
       }
       const [label, action, checked, icon] = item;
       const sub = Array.isArray(action);
-      const button2 = make("button");
-      button2.setAttribute("role", checked === void 0 ? "menuitem" : "menuitemcheckbox");
-      if (checked !== void 0) button2.setAttribute("aria-checked", String(checked));
+      const entry = make("button");
+      entry.setAttribute("role", checked === void 0 ? "menuitem" : "menuitemcheckbox");
+      if (checked !== void 0) entry.setAttribute("aria-checked", String(checked));
       const mark = make("span", "", icon ? null : checked ? "✓" : "");
       if (icon) mark.append(ico(icon));
-      button2.append(mark, make("span", "", label), make("span", "", sub ? "▸" : checked ? "✓" : ""));
+      entry.append(mark, make("span", "", label), make("span", "", sub ? "▸" : checked ? "✓" : ""));
       const openSub = () => {
-        const r = button2.getBoundingClientRect();
+        const r = entry.getBoundingClientRect();
         dropdown(action, r.right - 2, r.top - 3, level2 + 1);
       };
-      button2.addEventListener("click", () => {
+      entry.addEventListener("click", () => {
         if (sub) return openSub();
         closeMenu();
         action();
       });
-      button2.addEventListener("pointerenter", (e) => {
+      entry.addEventListener("pointerenter", (e) => {
         if (e.pointerType !== "mouse") return;
         if (sub) openSub();
         else root.querySelectorAll(".drop").forEach((d) => {
           if (Number(d.dataset.level) > level2) d.remove();
         });
       });
-      drop.append(button2);
+      drop.append(entry);
     }
     root.append(drop);
     place(drop, left, top);
@@ -4324,11 +4517,11 @@
     const win = openWindow("main", "BestiaryBot NG", () => notify("sair"));
     const menu = make("div", "menu");
     for (const name of Object.keys(MENUS)) {
-      const button2 = make("button", "", name, () => toggleMenu(name, button2));
-      button2.addEventListener("pointerenter", (e) => {
-        if (e.pointerType === "mouse" && estado.openMenu && estado.openMenu !== name) toggleMenu(name, button2);
+      const entry = make("button", "", name, () => toggleMenu(name, entry));
+      entry.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "mouse" && estado.openMenu && estado.openMenu !== name) toggleMenu(name, entry);
       });
-      menu.append(button2);
+      menu.append(entry);
     }
     const tools = make("div", "tools");
     const tool = (icon, name, action, autoKey) => {
@@ -4343,49 +4536,53 @@
       return node;
     };
     const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + " (liga e desliga)", () => setAuto(key, !auto[key]), key);
+    const group = (label, ...nodes) => {
+      const g = make("div", "group");
+      g.append(make("span", "", label), ...nodes);
+      return g;
+    };
     tools.append(
-      toggle("stamina3", "potion"),
-      toggle("summonscroll3", "fuse"),
-      toggle("summonscroll5", "open"),
-      toggle("goldpile", "sell"),
-      toggle("daycare", "care"),
-      toggle("up", "evolve"),
-      toggle("quest", "quest"),
-      make("hr"),
-      tool("info", "Roteiro: o que fazer agora", openPlan),
-      tool("autosetup", "Melhor time", () => openTeams()),
-      tool("boosted-map", "Farmar o boosted", farmBoosted),
-      tool("map", "Zerar fases", askClear),
-      make("hr"),
-      tool("star-tier-4", "Masterizar criatura", () => openMastery()),
-      tool("creature", "Treinar em grupo", openGroup),
-      tool("mini-dicemanipulator", "Rodar stats (dados)", () => openDice()),
-      tool("equips", "Melhorar itens", openItems),
-      tool("shiny-star", "Caça a shiny", openShiny),
-      tool("graph", "Dados", () => openData()),
-      make("hr"),
-      tool("upgrades", "Configurações", () => openSettings())
+      group("Automáticos", toggle("stamina3", "potion"), toggle("summonscroll3", "fuse"), toggle("summonscroll5", "open"), toggle("goldpile", "sell"), toggle("daycare", "care"), toggle("up", "evolve"), toggle("quest", "quest")),
+      group("Caça", tool("boosted-map", "Farmar o boosted", farmBoosted), tool("map", "Zerar fases", askClear), tool("creature", "Treinar em grupo", openGroup), tool("star-tier-4", "Masterizar criatura", () => openMastery())),
+      group("Coleção", tool("mini-dicemanipulator", "Rodar stats (dados)", () => openDice()), tool("equips", "Melhorar itens", openItems), tool("shiny-star", "Caça a shiny", openShiny)),
+      group("Bot", tool("graph", "Dados", () => openData()), tool("upgrades", "Configurações", () => openSettings()))
     );
+    const main = make("div", "main");
+    const big2 = (className, icon, label, action) => {
+      const node = button("big " + className, icon, label, () => {
+        closeMenu();
+        action();
+      });
+      main.append(node);
+    };
+    big2("go", "fight", "Iniciar", openStart);
+    big2("", "quest", "Roteiro", openPlan);
+    big2("", "autosetup", "Melhor time", () => openTeams());
     const gauges = make("div", "gauges");
-    for (const [key, icon, name] of [["stamina", "stamina", "Stamina"], ["bestiary", "creature", "Vagas no bestiário"], ["scrolls", "summonscroll1", "Pergaminhos (tipos 1 a 5)"], ["potions", "stamina1", "Poções (tipos 1 a 5)"]]) {
+    for (const [key, icon, name] of [["stamina", "stamina", "Stamina"], ["bestiary", "creature", "Vagas no bestiário"], ["scrolls", "summonscroll1", "Pergaminhos (tipos 1 a 5)"], ["potions", "stamina1", "Poções (tipos 1 a 5)"], ["gold", "goldpile", "Gold"], ["where", "map", "Mapa aberto"]]) {
       const g = make("span");
       g.title = name;
       g.append(ico(icon), make("span", key, "-"));
       gauges.append(g);
     }
-    const strip = make("div", "strip");
-    strip.append(make("div", "off"), make("button", "btn stop", "STOP", () => stopAll()));
+    const strip = make("div", "strip keep");
+    strip.append(make("i", "led"), make("div", "off"), make("button", "btn stop", "STOP", () => stopAll()));
     const box = make("div", "list log");
-    box.style.cssText = "margin:0;border-width:1px 0 0;height:84px";
     box.setAttribute("role", "log");
-    win.style.width = "496px";
-    win.append(menu, tools, gauges, strip, box);
+    win.style.width = "512px";
+    win.append(menu, main, tools, strip, box, gauges);
     place(win, cfg.left, cfg.top);
+  }
+  function logLine({ level: level2, text }) {
+    const [, time, rest] = /^(\d\d:\d\d:\d\d )?(.*)$/s.exec(text);
+    const line = make("div", level2);
+    line.append(make("time", "", time || ""), rest);
+    return line;
   }
   function renderLog() {
     const box = windows.main?.querySelector(".log");
     if (!box) return;
-    box.replaceChildren(...logLines.map((l) => make("div", l.level, l.text)));
+    box.replaceChildren(...logLines.map((l) => logLine(l)));
     box.scrollTop = box.scrollHeight;
   }
   function refresh() {
@@ -4393,7 +4590,10 @@
     if (!line) return;
     const active = [auto.potion && "poção", auto.fuse && "juntar", auto.open && "abrir", auto.sell && "venda", auto.care && "creche", auto.evolve && "evolução", auto.quest && "quests", run.phase !== "idle" && "batalha", estado.testing ? "teste no sandbox" : estado.busy && estado.doing, worker && "calculando"].filter(Boolean);
     line.textContent = active.length ? "Ativo: " + active.join(", ") : "Parado";
+    line.title = line.textContent;
     line.className = active.length ? "on" : "off";
+    windows.main.querySelector(".led").classList.toggle("lit", active.length > 0);
+    windows.start?.redraw?.();
     for (const node of windows.main.querySelectorAll("[data-auto]")) node.setAttribute("aria-pressed", String(auto[node.dataset.auto]));
     const s = readState();
     const show = (v) => v ?? "?";
@@ -4408,6 +4608,8 @@
     gauge("bestiary", space ? space.have + "/" + space.size : "?", space?.full);
     gauge("scrolls", sumOf("summonScroll"), false);
     gauge("potions", sumOf("stamina"), false);
+    gauge("gold", s?.gold == null ? "?" : s.gold.toLocaleString("pt-BR"), false);
+    gauge("where", s?.map ?? "-", false);
     const list = windows.status?.querySelector(".list");
     if (!list) return;
     list.replaceChildren(...(!s ? ["Aguardando o estado do jogo..."] : [
@@ -4425,7 +4627,6 @@
   var init_principal = __esm({
     "mod/src/janelas/principal.js"() {
       init_automaticos();
-      init_autoplay();
       init_boosted();
       init_exportar();
       init_avisos();
@@ -4436,6 +4637,7 @@
       init_dados_stats2();
       init_grupo2();
       init_historico();
+      init_iniciar2();
       init_itens2();
       init_maestria2();
       init_melhor_time();
@@ -4477,6 +4679,8 @@
           ["Configurar", SECTIONS.map(([key, icon, name]) => [name + "...", () => openSettings(key), void 0, icon])]
         ],
         Tools: () => [
+          ["Iniciar batalha...", openStart, void 0, "fight"],
+          null,
           ["Roteiro...", openPlan, void 0, "quest"],
           ["Loja de melhorias...", openShop, void 0, "goldpile"],
           ["Despertar e runas...", openAwaken, void 0, "star-tier-awaken"],
@@ -4487,8 +4691,6 @@
           ["Rodar stats (dados)...", () => openDice(), void 0, "mini-dicemanipulator"],
           ["Melhorar itens...", openItems, void 0, "equips"],
           ["Caça a shiny...", openShiny, void 0, "shiny-star"],
-          null,
-          ["Iniciar batalha", () => startBattle(), void 0, "fight"],
           null,
           ["Beber uma poção", () => runQuick("Poção", drinkPotion), void 0, "stamina1"],
           ["Juntar pergaminhos...", askFuse, void 0, "summonscroll3"],

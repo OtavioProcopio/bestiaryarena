@@ -34,6 +34,14 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
         page, load,
         click: (t) => page.locator('button.btn', { hasText: new RegExp('^' + t + '$') }).click(),
         menu: async (m, ...items) => { await page.locator('.menu > button', { hasText: m }).click(); for (const i of items) await page.locator('.drop button').filter({ has: page.getByText(i, { exact: true }) }).last().click(); },
+        // Como era o Iniciar antigo: o time que está no mapa, no modo em que o jogo já está.
+        fight: async () => {
+          await h.menu('Tools', 'Iniciar batalha...');
+          if (!(await page.locator('.cards').count())) return;
+          await page.locator('input[name=startTeam][value="0"]').check({ force: true });
+          await page.locator('input[name=startMode][value="' + Number(await page.evaluate(() => game.ctx.board.mode === 'autoplay')) + '"]').check({ force: true });
+          await h.click('Começar');
+        },
         says: (t, timeout = 9000) => page.locator('.log', { hasText: t }).waitFor({ timeout }),
         calls: () => page.evaluate(() => game.calls),
         game: () => page.evaluate(() => ({ starts: game.starts, pauses: game.pauses, battles: game.battles, session: game.ctx.board.autoplay.state }))

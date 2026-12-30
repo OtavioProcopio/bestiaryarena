@@ -1,16 +1,16 @@
 // Janela principal: menus, barra de ícones, status e log.
 import { setAuto, stopAll } from '../automaticos.js';
-import { startBattle } from '../batalha/autoplay.js';
 import { farmBoosted, goToBoosted } from './boosted.js';
 import { exportDeck } from '../historico/exportar.js';
 import { notify } from '../nucleo/avisos.js';
 import { drinkPotion } from '../inventario/pocoes.js';
-import { closeMenu, confirmAction, ico, make, openPanel, openWindow, place, root, windows } from './base.js';
+import { button, closeMenu, confirmAction, ico, make, openPanel, openWindow, place, root, windows } from './base.js';
 import { SECTIONS, openSettings } from './configuracoes.js';
 import { askClear, askFuse, askScrolls, askSell } from './confirmacoes.js';
 import { openDice } from './dados-stats.js';
 import { openGroup } from './grupo.js';
 import { openData } from './historico.js';
+import { openStart } from './iniciar.js';
 import { openItems } from './itens.js';
 import { openMastery } from './maestria.js';
 import { openTeams, worker } from './melhor-time.js';
@@ -52,6 +52,8 @@ const MENUS = {
     ['Configurar', SECTIONS.map(([key, icon, name]) => [name + '...', () => openSettings(key), undefined, icon])]
   ],
   Tools: () => [
+    ['Iniciar batalha...', openStart, undefined, 'fight'],
+    null,
     ['Roteiro...', openPlan, undefined, 'quest'],
     ['Loja de melhorias...', openShop, undefined, 'goldpile'],
     ['Despertar e runas...', openAwaken, undefined, 'star-tier-awaken'],
@@ -62,8 +64,6 @@ const MENUS = {
     ['Rodar stats (dados)...', () => openDice(), undefined, 'mini-dicemanipulator'],
     ['Melhorar itens...', openItems, undefined, 'equips'],
     ['Caça a shiny...', openShiny, undefined, 'shiny-star'],
-    null,
-    ['Iniciar batalha', () => startBattle(), undefined, 'fight'],
     null,
     ['Beber uma poção', () => runQuick('Poção', drinkPotion), undefined, 'stamina1'],
     ['Juntar pergaminhos...', askFuse, undefined, 'summonscroll3'],
@@ -92,20 +92,20 @@ function dropdown(items, left, top, level) {
     if (!item) { drop.append(make('hr')); continue; }
     const [label, action, checked, icon] = item;
     const sub = Array.isArray(action);
-    const button = make('button');
-    button.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemcheckbox');
-    if (checked !== undefined) button.setAttribute('aria-checked', String(checked));
+    const entry = make('button');
+    entry.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemcheckbox');
+    if (checked !== undefined) entry.setAttribute('aria-checked', String(checked));
     const mark = make('span', '', icon ? null : checked ? '✓' : '');
     if (icon) mark.append(ico(icon));
-    button.append(mark, make('span', '', label), make('span', '', sub ? '▸' : checked ? '✓' : ''));
-    const openSub = () => { const r = button.getBoundingClientRect(); dropdown(action, r.right - 2, r.top - 3, level + 1); };
-    button.addEventListener('click', () => { if (sub) return openSub(); closeMenu(); action(); });
-    button.addEventListener('pointerenter', (e) => {
+    entry.append(mark, make('span', '', label), make('span', '', sub ? '▸' : checked ? '✓' : ''));
+    const openSub = () => { const r = entry.getBoundingClientRect(); dropdown(action, r.right - 2, r.top - 3, level + 1); };
+    entry.addEventListener('click', () => { if (sub) return openSub(); closeMenu(); action(); });
+    entry.addEventListener('pointerenter', (e) => {
       if (e.pointerType !== 'mouse') return;
       if (sub) openSub();
       else root.querySelectorAll('.drop').forEach((d) => { if (Number(d.dataset.level) > level) d.remove(); });
     });
-    drop.append(button);
+    drop.append(entry);
   }
   root.append(drop);
   place(drop, left, top);
@@ -125,9 +125,9 @@ export function buildMain() {
   const win = openWindow('main', 'BestiaryBot NG', () => notify('sair'));
   const menu = make('div', 'menu');
   for (const name of Object.keys(MENUS)) {
-    const button = make('button', '', name, () => toggleMenu(name, button));
-    button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && estado.openMenu && estado.openMenu !== name) toggleMenu(name, button); });
-    menu.append(button);
+    const entry = make('button', '', name, () => toggleMenu(name, entry));
+    entry.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && estado.openMenu && estado.openMenu !== name) toggleMenu(name, entry); });
+    menu.append(entry);
   }
   const tools = make('div', 'tools');
   const tool = (icon, name, action, autoKey) => {
@@ -139,34 +139,46 @@ export function buildMain() {
     return node;
   };
   const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + ' (liga e desliga)', () => setAuto(key, !auto[key]), key);
+  const group = (label, ...nodes) => { const g = make('div', 'group'); g.append(make('span', '', label), ...nodes); return g; };
   tools.append(
-    toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), toggle('quest', 'quest'), make('hr'),
-    tool('info', 'Roteiro: o que fazer agora', openPlan),
-    tool('autosetup', 'Melhor time', () => openTeams()), tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), make('hr'),
-    tool('star-tier-4', 'Masterizar criatura', () => openMastery()), tool('creature', 'Treinar em grupo', openGroup), tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice()), tool('equips', 'Melhorar itens', openItems), tool('shiny-star', 'Caça a shiny', openShiny), tool('graph', 'Dados', () => openData()), make('hr'),
-    tool('upgrades', 'Configurações', () => openSettings())
+    group('Automáticos', toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), toggle('quest', 'quest')),
+    group('Caça', tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), tool('creature', 'Treinar em grupo', openGroup), tool('star-tier-4', 'Masterizar criatura', () => openMastery())),
+    group('Coleção', tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice()), tool('equips', 'Melhorar itens', openItems), tool('shiny-star', 'Caça a shiny', openShiny)),
+    group('Bot', tool('graph', 'Dados', () => openData()), tool('upgrades', 'Configurações', () => openSettings()))
   );
+  const main = make('div', 'main');
+  const big = (className, icon, label, action) => { const node = button('big ' + className, icon, label, () => { closeMenu(); action(); }); main.append(node); };
+  big('go', 'fight', 'Iniciar', openStart);
+  big('', 'quest', 'Roteiro', openPlan);
+  big('', 'autosetup', 'Melhor time', () => openTeams());
   const gauges = make('div', 'gauges');
-  for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas no bestiário'], ['scrolls', 'summonscroll1', 'Pergaminhos (tipos 1 a 5)'], ['potions', 'stamina1', 'Poções (tipos 1 a 5)']]) {
+  for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas no bestiário'], ['scrolls', 'summonscroll1', 'Pergaminhos (tipos 1 a 5)'], ['potions', 'stamina1', 'Poções (tipos 1 a 5)'], ['gold', 'goldpile', 'Gold'], ['where', 'map', 'Mapa aberto']]) {
     const g = make('span');
     g.title = name;
     g.append(ico(icon), make('span', key, '-'));
     gauges.append(g);
   }
-  const strip = make('div', 'strip');
-  strip.append(make('div', 'off'), make('button', 'btn stop', 'STOP', () => stopAll()));
+  const strip = make('div', 'strip keep');
+  strip.append(make('i', 'led'), make('div', 'off'), make('button', 'btn stop', 'STOP', () => stopAll()));
   const box = make('div', 'list log');
-  box.style.cssText = 'margin:0;border-width:1px 0 0;height:84px';
   box.setAttribute('role', 'log');
-  win.style.width = '496px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
-  win.append(menu, tools, gauges, strip, box);
+  win.style.width = '512px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
+  win.append(menu, main, tools, strip, box, gauges);
   place(win, cfg.left, cfg.top);
+}
+
+// A hora fica apagada, para a mensagem aparecer primeiro.
+function logLine({ level, text }) {
+  const [, time, rest] = /^(\d\d:\d\d:\d\d )?(.*)$/s.exec(text);
+  const line = make('div', level);
+  line.append(make('time', '', time || ''), rest);
+  return line;
 }
 
 export function renderLog() {
   const box = windows.main?.querySelector('.log');
   if (!box) return;
-  box.replaceChildren(...logLines.map((l) => make('div', l.level, l.text)));
+  box.replaceChildren(...logLines.map((l) => logLine(l)));
   box.scrollTop = box.scrollHeight;
 }
 
@@ -175,7 +187,10 @@ export function refresh() {
   if (!line) return;
   const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.open && 'abrir', auto.sell && 'venda', auto.care && 'creche', auto.evolve && 'evolução', auto.quest && 'quests', run.phase !== 'idle' && 'batalha', estado.testing ? 'teste no sandbox' : estado.busy && estado.doing, worker && 'calculando'].filter(Boolean);
   line.textContent = active.length ? 'Ativo: ' + active.join(', ') : 'Parado';
+  line.title = line.textContent;
   line.className = active.length ? 'on' : 'off';
+  windows.main.querySelector('.led').classList.toggle('lit', active.length > 0);
+  windows.start?.redraw?.();
   for (const node of windows.main.querySelectorAll('[data-auto]')) node.setAttribute('aria-pressed', String(auto[node.dataset.auto]));
   const s = readState();
   const show = (v) => v ?? '?';
@@ -186,6 +201,8 @@ export function refresh() {
   gauge('bestiary', space ? space.have + '/' + space.size : '?', space?.full);
   gauge('scrolls', sumOf('summonScroll'), false);
   gauge('potions', sumOf('stamina'), false);
+  gauge('gold', s?.gold == null ? '?' : s.gold.toLocaleString('pt-BR'), false);
+  gauge('where', s?.map ?? '-', false);
   const list = windows.status?.querySelector('.list');
   if (!list) return;
   list.replaceChildren(...(!s ? ['Aguardando o estado do jogo...'] : [

@@ -26,7 +26,7 @@ test('sandbox: testa os times sem gastar nada e devolve o mapa', {}, async (h) =
   assert.deepEqual([b.igual, b.fighting, b.stamina, b.starts, b.calls], [true, false, 100, 0, 0]);
 });
 test('sandbox: STOP interrompe a batalha e devolve o mapa', { slow: 60000 }, async (h) => {
-  await calcAndTry(h); await h.page.waitForFunction(() => game.modes?.length === 1); await h.menu('Tools', 'Iniciar batalha'); await h.says('Aguarde o fim do teste');
+  await calcAndTry(h); await h.page.waitForFunction(() => game.modes?.length === 1); await h.fight(); await h.says('Aguarde: Teste no sandbox');
   await h.click('STOP'); await h.page.getByText('Teste interrompido').waitFor();
   const b = await boardNow(h); assert.deepEqual([b.igual, b.fighting, b.modes.length, b.stamina, b.starts], [true, false, 1, 100, 0]);
 });

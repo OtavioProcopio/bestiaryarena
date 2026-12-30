@@ -49,7 +49,7 @@ test('grupo: subir tier funciona na hora, com o treino ainda procurando time', {
   assert.equal((await h.calls()).length, 1); assert(!(await h.page.locator('.log').innerText()).includes('Aguarde')); await h.click('STOP');
 }, { teamSeconds: 60 });
 test('evolução: sobe o tier sozinha com o autoplay rodando, e a venda não leva as cópias', { board: { mode: 'autoplay' } }, async (h) => {
-  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; }); await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.menu('Options', 'Evolução automática'); await h.menu('Options', 'Venda automática'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; }); await h.fight(); await h.says('Autoplay iniciado'); await h.menu('Options', 'Evolução automática'); await h.menu('Options', 'Venda automática'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
   await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('am2', 1, 16.6, { exp: 5 })] }; }); await h.says('subiu para o tier 4', 9000);
   assert.deepEqual(await h.calls(), [['inventory.upgradeMonsterTier', { upgradingMonsterId: 'slime', sacrificingMonsterIds: ['am1', 'am2'] }]]); assert.equal((await h.game()).session, 'running');
 }, { battleMax: 50, sellBelow: 85, protectGenes: 90 });

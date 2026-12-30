@@ -33,7 +33,8 @@ export const FIELDS = {
   ],
   battle: [
     ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
-    ['battleReserve', 'Reserva de stamina', 0, 0, 9999]
+    ['battleReserve', 'Reserva de stamina', 0, 0, 9999],
+    ['battleChance', 'Melhor time: só lutar se vencer pelo menos (%)', 60, 0, 100]
   ],
   clear: [
     ['clearChance', 'Só tentar se vencer pelo menos (%)', 60, 10, 100],
@@ -59,7 +60,7 @@ export const FIELDS = {
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
 export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, shinyTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80 };
+export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80, rolled: 0, startBest: 1, startAuto: 1, startGoal: 'velocidade' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
 function loadConfig() {

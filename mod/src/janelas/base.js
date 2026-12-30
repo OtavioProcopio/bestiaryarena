@@ -61,6 +61,13 @@ export function closeMenu() {
 
 export function closeWindow(key) { windows[key]?.remove(); delete windows[key]; }
 
+// A janela em que você clica vem para a frente das outras do bot.
+let front = 0;
+function raise(win) {
+  win.style.order = ++front;
+  for (const [i, w] of Object.values(windows).sort((a, b) => a.style.order - b.style.order).entries()) { w.style.zIndex = 99900 + i; w.classList.toggle('front', w === win); }
+}
+
 export function openWindow(key, title, onClose = () => closeWindow(key)) {
   closeWindow(key);
   const win = make('div', 'win');
@@ -69,9 +76,21 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
   const bar = make('div', 'bar');
   const close = make('button', '', '×', onClose);
   close.setAttribute('aria-label', 'Fechar');
-  bar.append(make('i'), make('b', '', title), close);
+  bar.append(make('i'), make('b', '', title));
+  // Recolher deixa só a barra e o que estiver marcado com "keep": o jogo aparece e o STOP continua à mão.
+  const roll = make('button', '', '', () => setRolled(!win.classList.contains('rolled')));
+  const setRolled = (on) => {
+    win.classList.toggle('rolled', on);
+    roll.textContent = on ? '+' : '–';
+    roll.setAttribute('aria-label', on ? 'Abrir' : 'Recolher');
+    if (key === 'main') { cfg.rolled = Number(on); saveConfig(); }
+    if (win.isConnected) place(win, win.offsetLeft, win.offsetTop);
+  };
+  bar.append(roll, close);
+  bar.addEventListener('dblclick', (e) => { if (e.target.tagName !== 'BUTTON') setRolled(!win.classList.contains('rolled')); });
+  win.addEventListener('pointerdown', () => raise(win), true);
   bar.addEventListener('pointerdown', (e) => {
-    if (e.target === close) return;
+    if (e.target.tagName === 'BUTTON') return;
     const dx = e.clientX - win.offsetLeft;
     const dy = e.clientY - win.offsetTop;
     const move = (ev) => place(win, ev.clientX - dx, ev.clientY - dy);
@@ -87,6 +106,8 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
   win.appendChild(bar);
   root.appendChild(win);
   windows[key] = win;
+  raise(win);
+  setRolled(key === 'main' && !!cfg.rolled);
   return win;
 }
 

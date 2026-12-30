@@ -4,16 +4,16 @@ const { useEngine, board, herd } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 test('batalha manual: uma só', {}, async (h) => {
-  await h.menu('Tools', 'Iniciar batalha'); await h.says('vitória'); await h.page.waitForTimeout(1500); assert.deepEqual(await h.game(), { starts: 1, pauses: 0, battles: 1, session: 'initial' });
+  await h.fight(); await h.says('vitória'); await h.page.waitForTimeout(1500); assert.deepEqual(await h.game(), { starts: 1, pauses: 0, battles: 1, session: 'initial' });
 });
 test('autoplay respeita o limite de batalhas', { board: { mode: 'autoplay' } }, async (h) => {
-  await h.menu('Tools', 'Iniciar batalha'); await h.says('Limite de 2', 12000); await h.page.waitForTimeout(2500); assert.deepEqual(await h.game(), { starts: 1, pauses: 1, battles: 2, session: 'stopped' });
+  await h.fight(); await h.says('Limite de 2', 12000); await h.page.waitForTimeout(2500); assert.deepEqual(await h.game(), { starts: 1, pauses: 1, battles: 2, session: 'stopped' });
 }, { battleMax: 2 });
 test('STOP pausa o autoplay', { board: { mode: 'autoplay' } }, async (h) => {
-  await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.click('STOP'); await h.says('Autoplay pausado'); assert.equal((await h.game()).session, 'stopped');
+  await h.fight(); await h.says('Autoplay iniciado'); await h.click('STOP'); await h.says('Autoplay pausado'); assert.equal((await h.game()).session, 'stopped');
 });
 test('sair remove a janela e pausa o autoplay do bot', { board: { mode: 'autoplay' } }, async (h) => {
-  await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.menu('Main', 'Sair');
+  await h.fight(); await h.says('Autoplay iniciado'); await h.menu('Main', 'Sair');
   assert.equal(await h.page.locator('#bestiarybot-ng').count(), 0); assert.equal((await h.game()).session, 'stopped');
 });
 test('boosted: não gasta stamina se nenhum time vence', {}, async (h) => {
@@ -50,4 +50,18 @@ test('proteção: para sem gastar stamina se o time mudar antes da batalha', {},
   await useEngine(h); await h.page.evaluate(() => { const send = state.board.send; state.board.send = (e) => { send(e); if (e.type === 'autoSetupBoard') { go.disabled = true; setTimeout(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'ruim' }]; go.disabled = false; }, 600); } }; });
   await h.menu('Map', 'Zerar fases...'); await h.click('Começar'); await h.says('mudou antes da batalha', 15000); const b = await board(h); assert.deepEqual([b.starts, b.stamina], [0, 100]);
 }, { teamSeconds: 1 });
+test('iniciar: melhor time em autoplay, com as escolhas guardadas', { stamina: 100 }, async (h) => {
+  await useEngine(h); await h.page.locator('.big', { hasText: 'Iniciar' }).click(); await h.page.getByText('dá para 33 agora').waitFor();
+  assert.deepEqual(await h.page.locator('.cards input:checked').evaluateAll((l) => l.map((x) => x.value)), ['1', '1']);
+  await h.page.locator('input[name=startMax]').fill('2'); await h.click('Começar'); await h.says('Autoplay iniciado'); await h.says('Limite de 2', 15000);
+  const b = await board(h); assert.equal(b.mode, 'autoplay'); assert(b.allies.some((a) => a.tileIndex === 3)); assert.equal((await h.game()).starts, 1);
+  assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).battleMax), 2);
+}, { teamSeconds: 1 });
+test('iniciar: time que perde não gasta stamina', {}, async (h) => {
+  await useEngine(h, true); await h.menu('Tools', 'Iniciar batalha...'); await h.click('Começar'); await h.says('o mínimo é 60%'); assert.equal((await board(h)).starts, 0); assert.equal((await board(h)).allies[0].databaseId, 'mapa');
+}, { teamSeconds: 1 });
+test('iniciar: trocar de mapa durante a procura cancela', {}, async (h) => {
+  await useEngine(h); await h.menu('Tools', 'Iniciar batalha...'); await h.click('Começar'); await h.page.getByText('Procurando o melhor time').waitFor(); await h.page.evaluate(() => { game.ctx.board.selectedMap.selectedRoom.id = 'boo'; });
+  await h.says('Você trocou de mapa'); assert.equal((await board(h)).starts, 0);
+}, { teamSeconds: 2 });
 };

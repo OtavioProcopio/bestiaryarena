@@ -1,6 +1,6 @@
 {
   "name": "bestiarybot-ng",
-  "version": "0.12.3",
+  "version": "0.13.0",
   "private": true,
   "type": "commonjs",
   "scripts": {
