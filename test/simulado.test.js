@@ -1,119 +1,211 @@
-// Testa o mod contra uma página FALSA que imita o que a documentação descreve.
+// Testa o mod contra uma página e um servidor FALSOS, que imitam o que a documentação descreve.
 // Não acessa o jogo real. Requer o pacote playwright: node test/simulado.test.js
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const { chromium } = require('playwright');
-const source = fs.readFileSync(path.join(__dirname, '../mod/operador.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../mod/bestiarybot-ng.js'), 'utf8');
 
 function fakeGame(opts) {
-  document.body.innerHTML = '<div title="Stamina"><span><span id="st"></span></span></div>' +
+  document.body.innerHTML = '<div title="Stamina"><span><span id="st"></span></span>/360</div>' +
     '<button id="go">Start</button><button id="pause" style="display:none"><svg class="lucide-pause"></svg></button>';
+  const mon = (id, gameId, g, extra) => ({ id, gameId, hp: g, ad: g, ap: g, armor: g, magicResist: g, exp: 100, tier: 1, ...extra });
+  window.mon = mon;
   const ctx = {
-    player: { name: 'Teste', gold: 450, dust: 59 },
-    gameTimer: { state: 'initial', readableGrade: null },
-    board: {
-      mode: 'manual', floor: 0, gameStarted: false, boardConfig: [{ type: 'player' }],
-      selectedMap: { selectedRoom: { id: 'rkswrs', staminaCost: 3 } },
-      autoplay: { state: 'initial', session: { completedRuns: 0 } }, ...opts.board
-    }
+    player: {
+      name: 'Teste', gold: 100, flags: 1, daycareSlots: [{ id: '0', monsterId: 'creche' }], soldMonsters: [],
+      equips: [{ id: 'e', gameId: 3, tier: 4, stat: 'ad' }], boardConfigs: { 'x-0': [{ monsterId: 'time' }] },
+      inventory: { stamina1: 7, stamina2: 9, summonScroll1: 13, summonScroll2: 2, summonScroll3: 0 },
+      monsters: [
+        mon('melhor', 1, 9), mon('ruim', 1, 2), mon('ruim2', 1, 3), mon('boa', 1, 8.8), mon('trava', 1, 1, { locked: true }),
+        mon('shiny', 1, 1, { shiny: true }), mon('equip', 1, 1, { equipId: 'e' }), mon('selada', 1, 1, { tier: 5 }), mon('creche', 1, 1),
+        mon('time', 1, 1), mon('mapa', 1, 1), mon('treinada', 1, 1, { exp: 999999 }), mon('unica', 2, 1), mon('semgene', 1, 1, { hp: undefined })
+      ],
+      ...opts.player
+    },
+    gameTimer: { state: 'initial' }, daily: { boostedMap: { roomId: 'boo' } },
+    board: { mode: 'manual', floor: 0, gameStarted: false, boardConfig: [{ type: 'player', databaseId: 'mapa' }],
+      selectedMap: { selectedRoom: { id: 'r', staminaCost: 3 } }, autoplay: { state: 'initial', session: { completedRuns: 0 } }, ...opts.board }
   };
-  const g = window.game = { ctx, starts: 0, pauses: 0, stamina: opts.stamina ?? 60, battles: 0 };
-  const snap = (k) => ({ getSnapshot: () => ({ context: ctx[k] }) });
-  if (!opts.noState) window.state = { board: snap('board'), player: snap('player'), gameTimer: snap('gameTimer'), utils: { ROOM_NAME: { rkswrs: 'Sewers' } } };
+  const g = window.game = { ctx, starts: 0, pauses: 0, battles: 0, stamina: opts.stamina ?? 100, calls: [], times: [], sent: [] };
+  const part = (k) => ({
+    getSnapshot: () => ({ context: ctx[k] }),
+    send: (e) => { g.sent.push(e.type); if (e.type === 'setState') ctx[k] = e.fn(ctx[k]); if (e.type === 'selectRoomById') ctx[k].selectedMap.selectedRoom.id = e.roomId; }
+  });
+  if (!opts.noState) window.state = { GAME_VERSION: 7, board: part('board'), player: part('player'), gameTimer: part('gameTimer'), daily: part('daily'),
+    utils: { ROOMS: [{ id: 'r', type: 'single', maxTeamSize: 4, staminaCost: 3, file: { data: { hitboxes: [true, false] } } }, { id: 'boo', type: 'multi' }],
+    getEquipment: () => ({ metadata: { name: 'Boots' } }), getBoardMonstersFromRoomId: (id) => { if (id === 'boo') throw new Error('x'); return [{ tileIndex: 85, villain: true, gameId: 1, level: 10, tier: 0, equip: null }]; },
+    ROOM_NAME: { r: 'Sewers', boo: 'Boosted' }, getMonster: (id) => ({ metadata: { name: { 1: 'Rat', 2: 'Bear' }[id], baseStats: { hp: 10 } } }), Flags: class { isSet() { return !opts.noGenie; } } } };
   const draw = () => { st.textContent = g.stamina; pause.style.display = ctx.board.autoplay.state === 'running' ? '' : 'none'; };
+  g.draw = draw;
+  let summons = 0;
+  window.fetch = async (url, init) => {
+    const proc = /trpc\/(.*)\?/.exec(url)[1];
+    const json = JSON.parse(init.body)[0].json;
+    g.calls.push([proc, json]); g.times.push(Date.now());
+    if (opts.network) throw new TypeError('rede');
+    if (opts.status) return { ok: false, status: opts.status, json: async () => [{ error: { json: { message: 'nope' } } }] };
+    let data;
+    if (proc === 'inventory.staminaPotion') { g.stamina += 12; draw(); data = { inventoryDiff: { ['stamina' + json.rarity]: -1 }, pointsRestored: 12, staminaExcessMsDiff: 0 }; }
+    if (proc === 'inventory.useGenie') { const r = { 1: 4, 2: 3, 3: 2, 4: 2 }[json.rarityLevel]; data = { inventoryDiff: { ['summonScroll' + json.rarityLevel]: -r * json.fusedAmount, ['summonScroll' + (json.rarityLevel + 1)]: json.fusedAmount } }; }
+    if (proc === 'inventory.summonScroll') { summons++; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -1 }, summonedMonster: mon('s' + summons, 2, 10, { shiny: summons === 2 }) }; }
+    if (proc === 'game.sellMonster') data = { goldValue: 60 };
+    return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
+  };
   const battle = () => {
-    g.battles++; ctx.board.gameStarted = true;
-    if (ctx.board.mode !== 'sandbox') g.stamina -= 3;
-    draw();
+    g.battles++; ctx.board.gameStarted = true; if (ctx.board.mode !== 'sandbox') g.stamina -= 3; draw();
     setTimeout(() => {
-      ctx.board.gameStarted = false; ctx.gameTimer.state = 'victory'; ctx.gameTimer.readableGrade = 'S';
-      const a = ctx.board.autoplay;
-      if (a.state !== 'initial') a.session.completedRuns++;
+      ctx.board.gameStarted = false; ctx.gameTimer.state = 'victory';
+      const a = ctx.board.autoplay; if (a.state !== 'initial') a.session.completedRuns++;
       if (a.state === 'running') setTimeout(() => a.state === 'running' && battle(), 100);
       draw();
-    }, 1200);
+    }, 1500);
   };
-  go.onclick = () => { g.starts++; if (opts.dead) return; if (ctx.board.mode === 'autoplay') ctx.board.autoplay.state = 'running'; battle(); };
+  go.onclick = () => { g.starts++; if (ctx.board.mode === 'autoplay') ctx.board.autoplay.state = 'running'; battle(); };
   pause.onclick = () => { g.pauses++; if (!opts.stuck) ctx.board.autoplay.state = 'stopped'; draw(); };
   draw();
 }
 
+const tests = [];
+const test = (name, opts, body, cfg) => tests.push({ name, opts, body, cfg });
+const procs = (calls) => calls.map((c) => c[0]);
+
+test('começa desligado e mostra os menus', {}, async (h) => {
+  await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
+  assert.deepEqual(await h.page.locator('.menu > button').allTextContents(), ['Main', 'Options', 'Tools', 'Map', 'Help']);
+}, { potionBelow: 360 });
+test('sem estado do jogo, nada acontece', { noState: true }, async (h) => {
+  await h.menu('Options', 'Poção automática'); await h.says('indisponível'); await h.menu('Tools', 'Iniciar batalha'); assert.equal((await h.calls()).length, 0);
+});
+test('venda: só o que as regras permitem, após confirmar', {}, async (h) => {
+  await h.menu('Tools', 'Vender criaturas...');
+  assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Rat - 10% de genes', 'Rat - 15% de genes', 'Rat - 44% de genes']);
+  assert.equal((await h.calls()).length, 0); await h.click('Vender 3'); await h.says('Vendeu 3', 12000);
+  assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['boa', 'ruim', 'ruim2']);
+  const p = await h.page.evaluate(() => game.ctx.player); assert.equal(p.gold, 280); assert.equal(p.soldMonsters.length, 3); assert.equal(p.monsters.length, 11);
+});
+test('venda: respeita o limite de genes e a lista "nunca vender"', {}, async (h) => {
+  await h.menu('Tools', 'Vender criaturas...'); await h.says('Nenhuma criatura');
+}, { sellNever: 'bear, RAT' });
+test('venda automática só mexe em criaturas novas', {}, async (h) => {
+  await h.menu('Options', 'Venda automática'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
+  await h.page.evaluate(() => { game.ctx.player.monsters.push(mon('nova', 1, 1), mon('novaboa', 1, 15)); });
+  await h.says('Vendeu 1'); await h.page.waitForTimeout(2500); assert.deepEqual(await h.calls(), [['game.sellMonster', 'nova']]);
+});
+test('venda automática bloqueada sem dados da creche', { player: { daycareSlots: undefined } }, async (h) => {
+  await h.menu('Options', 'Venda automática'); await h.says('conferir a creche');
+});
+test('STOP interrompe a venda no meio', {}, async (h) => {
+  await h.menu('Tools', 'Vender criaturas...'); await h.click('Vender 3');
+  await h.page.waitForFunction(() => game.calls.length === 1); await h.click('STOP'); await h.page.waitForTimeout(3500);
+  assert.equal((await h.calls()).length, 1); assert.equal(await h.page.evaluate(() => game.ctx.player.monsters.length), 13);
+});
+test('poção automática: menores primeiro, guarda o estoque e respeita o alvo', { stamina: 5 }, async (h) => {
+  await h.menu('Options', 'Poção automática'); await h.page.waitForFunction(() => game.stamina >= 40, null, { timeout: 15000 }); await h.page.waitForTimeout(2000);
+  assert.deepEqual((await h.calls()).map((c) => c[1].rarity), [1, 1, 2]);
+  const t = await h.page.evaluate(() => game.times); assert(t[1] - t[0] >= 2900, 'intervalo ' + (t[1] - t[0]));
+});
+test('poção automática para no limite', { stamina: 0 }, async (h) => {
+  await h.menu('Options', 'Poção automática'); await h.says('Limite de poções', 12000); assert.equal((await h.calls()).length, 2);
+}, { potionLimit: 2, potionBelow: 300 });
+test('juntar pergaminhos: 13 Crude viram 3, e a soma vira 1 Refined', {}, async (h) => {
+  await h.menu('Tools', 'Juntar pergaminhos...'); assert.equal((await h.calls()).length, 0); await h.click('Juntar'); await h.says('em 1 Refined');
+  assert.deepEqual((await h.calls()).map((c) => c[1].fusedAmount), [3, 1]);
+  const i = await h.page.evaluate(() => game.ctx.player.inventory); assert.deepEqual([i.summonScroll1, i.summonScroll2, i.summonScroll3], [1, 2, 1]);
+});
+test('fusão exige o Hy\'genie', { noGenie: true }, async (h) => {
+  await h.menu('Tools', 'Juntar pergaminhos...'); await h.says('genie'); await h.menu('Options', 'Juntar pergaminhos'); await h.page.waitForTimeout(1500); assert.equal((await h.calls()).length, 0);
+});
+test('usar pergaminhos para no shiny', {}, async (h) => {
+  await h.menu('Tools', 'Usar pergaminhos...'); await h.click('Usar'); await h.says('Shiny encontrado'); await h.page.waitForTimeout(2000); assert.equal((await h.calls()).length, 2);
+});
+test('usar pergaminhos para na criatura procurada', {}, async (h) => {
+  await h.menu('Tools', 'Usar pergaminhos...'); await h.click('Usar'); await h.says('que você procurava'); assert.equal((await h.calls()).length, 1);
+}, { scrollWanted: 'bear' });
+for (const [name, opts, text] of [['429', { status: 429 }, 'mais devagar'], ['recusa', { status: 400 }, 'nope'], ['queda de rede', { network: true }, 'Falha de rede']]) {
+  test(name + ': desliga o automático e não repete', { stamina: 0, ...opts }, async (h) => {
+    await h.menu('Options', 'Poção automática'); await h.says(text); await h.says('desligada'); await h.page.waitForTimeout(4000); assert.equal((await h.calls()).length, 1);
+  });
+}
+test('verificação humana desliga tudo', { stamina: 100 }, async (h) => {
+  await h.menu('Options', 'Poção automática');
+  await h.page.evaluate(() => { const d = document.createElement('div'); d.className = 'cf-turnstile'; d.textContent = 'x'; document.body.append(d); game.stamina = 0; game.draw(); });
+  await h.says('Tudo desligado'); await h.page.waitForTimeout(2000); assert.equal((await h.calls()).length, 0);
+  await h.menu('Tools', 'Iniciar batalha'); await h.says('Há uma verificação'); assert.equal((await h.game()).starts, 0);
+});
+test('batalha manual: uma só', {}, async (h) => {
+  await h.menu('Tools', 'Iniciar batalha'); await h.says('vitória'); await h.page.waitForTimeout(1500); assert.deepEqual(await h.game(), { starts: 1, pauses: 0, battles: 1, session: 'initial' });
+});
+test('autoplay respeita o limite de batalhas', { board: { mode: 'autoplay' } }, async (h) => {
+  await h.menu('Tools', 'Iniciar batalha'); await h.says('Limite de 2', 12000); await h.page.waitForTimeout(2500); assert.deepEqual(await h.game(), { starts: 1, pauses: 1, battles: 2, session: 'stopped' });
+}, { battleMax: 2 });
+test('STOP pausa o autoplay', { board: { mode: 'autoplay' } }, async (h) => {
+  await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.click('STOP'); await h.says('Autoplay pausado'); assert.equal((await h.game()).session, 'stopped');
+});
+test('avisa quando a pausa falha', { stuck: true, board: { mode: 'autoplay' } }, async (h) => {
+  await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.click('STOP'); await h.says('NÃO CONSEGUI PAUSAR'); assert.equal((await h.game()).pauses, 1);
+});
+test('configuração valida, salva e volta após recarregar o mod', {}, async (h) => {
+  await h.menu('Options', 'Configurar', 'Venda...'); const f = h.page.locator('input[name=sellBelow]');
+  await f.fill('500'); await h.click('Salvar'); await h.says('fora do permitido'); await f.fill('12'); await h.click('Salvar'); await h.says('salva');
+  await h.load(); await h.menu('Tools', 'Vender criaturas...'); assert.equal(await h.page.locator('.body .list div').count(), 1);
+});
+test('mapa boosted e status', {}, async (h) => {
+  await h.menu('Map', 'Ir para o mapa boosted'); await h.says('Boosted'); await h.menu('Main', 'Status');
+  const t = await h.page.locator('.body .list').textContent(); for (const x of ['Teste', 'Stamina: 100', 'Mapa: Boosted', '7 / 9 / 0']) assert(t.includes(x), x + ' em ' + t);
+});
+test('sair remove a janela e pausa o autoplay do bot', { board: { mode: 'autoplay' } }, async (h) => {
+  await h.menu('Tools', 'Iniciar batalha'); await h.says('Autoplay iniciado'); await h.menu('Main', 'Sair');
+  assert.equal(await h.page.locator('#bestiarybot-ng').count(), 0); assert.equal((await h.game()).session, 'stopped');
+});
+
+test('exporta o deck sem dados da conta e sem chamar o servidor', {}, async (h) => {
+  const wait = h.page.waitForEvent('download'); await h.menu('Main', 'Exportar deck...'); const file = await wait;
+  assert.equal(file.suggestedFilename(), 'bestiary-deck.json');
+  const text = fs.readFileSync(await file.path(), 'utf8'); const d = JSON.parse(text);
+  assert.equal(d.formato, 'bestiary-deck/1'); assert.equal(d.criaturas.length, 14); assert(!text.includes('Teste'));
+  assert.deepEqual(d.criaturas[6], { id: 'equip', nome: 'Rat', gameId: 1, exp: 100, tier: 1, genes: { hp: 1, ad: 1, ap: 1, armor: 1, magicResist: 1 }, equipId: 'e', shiny: null, awaken: null });
+  assert.deepEqual(d.equipamentos, [{ id: 'e', nome: 'Boots', gameId: 3, tier: 4, stat: 'ad' }]);
+  assert.equal(d.mapas[0].inimigos[0].nome, 'Rat'); assert.deepEqual(d.mapas[1].inimigos, []); assert.deepEqual(d.bases.Bear, { hp: 10 });
+  assert.equal((await h.calls()).length, 0);
+});
+
 (async () => {
   const browser = await chromium.launch();
-  let count = 0;
-  async function test(name, opts, body) {
-    const page = await browser.newPage();
-    page.on('pageerror', (e) => { throw e; });
-    await page.setContent('<body></body>');
-    await page.evaluate(fakeGame, opts);
-    // Mesma forma de execução usada pelo SuperMod Loader: new Function + with(context).
-    await page.evaluate((src) => {
-      window.mod = new Function('context', 'with (context) {\n' + src + '\n}\nreturn context.exports;')({ exports: {} });
-    }, source);
-    const h = {
-      page,
-      click: (t) => page.click('#ba-operador button:text-is("' + t + '")'),
-      says: (t, timeout = 9000) => page.waitForFunction((x) => document.querySelector('#ba-operador [role=status]').textContent.includes(x), t, { timeout }),
-      game: () => page.evaluate(() => ({ starts: game.starts, pauses: game.pauses, battles: game.battles, session: game.ctx.board.autoplay.state })),
-      limits: (max, reserve) => page.evaluate(([m, r]) => { const i = document.querySelectorAll('#ba-operador input'); i[0].value = m; i[1].value = r; }, [max, reserve])
-    };
-    await body(h);
-    await page.close();
-    count++;
-    console.log('ok - ' + name);
+  let failed = 0;
+  async function runOne({ name, opts, body, cfg }) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.setDefaultTimeout(9000);
+    try {
+      await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
+      await page.goto('https://jogo.exemplo/');
+      await page.evaluate(fakeGame, opts);
+      if (cfg) await page.evaluate((c) => localStorage.setItem('bestiarybot-ng', JSON.stringify(c)), cfg);
+      // Mesma forma de execução usada pelo SuperMod Loader: new Function + with(context).
+      const load = () => page.evaluate((src) => { new Function('context', 'with (context) {\n' + src + '\n}\nreturn context.exports;')({ exports: {} }); }, source);
+      await load();
+      const h = {
+        page, load,
+        click: (t) => page.locator('button.btn', { hasText: new RegExp('^' + t + '$') }).click(),
+        menu: async (m, ...items) => { await page.locator('.menu > button', { hasText: m }).click(); for (const i of items) await page.locator('.drop button').filter({ has: page.getByText(i, { exact: true }) }).last().click(); },
+        says: (t, timeout = 9000) => page.locator('.log', { hasText: t }).waitFor({ timeout }),
+        calls: () => page.evaluate(() => game.calls),
+        game: () => page.evaluate(() => ({ starts: game.starts, pauses: game.pauses, battles: game.battles, session: game.ctx.board.autoplay.state }))
+      };
+      await body(h);
+      assert.deepEqual(errors, []);
+      console.log('ok - ' + name);
+    } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(0, 700)); }
+    await context.close();
   }
-
-  await test('lê o estado', {}, async (h) => {
-    const t = await h.page.textContent('#ba-operador');
-    for (const x of ['Teste', '450', 'Stamina: 60', 'Custo: 3', 'Sewers', 'manual']) assert(t.includes(x), x);
-  });
-  await test('sem estado, não age', { noState: true }, async (h) => {
-    await h.click('Executar'); await h.says('indisponível'); assert.equal((await h.game()).starts, 0);
-  });
-  await test('PARAR na contagem impede o clique', {}, async (h) => {
-    await h.click('Executar'); await h.says('Iniciando'); await h.click('PARAR'); await h.says('Cancelado');
-    await h.page.waitForTimeout(3500); assert.equal((await h.game()).starts, 0);
-  });
-  await test('manual: uma única batalha', {}, async (h) => {
-    await h.click('Executar'); await h.says('vitória'); await h.page.waitForTimeout(1500);
-    assert.deepEqual(await h.game(), { starts: 1, pauses: 0, battles: 1, session: 'initial' });
-  });
-  await test('sandbox: funciona com stamina zero', { stamina: 0, board: { mode: 'sandbox' } }, async (h) => {
-    await h.click('Executar'); await h.says('vitória'); assert.equal((await h.game()).battles, 1);
-  });
-  await test('autoplay: respeita o limite', { board: { mode: 'autoplay' } }, async (h) => {
-    await h.limits(2, 0); await h.click('Executar'); await h.says('Limite de 2 batalha(s). A', 15000); await h.page.waitForTimeout(3000);
-    assert.deepEqual(await h.game(), { starts: 1, pauses: 1, battles: 2, session: 'stopped' });
-  });
-  await test('autoplay: respeita a reserva de stamina', { stamina: 20, board: { mode: 'autoplay' } }, async (h) => {
-    await h.limits(50, 12); await h.click('Executar'); await h.says('Reserva de stamina. A', 15000); await h.page.waitForTimeout(2000);
-    const g = await h.page.evaluate(() => game.stamina); assert(g >= 12, 'stamina ' + g);
-  });
-  await test('autoplay: PARAR pausa a sessão', { board: { mode: 'autoplay' } }, async (h) => {
-    await h.limits(50, 0); await h.click('Executar'); await h.says('Em andamento'); await h.click('PARAR'); await h.says('A batalha atual');
-    const g = await h.game(); assert.equal(g.pauses, 1); assert.equal(g.session, 'stopped');
-  });
-  await test('autoplay: avisa quando não consegue parar', { stuck: true, board: { mode: 'autoplay' } }, async (h) => {
-    await h.limits(50, 0); await h.click('Executar'); await h.says('Em andamento'); await h.click('PARAR'); await h.says('NÃO CONSEGUI PARAR');
-    assert.equal((await h.game()).pauses, 1);
-  });
-  await test('Start sem efeito não é repetido', { dead: true }, async (h) => {
-    await h.click('Executar'); await h.says('Não vou tentar de novo', 12000); assert.equal((await h.game()).starts, 1);
-  });
-  await test('recusa: tabuleiro vazio e stamina abaixo da reserva', { board: { boardConfig: [] } }, async (h) => {
-    await h.click('Executar'); await h.says('Coloque suas criaturas');
-    await h.page.evaluate(() => { game.ctx.board.boardConfig = [{ type: 'player' }]; });
-    await h.limits(1, 58); await h.click('Executar'); await h.says('abaixo da reserva'); assert.equal((await h.game()).starts, 0);
-  });
-  await test('verificação humana bloqueia o início', {}, async (h) => {
-    await h.page.evaluate(() => { const d = document.createElement('div'); d.className = 'cf-turnstile'; d.textContent = 'x'; document.body.append(d); });
-    await h.click('Executar'); await h.says('verificação humana'); assert.equal((await h.game()).starts, 0);
-  });
-  await test('desativar o mod pausa a sessão e remove o painel', { board: { mode: 'autoplay' } }, async (h) => {
-    await h.limits(50, 0); await h.click('Executar'); await h.says('Em andamento'); await h.page.evaluate(() => mod.cleanup());
-    assert.equal(await h.page.locator('#ba-operador').count(), 0); assert.equal((await h.game()).session, 'stopped');
-  });
+  const filter = process.argv[2];
+  const queue = tests.filter((t) => !filter || t.name.includes(filter));
+  const total = queue.length;
+  await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await runOne(queue.shift()); }));
   await browser.close();
-  console.log(count + ' testes passaram');
-})().catch((e) => { console.error(e); process.exit(1); });
+  console.log((total - failed) + ' de ' + total + ' testes passaram');
+  process.exit(failed ? 1 : 0);
+})();

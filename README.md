@@ -1,55 +1,72 @@
-# Operador para Bestiary Arena (protótipo)
+# BestiaryBot NG
 
-Mod que mostra o estado do jogo e aperta o botão **Start/Iniciar** por você, com botão **PARAR**.
+Mod para o [Bestiary Arena](https://bestiaryarena.com/) com a cara do antigo TibiaBot NG.
 Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
-> **Ainda não foi testado no jogo real.** Passou apenas em testes com uma página falsa.
+> **Ainda não foi testado no jogo real.** Passou apenas em testes com página e servidor falsos.
+
+![Janela do BestiaryBot NG com menus em cascata](docs/interface.png)
 
 ## O que faz
 
-- Mostra jogador, gold, dust, stamina, custo, mapa, andar, modo e situação da batalha.
-- **Executar** faz uma contagem de 3 segundos e clica uma vez no Start do jogo, no modo que você já escolheu:
-  - *sandbox* ou *manual*: uma batalha;
-  - *autoplay* (recurso Premium do próprio jogo): inicia a sessão e a pausa no máximo de batalhas ou na reserva de stamina.
-- **PARAR** cancela a contagem ou aperta a pausa do autoplay. Uma batalha já iniciada termina sozinha.
+| Menu | Função |
+| --- | --- |
+| **Main** | Status, exportar deck, limpar log, restaurar padrões, sair |
+| **Options** | Liga e desliga poção automática, junção de pergaminhos e venda automática; configurações |
+| **Tools** | Iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
+| **Map** | Ir para o mapa boosted do dia |
 
-O mod não troca de modo, não usa poções, não vende criaturas, não chama o servidor diretamente e não interage com a verificação "Verify you are human". Se ela aparecer, resolva você mesmo.
+**STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
+
+## Proteções
+
+- Tudo começa desligado, inclusive depois de recarregar a página.
+- **Venda:** nunca vende criatura travada, shiny, selada, despertada, equipada, treinada, no mapa, em time salvo ou na creche. Guarda a melhor de cada espécie. A venda manual mostra a lista antes; a automática só mexe em criaturas obtidas depois de ligada.
+- **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. Tudo ajustável.
+- **Pergaminhos:** juntar exige o Hy'genie, da loja do jogo, e não pode ser desfeito. O uso para se sair um shiny.
+- Qualquer erro ou aviso de excesso de pedidos desliga a função. Nenhum pedido é repetido.
+- Se a verificação humana aparecer e for reconhecida, tudo é desligado. O mod nunca responde a ela.
 
 ## Instalar
 
-### Teste rápido, sem instalar nada
+### Teste rápido
 
 1. Abra <https://bestiaryarena.com/game> no computador e espere carregar.
-2. Aperte F12, abra a aba **Console** e cole o conteúdo de [`mod/operador.js`](mod/operador.js). O Chrome pode pedir que você digite uma frase para permitir colar.
-3. O painel aparece no canto inferior esquerdo. Recarregar a página remove o mod.
+2. Aperte F12, abra a aba **Console** e cole o conteúdo de [`mod/bestiarybot-ng.js`](mod/bestiarybot-ng.js). O Chrome pode pedir que você digite uma frase para permitir colar.
+3. Recarregar a página remove o mod.
 
-### Uso contínuo, com o mod loader
+### Uso contínuo
 
 1. Instale o SuperMod Loader, feito pela comunidade: [Chrome](https://chromewebstore.google.com/detail/bestiaryarena-supermod-lo/hloidpjbdbbhhkihgeeddnofmpgbffjd) ou [Firefox](https://addons.mozilla.org/en-US/firefox/addon/bestiaryarena-supermod-loader/).
-2. Crie um [Gist](https://gist.github.com/) com um único arquivo, o conteúdo de `mod/operador.js`.
+2. Crie um [Gist](https://gist.github.com/) com um único arquivo, o conteúdo de `mod/bestiarybot-ng.js`.
 3. No popup da extensão, abra **Add Script**, cole o endereço do Gist, ative o mod e recarregue o jogo.
+
+Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 ## Primeiro teste
 
-1. Escolha o modo **sandbox**, que não gasta stamina nem dá recompensa, e coloque uma criatura no mapa.
-2. Confira se os valores do painel batem com os do jogo. Um `?` indica leitura que falhou.
-3. Aperte **Executar** e depois **PARAR** durante a contagem. Nada deve iniciar.
-4. Aperte **Executar** e deixe a batalha terminar.
-5. Só então teste *manual* e, se tiver Premium, *autoplay* com máximo de 2 batalhas.
+1. **Main > Status:** confira stamina, poções e pergaminhos com os do jogo.
+2. **Main > Exportar deck:** confira se o arquivo baixa.
+3. **Tools > Beber uma poção:** confira se gastou só uma.
+4. **Tools > Vender criaturas:** leia a lista e, antes de confirmar, ponha o máximo em 1 em Options > Configurar > Venda.
+5. Só depois ligue os automáticos.
 
 ## Suposições a confirmar no jogo real
 
-| Suposição | Se estiver errada |
-| --- | --- |
-| `globalThis.state` existe depois da verificação humana | O painel fica em "Aguardando o estado do jogo" e nada é clicado |
-| A stamina está no elemento com título "Stamina" | Aparece `?`, e uma reserva maior que zero impede o início |
-| O botão se chama "Start" ou "Iniciar" | O mod avisa que não o encontrou |
-| O botão de pausa usa o ícone `lucide-pause` | O mod avisa em vermelho; pause pelo jogo |
-| Pausar deixa a batalha atual terminar | A sessão pode acabar com uma batalha a menos que o máximo |
-| A verificação humana é reconhecida na página | O mod pode não perceber que ela apareceu |
+- Os pedidos de poção, fusão, pergaminho e venda têm o formato usado hoje pelos mods da comunidade.
+- `globalThis.state` traz inventário, criaturas, creche e times salvos com os nomes documentados.
+- A stamina está no elemento com título "Stamina", o início em um botão "Start" ou "Iniciar" e a pausa no ícone `lucide-pause`.
+- Pausar o autoplay deixa a batalha atual terminar.
+- A verificação humana é reconhecível na página.
 
-Os nomes vêm da [documentação do estado do jogo](https://github.com/styrserver/BestiaryArena-SuperMod-Loader/blob/main/docs/game_state.md) e do código do SuperMod Loader.
+## Deck exportado
+
+`bestiary-deck.json` (formato `bestiary-deck/1`) traz criaturas, equipamentos, mapas e atributos-base. Não inclui nome do jogador nem dados da conta, e nada é enviado pela internet.
 
 ## Testes
 
 Com Node e o pacote `playwright` instalados: `node test/simulado.test.js`
+
+## Créditos
+
+Funções adaptadas de mods de TheMegafuji, MathiasBynens e Muhamad, com licença MIT: [licenças de terceiros](THIRD_PARTY_LICENSES.md). Projeto sem ligação com o TibiaBot NG nem com o jogo.
