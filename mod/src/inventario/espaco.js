@@ -2,10 +2,11 @@
 import { copyTiers, rollable } from './dados-stats.js';
 import { evolveNext, evolveOne } from './evolucao.js';
 import { sellCreatures, sellable } from './venda.js';
+import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto, autoStart, count, estado } from '../nucleo/estado.js';
-import { bestiary, genesOf, hasFlag, player, rarityOf, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { bestiary, creatureText, genesOf, hasFlag, player, rarityOf, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { exclusive } from '../nucleo/tarefas.js';
@@ -45,12 +46,13 @@ export function roomPlan() {
 }
 
 async function squeeze(id, mine) {
-  const m = roomPlan().find((x) => x.m.id === id && x.action === 'espremer')?.m;
-  if (!m) return false;
+  const found = roomPlan().find((x) => x.m.id === id && x.action === 'espremer');
+  if (!found) return false;
+  const { m, why } = found;
   const reply = await api('inventory.monsterSqueezer', [id], mine);
   if (!(Number(reply.dustDiff) > 0)) throw new Halt('Resposta inesperada do Espremedor. Recarregue o jogo para conferir.');
   updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(reply.dustDiff), monsters: prev.monsters.filter((x) => x.id !== id), questLog: { ...prev.questLog, ...reply.questLogDiff } }));
-  log('Espremeu ' + speciesName(m) + ' ' + genesOf(m) + '%: +' + reply.dustDiff + ' de poeira.', 'good');
+  act('espremida', 'Espremeu ' + creatureText(m) + ' por ' + reply.dustDiff + ' de poeira: abrir vaga, ' + why + '.', { m });
   return true;
 }
 
@@ -60,7 +62,7 @@ export async function makeRoom(target, mine, limit = 1000) {
   while (slotsFree() !== null && slotsFree() < target && out < limit) {
     const [next] = roomPlan();
     if (!next) break;
-    const done = next.action === 'espremer' ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101);
+    const done = next.action === 'espremer' ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101, 'abrir vaga, ' + next.why);
     if (!done) break;
     if (next.action === 'espremer') count.sold++;
     out++;

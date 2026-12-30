@@ -54,13 +54,13 @@ test('ranking: conta nova caça a criatura forte que falta e para quando ela cai
 }, { teamSeconds: 1 });
 test('vagas: abre primeiro consumindo cópias para subir de tier, e só o resto vende', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: {}, questLog: {} } }, async (h) => {
   await useEngine(h); await empty(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('rat', 1, 17, { exp: 45, tier: 3 }), mon('a1', 1, 16.2, { exp: 5 }), mon('a2', 1, 16.6, { exp: 5 }), mon('urso', 2, 19, { exp: 25 }), mon('fraco', 2, 6, { exp: 5 }), mon('fraco2', 2, 7, { exp: 5 }), ...Array.from({ length: 33 }, (_, i) => mon('t' + i, 2, 17, { exp: 5, locked: true }))]; });
-  await h.menu('Tools', 'Roteiro...'); await h.click('Abrir vagas'); assert.equal((await h.calls()).length, 0); await h.page.locator('.end button', { hasText: /^Abrir vagas$/ }).last().click(); await h.says('Vendeu 1', 15000); await h.page.waitForTimeout(1500);
+  await h.menu('Tools', 'Roteiro...'); await h.click('Abrir vagas'); assert.equal((await h.calls()).length, 0); await h.page.locator('.end button', { hasText: /^Abrir vagas$/ }).last().click(); await h.says('Vendeu ', 15000); await h.page.waitForTimeout(1500);
   const calls = await h.calls(); assert.equal(calls[0][0], 'inventory.upgradeMonsterTier'); assert.deepEqual(calls[0][1].sacrificingMonsterIds, ['a1', 'a2']); assert.equal(calls.length, 2); assert.equal(calls[1][1], 'fraco');
 }, { freeSlots: 4 });
 test('poeira: só desencanta item parado que tem outro melhor; nunca o usado nem o par de forja', {}, async (h) => {
   await useEngine(h); await empty(h); await h.page.evaluate(() => { const e = (id, gameId, tier) => ({ id, gameId, tier, stat: 'ad' }); const p = game.ctx.player; p.dust = 0; p.monsters = [mon('rat', 1, 15, { exp: 45, tier: 4, equipId: 'a' })];
     p.equips = [e('a', 3, 2), e('par', 3, 2), e('velho', 3, 1), e('unico', 4, 1), e('alto', 5, 3), e('alto2', 5, 3)]; });
-  await h.menu('Tools', 'Roteiro...'); await h.click('Desencantar'); await h.page.locator('.win button', { hasText: /^Desencantar$/ }).last().click(); await h.says('+25 de poeira');
+  await h.menu('Tools', 'Roteiro...'); await h.click('Desencantar'); await h.page.locator('.win button', { hasText: /^Desencantar$/ }).last().click(); await h.says('por 25 de poeira');
   assert.deepEqual(await h.calls(), [['game.equipsToDust', ['velho']]]);
 });
 };

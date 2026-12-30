@@ -3,7 +3,7 @@ import globals from 'globals';
 
 const semJanelas = { patterns: [{ group: ['**/janelas/*', '**/automaticos.js', '**/inicio.js'], message: 'Regra não conhece janela: use nucleo/avisos.js.' }] };
 export default [
-  { ignores: ['mod/bestiarybot-ng.js', '**/node_modules/'] },
+  { ignores: ['mod/bestiarybot-ng.js', 'mod/bestiarybot-ng.user.js', '**/node_modules/'] },
   js.configs.recommended,
   { rules: { 'no-unused-vars': ['error', { caughtErrors: 'none' }], 'no-empty': ['error', { allowEmptyCatch: true }] } },
   { files: ['mod/src/**/*.js'], languageOptions: { globals: { ...globals.browser, __VERSAO__: 'readonly' } } },

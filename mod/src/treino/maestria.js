@@ -1,12 +1,11 @@
 // O que falta para cada criatura evoluir, e a subida de tier.
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
-import { noteEvent } from '../historico/batalhas.js';
+import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
 import { MAX_SELL_EXP, RARITY_NAMES } from '../nucleo/constantes.js';
 import { shortExp } from '../nucleo/formato.js';
-import { genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
-import { log } from '../nucleo/registro.js';
+import { creatureText, genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
 
 const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia, só para ordenar as sugestões
@@ -71,8 +70,8 @@ export async function upgradeTier(id, ids, mine) {
     monsters: prev.monsters.filter((x) => !data.sacrificedIds.includes(x.id)).map((x) => (x.id === id ? { ...x, tier: data.nextTier } : x)),
     questLog: { ...prev.questLog, ...data.questLogDiff }
   }));
-  for (const x of consumed) if (data.sacrificedIds.includes(x.id)) noteEvent('consumo', x);
-  log(speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.', 'good');
+  for (const x of consumed) if (data.sacrificedIds.includes(x.id)) act('consumo', 'Consumiu ' + creatureText(x) + ' para subir ' + speciesName(m) + ' ao tier ' + data.nextTier + '.', { m: x, level: '' });
+  act('tier', speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.' + (Number(data.goldDiff) < 0 ? ' Custou ' + -data.goldDiff + ' gold.' : ''), { m });
 }
 
 export const planOf = (id) => { const m = player()?.monsters.find((x) => x.id === id); return m ? mastery(m) : null; };

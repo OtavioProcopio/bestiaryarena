@@ -26,7 +26,7 @@ test('masterizar até o máximo: treina, junta as cópias, sobe o tier e termina
 }, { teamSeconds: 1 });
 test('masterizar: vende só as sobras que não servem mais', {}, async (h) => {
   await useEngine(h); await herd(h); await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Vender sobras');
-  assert.deepEqual(await h.page.locator('.body .list:not(.teams) div').allTextContents(), ['Rat nv 5 - 75% de genes']); await h.click('Vender 1'); await h.says('Vendeu 1'); assert.deepEqual(await h.calls(), [['game.sellMonster', 'roxa']]);
+  assert.deepEqual(await h.page.locator('.body .list:not(.teams) div').allTextContents(), ['Rat nv 5 - 75% de genes']); await h.click('Vender 1'); await h.says('Vendeu '); assert.deepEqual(await h.calls(), [['game.sellMonster', 'roxa']]);
 });
 test('fila: sobe a que está pronta e pula a que não tem como avançar', {}, async (h) => {
   await useEngine(h); await herd(h); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 50; });

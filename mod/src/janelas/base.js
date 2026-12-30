@@ -48,6 +48,8 @@ export function tabs(options, onPick) {
   return { bar, pick };
 }
 
+// Tela de celular: as janelas ocupam a largura toda (veja o fim de estilo.js).
+export const small = () => matchMedia('(max-width: 640px)').matches;
 export const windows = {};
 export function place(node, left, top) {
   node.style.left = Math.max(0, Math.min(left, innerWidth - node.offsetWidth)) + 'px';
@@ -80,11 +82,13 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
   // Recolher deixa só a barra e o que estiver marcado com "keep": o jogo aparece e o STOP continua à mão.
   const roll = make('button', '', '', () => setRolled(!win.classList.contains('rolled')));
   const setRolled = (on) => {
+    const bottom = win.offsetTop + win.offsetHeight;
     win.classList.toggle('rolled', on);
     roll.textContent = on ? '+' : '–';
     roll.setAttribute('aria-label', on ? 'Abrir' : 'Recolher');
     if (key === 'main') { cfg.rolled = Number(on); saveConfig(); }
-    if (win.isConnected) place(win, win.offsetLeft, win.offsetTop);
+    // No celular a barra cresce para cima e volta para o mesmo lugar, sem parar no meio da tela.
+    if (win.isConnected) place(win, win.offsetLeft, small() && key === 'main' ? bottom - win.offsetHeight : win.offsetTop);
   };
   bar.append(roll, close);
   bar.addEventListener('dblclick', (e) => { if (e.target.tagName !== 'BUTTON') setRolled(!win.classList.contains('rolled')); });

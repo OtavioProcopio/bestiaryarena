@@ -2,9 +2,9 @@
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
 import { loadTeams } from '../batalha/times.js';
+import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
 import { hasFlag, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
-import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { herdFree } from '../nucleo/tarefas.js';
 import { learnersNow } from '../treino/grupo.js';
@@ -52,18 +52,18 @@ export async function tendDaycare(mine) {
         put(await api('inventory.levelUpAtDaycare', { slotId: id }, mine));
         const now = player().monsters.find((x) => x.id === c.m.id);
         const level = globalThis.state.utils.expToCurrentLevel(now.exp);
-        log('Creche: ' + speciesName(c.m) + ' subiu para o nível ' + level + (level >= c.cap ? ', o máximo do tier.' : '.'), 'good');
+        act('creche', 'Creche: ' + speciesName(c.m) + ' subiu para o nível ' + level + (level >= c.cap ? ', o máximo do tier.' : '.'), { m: now });
       } else if (c.full && cfg.careSwap && careNext()) {
         put(await api('inventory.removeFromDaycare', { slotId: id }, mine));
         const x = planOf(c.m.id);
-        log('Creche: ' + speciesName(c.m) + ' saiu no nível máximo (' + c.cap + ').' + (x ? ' ' + (x.ready ? 'PRONTA para o tier ' + (x.tier + 1) + '.' : 'Agora ' + missingText(x) + '.') : ''), 'good');
+        act('creche', 'Creche: ' + speciesName(c.m) + ' saiu no nível máximo (' + c.cap + ').' + (x ? ' ' + (x.ready ? 'PRONTA para o tier ' + (x.tier + 1) + '.' : 'Agora ' + missingText(x) + '.') : ''), { m: c.m });
       }
     }
     if (slotNow() && slotNow().monsterId == null && cfg.careSwap) {
       const next = careNext();
       if (!next) continue;
       put(await api('inventory.addToDaycare', { slotId: id, monsterId: next.id }, mine));
-      log('Creche: ' + speciesName(next) + ' entrou para treinar.', 'good');
+      act('creche', 'Creche: ' + speciesName(next) + ' tier ' + (next.tier ?? 0) + ' entrou para treinar.', { m: next });
     }
   }
 }

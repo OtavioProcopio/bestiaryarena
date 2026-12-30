@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.17.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.18.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -62,10 +62,10 @@
   });
 
   // mod/src/nucleo/constantes.js
-  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
+  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.17.0";
+      VERSION = "0.18.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -83,6 +83,8 @@
       GENE_NAMES = { hp: "vida", ad: "ataque", ap: "habilidade", armor: "armadura", magicResist: "resist. mágica" };
       GENE_ICONS = { hp: "heal", ad: "attackdamage", ap: "abilitypower", armor: "armor", magicResist: "magicresist" };
       AUTO_NAMES = { potion: "Poção automática", fuse: "Juntar pergaminhos", sell: "Venda automática", care: "Creche automática", evolve: "Evolução automática", open: "Abrir pergaminhos", quest: "Quests automáticas" };
+      STOCK_NAMES = { stamina: "poção", summonScroll: "pergaminho", diceManipulator: "dado", insightStone: "pedra do saber", surpriseCube: "cubo surpresa" };
+      RUNE_NAMES = { runeAvarice: "runa Avarenta", runeBlank: "runa em branco", runeHp: "runa de vida", runeAd: "runa de ataque", runeAp: "runa de habilidade", runeAr: "runa de armadura", runeMr: "runa de resist. mágica", xmasTokens: "tokens de Natal" };
       STAT_NAMES = { ad: "ataque", hp: "vida", ap: "habilidade" };
       RARITY_NAMES = ["", "cinza", "verde", "azul", "roxa", "amarela"];
       RARITY_FROM = [0, 40, 50, 60, 70, 80];
@@ -234,10 +236,11 @@
     }
     return cfg2;
   }
-  var FIELDS, CHOICES, defaults, cfg, saveConfig, splitNames;
+  var PHONE, FIELDS, CHOICES, defaults, cfg, saveConfig, splitNames;
   var init_config = __esm({
     "mod/src/nucleo/config.js"() {
       init_constantes();
+      PHONE = innerWidth <= 640;
       FIELDS = {
         potion: [
           ["potionBelow", "Beber quando a stamina for menor que", 30, 1, 360],
@@ -290,11 +293,11 @@
           ["careSwap", "Trocar por outra quando chegar ao máximo", 1, 0, 1]
         ],
         team: [
-          ["teamSeconds", "Segundos procurando o melhor time", 40, 1, 600]
+          ["teamSeconds", "Segundos procurando o melhor time", PHONE ? 90 : 40, 1, 600]
         ]
       };
       CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-      defaults = { sellNever: "", scrollWanted: "", left: 80, top: 80, rolled: 0, startBest: 1, startAuto: 1, startGoal: "velocidade" };
+      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade" };
       for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
@@ -381,6 +384,18 @@
     } catch (_) {
       return "#" + monster.gameId;
     }
+  }
+  function creatureText(m) {
+    const genes = genesOf(m);
+    const color = RARITY_NAMES[rarityOf(genes)];
+    const level2 = globalThis.state.utils.expToCurrentLevel?.(m.exp);
+    return speciesName(m) + (m.shiny ? " SHINY" : "") + " tier " + (m.tier ?? 0) + (level2 ? " nv " + level2 : "") + ", genes " + (genes ?? "?") + "%" + (color ? " (" + color + ")" : "");
+  }
+  function stockText(key, amount, type) {
+    const [, name, number] = /^(.*?)(\d*)$/.exec(key);
+    const n = Number(type ?? number) || 0;
+    const kind = { stamina: POTION_NAMES, summonScroll: SCROLL_NAMES, diceManipulator: DICE_NAMES }[name]?.[n] ?? (n && STOCK_NAMES[name] ? "tipo " + n : "");
+    return amount + " " + (STOCK_NAMES[name] ?? RUNE_NAMES[name] ?? name) + (kind ? " " + kind : "");
   }
   function bestiary() {
     const p = player();
@@ -481,7 +496,7 @@
   // mod/src/nucleo/registro.js
   function log(text, level2) {
     logLines.push({ text: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) + " " + text, level: level2 || "" });
-    if (logLines.length > 200) logLines.shift();
+    if (logLines.length > 500) logLines.shift();
     notify("log");
   }
   var logLines;
@@ -746,12 +761,12 @@
   function engineAgrees(roomId, team, result) {
     try {
       const p = player();
-      const same = engine().fight(engine().arena(roomId), team.criaturas.map((c, i) => ({
+      const same2 = engine().fight(engine().arena(roomId), team.criaturas.map((c, i) => ({
         m: p.monsters.find((m) => m.id === c.id),
         e: c.item ? p.equips.find((e) => e.id === c.item.id) : null,
         tile: team.casas[i]
       })), result.seed);
-      return same.won === result.vitoria && same.ticks === result.ticks;
+      return same2.won === result.vitoria && same2.ticks === result.ticks;
     } catch (_) {
       return null;
     }
@@ -794,8 +809,134 @@
     }
   });
 
+  // mod/src/nucleo/formato.js
+  var pct, big, shortExp, when;
+  var init_formato = __esm({
+    "mod/src/nucleo/formato.js"() {
+      pct = (n) => (n * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 }) + "%";
+      big = (n) => n >= 1e6 ? (n / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi" : n >= 1e4 ? Math.round(n / 1e3).toLocaleString("pt-BR") + " mil" : Math.round(n).toLocaleString("pt-BR");
+      shortExp = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mi" : Math.ceil(n / 1e3) + " mil";
+      when = (t) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    }
+  });
+
+  // mod/src/historico/batalhas.js
+  function saveData() {
+    data.batalhas = data.batalhas.slice(-MAX_BATTLES);
+    data.eventos = data.eventos.slice(-MAX_EVENTS);
+    const write = () => localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    try {
+      write();
+    } catch (_) {
+      data.batalhas = data.batalhas.slice(-Math.ceil(data.batalhas.length / 2));
+      try {
+        write();
+      } catch (_2) {
+      }
+    }
+  }
+  function act(tipo, text, { m, gold, level: level2 = "good" } = {}) {
+    data.eventos.push({ t: Date.now(), tipo, x: text, ...gold && { o: gold }, ...m && { g: m.gameId, q: genesOf(m), s: m.shiny ? 1 : 0 } });
+    saveData();
+    log(text, level2);
+  }
+  function recordBattle() {
+    const board = contextOf("board");
+    if (!board || board.mode === "sandbox") {
+      estado.pending = null;
+      return;
+    }
+    const res = board.serverResults;
+    const screen = res?.rewardScreen;
+    if (screen?.roomId && res.seed !== void 0 && res.seed !== estado.pending?.seed && res.seed !== data.batalhas[data.batalhas.length - 1]?.k) {
+      if (estado.pending && board.mode === "autoplay") commitBattle();
+      const room = globalThis.state.utils.ROOMS.find((x) => x.id === screen.roomId);
+      estado.pending = { seed: res.seed, screen, cost: Number(room?.floorRules?.[screen.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0, boosted: contextOf("daily")?.boostedMap?.roomId === screen.roomId };
+    }
+    const ended = board.openRewards === true || ["victory", "defeat"].includes(contextOf("gameTimer")?.state) || !board.gameStarted && board.mode === "autoplay";
+    if (estado.pending && ended) commitBattle();
+  }
+  function commitBattle() {
+    const { seed, screen, cost, boosted } = estado.pending;
+    estado.pending = null;
+    tally.fights++;
+    if (screen.victory) tally.wins++;
+    const drop = screen.victory && screen.monsterDrop ? screen.monsterDrop : null;
+    const genes = drop?.genes ? genesOf(drop.genes) : null;
+    data.batalhas.push({
+      k: seed,
+      t: Date.now(),
+      m: screen.roomId,
+      f: screen.floor ?? 0,
+      b: boosted ? 1 : 0,
+      w: screen.victory ? 1 : 0,
+      tk: screen.gameTicks ?? null,
+      c: cost,
+      x: screen.expReward || 0,
+      o: screen.loot?.goldAmount || 0,
+      ...drop && { d: { g: drop.gameId, q: genes, s: drop.shiny ? 1 : 0 } },
+      ...screen.victory && screen.equipDrop && { e: [screen.equipDrop.gameId, screen.equipDrop.tier ?? 0, screen.equipDrop.stat ?? ""] },
+      ...screen.loot?.droppedItems?.length && { i: screen.loot.droppedItems.map((x) => [x.tooltipKey ?? "?", x.rarityLevel ?? 0, x.amount ?? 1]) }
+    });
+    saveData();
+    const where = roomName(screen.roomId) + (boosted ? " (boosted)" : "");
+    if (drop?.shiny) log("SHINY! Caiu " + speciesName(drop) + " shiny " + (genes ?? "?") + "% em " + where + "!", "good");
+    const equip = screen.victory && screen.equipDrop;
+    const got = [
+      "+" + big(screen.expReward || 0) + " de XP",
+      screen.loot?.goldAmount && screen.loot.goldAmount + " gold",
+      drop && "criatura " + creatureText({ ...drop, ...drop.genes, tier: drop.tier ?? 0 }),
+      equip && "item " + itemName(equip),
+      ...(screen.loot?.droppedItems || []).map((x) => stockText(x.tooltipKey ?? "?", x.amount ?? 1, x.rarityLevel))
+    ].filter(Boolean);
+    if (screen.victory) log("Venceu " + where + ": " + got.join(", ") + ".", genes >= 70 || equip ? "good" : "");
+    else log("Perdeu em " + where + ".", "warn");
+    if (screen.equipContainerIsFull) log("Arsenal cheio: os itens novos estão se perdendo.", "bad");
+    if (screen.monsterContainerIsFull) log("Bestiário cheio: as criaturas novas estão se perdendo. Venda ou use algumas.", "bad");
+    notify("batalha");
+  }
+  function roomStats() {
+    const map = /* @__PURE__ */ new Map();
+    for (const b of data.batalhas) {
+      const key = b.m + (b.b ? "*" : "");
+      const s = map.get(key) || { id: b.m, boosted: !!b.b, n: 0, wins: 0, xp: 0, xpWon: 0, gold: 0, stamina: 0, drops: 0 };
+      s.n++;
+      s.wins += b.w;
+      s.xp += b.x;
+      s.xpWon += b.w ? b.x : 0;
+      s.gold += b.o;
+      s.stamina += b.c;
+      s.drops += b.d ? 1 : 0;
+      map.set(key, s);
+    }
+    return map;
+  }
+  var DATA_KEY, MAX_BATTLES, MAX_EVENTS, data, tally;
+  var init_batalhas = __esm({
+    "mod/src/historico/batalhas.js"() {
+      init_avisos();
+      init_constantes();
+      init_estado();
+      init_formato();
+      init_jogo();
+      init_registro();
+      DATA_KEY = STORE_KEY + "-dados";
+      MAX_BATTLES = 2e3;
+      MAX_EVENTS = 1e3;
+      data = (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(DATA_KEY));
+          if (Array.isArray(saved?.batalhas) && Array.isArray(saved?.eventos)) return { batalhas: saved.batalhas, eventos: saved.eventos };
+        } catch (_) {
+        }
+        return { batalhas: [], eventos: [] };
+      })();
+      tally = { fights: 0, wins: 0 };
+    }
+  });
+
   // mod/src/nucleo/servidor.js
-  async function api(procedure, json, mine, { vazio = false } = {}) {
+  async function pedir(procedure, json, mine, vazio) {
     while (Date.now() < estado.nextCallAt) {
       await sleep(Math.min(200, estado.nextCallAt - Date.now()));
       checkEpoch(mine);
@@ -827,6 +968,37 @@
     }
     return data2 ?? {};
   }
+  function changed({ monsters = [], equips = [], free, equal = whole }) {
+    const { p, touched } = account;
+    const used = /* @__PURE__ */ new Set();
+    if (free) {
+      for (const list of Object.values(p.boardConfigs || {})) for (const b of list || []) used.add(b?.monsterId).add(b?.equipId);
+      for (const d of p.daycareSlots || []) used.add(d?.monsterId);
+      for (const m of p.monsters) used.add(m.equipId);
+    }
+    const differs = (list, there, test) => list.some((id) => {
+      if (touched.has(id)) return false;
+      const now = there.find((x) => x.id === id);
+      return !now || used.has(id) || !test(now);
+    });
+    return differs(monsters, p.monsters, (now) => equal(now, player().monsters.find((m) => m.id === now.id) || {})) || differs(equips, p.equips, () => true);
+  }
+  async function api(procedure, json, mine, { vazio = false } = {}) {
+    const target = DESTROYS[procedure]?.(json);
+    if (target) {
+      const old = !account || Date.now() - account.at > FRESH_MS;
+      if (old || changed(target)) {
+        const p = (await pedir("game.loadSession", void 0, mine)).player;
+        account = Array.isArray(p?.monsters) && Array.isArray(p.equips) ? { p, at: Date.now(), touched: /* @__PURE__ */ new Set() } : null;
+        if (!account) throw new Halt("Não consegui conferir a conta antes de gastar. Recarregue o jogo.");
+        if (changed(target)) throw new Halt("Isto mudou em outro aparelho ou aba. Não gastei nada: recarregue a página do jogo para atualizar.");
+      }
+    }
+    const reply = await pedir(procedure, json, mine, vazio);
+    if (target) for (const x of [...target.monsters || [], ...target.equips || [], ...target.also || []]) account.touched.add(x);
+    return reply;
+  }
+  var FRESH_MS, same, whole, DESTROYS, account;
   var init_servidor = __esm({
     "mod/src/nucleo/servidor.js"() {
       init_erros();
@@ -834,6 +1006,18 @@
       init_estado();
       init_jogo();
       init_tarefas();
+      FRESH_MS = 12e4;
+      same = (keys) => (a, b) => keys.every((k) => (a[k] || 0) === (b[k] || 0));
+      whole = same([...GENES, "tier", "exp", "locked", "equipId"]);
+      DESTROYS = {
+        "game.sellMonster": (id) => ({ monsters: [id], free: true }),
+        "inventory.monsterSqueezer": (ids) => ({ monsters: ids, free: true }),
+        "inventory.upgradeMonsterTier": (x) => ({ monsters: x.sacrificingMonsterIds, free: true, also: [x.upgradingMonsterId] }),
+        "inventory.diceManipulator": (x) => ({ monsters: [x.monsterId], equal: same([...GENES, "tier", "locked"]) }),
+        "inventory.forgeEquips": (x) => ({ equips: [x.equipA, x.equipB] }),
+        "game.equipsToDust": (ids) => ({ equips: ids, free: true })
+      };
+      account = null;
     }
   });
 
@@ -1044,7 +1228,7 @@
       return next;
     });
     count.potion++;
-    log("Poção " + POTION_NAMES[tier] + " usada" + (data2.pointsRestored ? ": +" + data2.pointsRestored + " de stamina." : "."), "good");
+    act("poção", "Poção " + POTION_NAMES[tier] + " usada" + (data2.pointsRestored ? ": +" + data2.pointsRestored + " de stamina" : "") + ". Restam " + stock("stamina" + tier) + ".");
   }
   var init_pocoes = __esm({
     "mod/src/inventario/pocoes.js"() {
@@ -1053,126 +1237,8 @@
       init_constantes();
       init_estado();
       init_jogo();
-      init_registro();
+      init_batalhas();
       init_servidor();
-    }
-  });
-
-  // mod/src/historico/batalhas.js
-  function saveData() {
-    data.batalhas = data.batalhas.slice(-MAX_BATTLES);
-    data.eventos = data.eventos.slice(-MAX_EVENTS);
-    const write = () => localStorage.setItem(DATA_KEY, JSON.stringify(data));
-    try {
-      write();
-    } catch (_) {
-      data.batalhas = data.batalhas.slice(-Math.ceil(data.batalhas.length / 2));
-      try {
-        write();
-      } catch (_2) {
-      }
-    }
-  }
-  function noteEvent(tipo, m) {
-    data.eventos.push({ t: Date.now(), tipo, g: m.gameId, q: genesOf(m), n: globalThis.state.utils.expToCurrentLevel?.(m.exp) ?? null, s: m.shiny ? 1 : 0 });
-    saveData();
-  }
-  function recordBattle() {
-    const board = contextOf("board");
-    if (!board || board.mode === "sandbox") {
-      estado.pending = null;
-      return;
-    }
-    const res = board.serverResults;
-    const screen = res?.rewardScreen;
-    if (screen?.roomId && res.seed !== void 0 && res.seed !== estado.pending?.seed && res.seed !== data.batalhas[data.batalhas.length - 1]?.k) {
-      if (estado.pending && board.mode === "autoplay") commitBattle();
-      const room = globalThis.state.utils.ROOMS.find((x) => x.id === screen.roomId);
-      estado.pending = { seed: res.seed, screen, cost: Number(room?.floorRules?.[screen.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0, boosted: contextOf("daily")?.boostedMap?.roomId === screen.roomId };
-    }
-    const ended = board.openRewards === true || ["victory", "defeat"].includes(contextOf("gameTimer")?.state) || !board.gameStarted && board.mode === "autoplay";
-    if (estado.pending && ended) commitBattle();
-  }
-  function commitBattle() {
-    const { seed, screen, cost, boosted } = estado.pending;
-    estado.pending = null;
-    tally.fights++;
-    if (screen.victory) tally.wins++;
-    const drop = screen.victory && screen.monsterDrop ? screen.monsterDrop : null;
-    const genes = drop?.genes ? genesOf(drop.genes) : null;
-    data.batalhas.push({
-      k: seed,
-      t: Date.now(),
-      m: screen.roomId,
-      f: screen.floor ?? 0,
-      b: boosted ? 1 : 0,
-      w: screen.victory ? 1 : 0,
-      tk: screen.gameTicks ?? null,
-      c: cost,
-      x: screen.expReward || 0,
-      o: screen.loot?.goldAmount || 0,
-      ...drop && { d: { g: drop.gameId, q: genes, s: drop.shiny ? 1 : 0 } },
-      ...screen.victory && screen.equipDrop && { e: [screen.equipDrop.gameId, screen.equipDrop.tier ?? 0, screen.equipDrop.stat ?? ""] },
-      ...screen.loot?.droppedItems?.length && { i: screen.loot.droppedItems.map((x) => [x.tooltipKey ?? "?", x.rarityLevel ?? 0, x.amount ?? 1]) }
-    });
-    saveData();
-    if (drop) {
-      const name = speciesName(drop);
-      if (drop.shiny) log("SHINY! Caiu " + name + " shiny " + (genes ?? "?") + "% em " + roomName(screen.roomId) + "!", "good");
-      else if (genes >= 70) log("Caiu " + name + " " + RARITY_NAMES[rarityOf(genes)] + " (" + genes + "%).", "good");
-    }
-    if (screen.victory && screen.equipDrop) log("Caiu item: " + itemName(screen.equipDrop) + ".", "good");
-    if (screen.equipContainerIsFull) log("Arsenal cheio: os itens novos estão se perdendo.", "bad");
-    if (screen.monsterContainerIsFull) log("Bestiário cheio: as criaturas novas estão se perdendo. Venda ou use algumas.", "bad");
-    notify("batalha");
-  }
-  function roomStats() {
-    const map = /* @__PURE__ */ new Map();
-    for (const b of data.batalhas) {
-      const key = b.m + (b.b ? "*" : "");
-      const s = map.get(key) || { id: b.m, boosted: !!b.b, n: 0, wins: 0, xp: 0, xpWon: 0, gold: 0, stamina: 0, drops: 0 };
-      s.n++;
-      s.wins += b.w;
-      s.xp += b.x;
-      s.xpWon += b.w ? b.x : 0;
-      s.gold += b.o;
-      s.stamina += b.c;
-      s.drops += b.d ? 1 : 0;
-      map.set(key, s);
-    }
-    return map;
-  }
-  var DATA_KEY, MAX_BATTLES, MAX_EVENTS, data, tally;
-  var init_batalhas = __esm({
-    "mod/src/historico/batalhas.js"() {
-      init_avisos();
-      init_constantes();
-      init_estado();
-      init_jogo();
-      init_registro();
-      DATA_KEY = STORE_KEY + "-dados";
-      MAX_BATTLES = 2e3;
-      MAX_EVENTS = 500;
-      data = (() => {
-        try {
-          const saved = JSON.parse(localStorage.getItem(DATA_KEY));
-          if (Array.isArray(saved?.batalhas) && Array.isArray(saved?.eventos)) return { batalhas: saved.batalhas, eventos: saved.eventos };
-        } catch (_) {
-        }
-        return { batalhas: [], eventos: [] };
-      })();
-      tally = { fights: 0, wins: 0 };
-    }
-  });
-
-  // mod/src/nucleo/formato.js
-  var pct, big, shortExp, when;
-  var init_formato = __esm({
-    "mod/src/nucleo/formato.js"() {
-      pct = (n) => (n * 100).toLocaleString("pt-BR", { maximumSignificantDigits: 2 }) + "%";
-      big = (n) => n >= 1e6 ? (n / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mi" : n >= 1e4 ? Math.round(n / 1e3).toLocaleString("pt-BR") + " mil" : Math.round(n).toLocaleString("pt-BR");
-      shortExp = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mi" : Math.ceil(n / 1e3) + " mil";
-      when = (t) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     }
   });
 
@@ -1230,8 +1296,8 @@
       monsters: prev.monsters.filter((x) => !data2.sacrificedIds.includes(x.id)).map((x) => x.id === id ? { ...x, tier: data2.nextTier } : x),
       questLog: { ...prev.questLog, ...data2.questLogDiff }
     }));
-    for (const x of consumed) if (data2.sacrificedIds.includes(x.id)) noteEvent("consumo", x);
-    log(speciesName(m) + " subiu para o tier " + data2.nextTier + "! Novo nível máximo: " + (engine().caps[data2.nextTier] ?? "?") + ".", "good");
+    for (const x of consumed) if (data2.sacrificedIds.includes(x.id)) act("consumo", "Consumiu " + creatureText(x) + " para subir " + speciesName(m) + " ao tier " + data2.nextTier + ".", { m: x, level: "" });
+    act("tier", speciesName(m) + " subiu para o tier " + data2.nextTier + "! Novo nível máximo: " + (engine().caps[data2.nextTier] ?? "?") + "." + (Number(data2.goldDiff) < 0 ? " Custou " + -data2.goldDiff + " gold." : ""), { m });
   }
   var COPY_EFFORT, complete, title, planOf;
   var init_maestria = __esm({
@@ -1243,7 +1309,6 @@
       init_constantes();
       init_formato();
       init_jogo();
-      init_registro();
       init_servidor();
       COPY_EFFORT = [0, 1, 2, 5, 12, 30];
       complete = (m) => genesOf(m) === 100;
@@ -1288,7 +1353,9 @@
     if (!next || next.id !== m.id || genesOf(next) === null) throw new Halt("Resposta inesperada do dado. Recarregue o jogo.");
     updatePlayer((prev) => ({ ...applyInventory(prev, reply.inventoryDiff, reply.questLogDiff), monsters: prev.monsters.map((x) => x.id === m.id ? { ...x, ...next } : x) }));
     count.dice++;
-    return { ...m, ...next };
+    const after = { ...m, ...next };
+    act("dado", "Dado " + DICE_NAMES[roll.tier] + " em " + speciesName(m) + ": genes de " + genesOf(m) + "% para " + genesOf(after) + "% (" + roll.stats.map((g) => GENE_NAMES[g] + " " + m[g] + "→" + after[g]).join(", ") + ").", { m: after, level: "" });
+    return after;
   }
   async function rollSingle(id, tier, stats, mine) {
     const before = player().monsters.find((x) => String(x.id) === String(id));
@@ -1352,6 +1419,7 @@
   var init_dados_stats = __esm({
     "mod/src/inventario/dados-stats.js"() {
       init_erros();
+      init_batalhas();
       init_config();
       init_constantes();
       init_estado();
@@ -1421,7 +1489,7 @@
       return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) && !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened && !(Number(m.tier) >= 5) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) && !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) && (!onlyIds || onlyIds.has(id));
     });
   }
-  async function sellCreatures(ids, limit, mine, below) {
+  async function sellCreatures(ids, limit, mine, below, why) {
     let sold = 0;
     let gold = 0;
     try {
@@ -1438,14 +1506,14 @@
           // Mantém a lista de vendidas do jogo, de onde dá para recomprar.
           ...Array.isArray(prev.soldMonsters) && { soldMonsters: [{ ...monster, soldAt: Date.now() }, ...prev.soldMonsters].slice(0, 100) }
         }));
-        noteEvent("venda", monster);
+        act("venda", "Vendeu " + creatureText(monster) + " por " + data2.goldValue + " gold" + (why ? ": " + why : "") + ".", { m: monster, gold: Number(data2.goldValue) });
         sold++;
         gold += Number(data2.goldValue);
       }
     } finally {
       count.sold += sold;
       count.gold += gold;
-      if (sold) log("Vendeu " + sold + " criatura(s) por " + gold + " gold.", "good");
+      if (sold > 1) log("Vendeu " + sold + " criaturas por " + gold + " gold no total.", "good");
     }
     return sold;
   }
@@ -1511,12 +1579,13 @@
     return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && plans.get(m.gameId)?.m.id !== m.id).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
   }
   async function squeeze(id, mine) {
-    const m = roomPlan().find((x) => x.m.id === id && x.action === "espremer")?.m;
-    if (!m) return false;
+    const found = roomPlan().find((x) => x.m.id === id && x.action === "espremer");
+    if (!found) return false;
+    const { m, why } = found;
     const reply = await api("inventory.monsterSqueezer", [id], mine);
     if (!(Number(reply.dustDiff) > 0)) throw new Halt("Resposta inesperada do Espremedor. Recarregue o jogo para conferir.");
     updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(reply.dustDiff), monsters: prev.monsters.filter((x) => x.id !== id), questLog: { ...prev.questLog, ...reply.questLogDiff } }));
-    log("Espremeu " + speciesName(m) + " " + genesOf(m) + "%: +" + reply.dustDiff + " de poeira.", "good");
+    act("espremida", "Espremeu " + creatureText(m) + " por " + reply.dustDiff + " de poeira: abrir vaga, " + why + ".", { m });
     return true;
   }
   async function makeRoom(target, mine, limit = 1e3) {
@@ -1524,7 +1593,7 @@
     while (slotsFree() !== null && slotsFree() < target && out < limit) {
       const [next] = roomPlan();
       if (!next) break;
-      const done = next.action === "espremer" ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101);
+      const done = next.action === "espremer" ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101, "abrir vaga, " + next.why);
       if (!done) break;
       if (next.action === "espremer") count.sold++;
       out++;
@@ -1548,6 +1617,7 @@
       init_dados_stats();
       init_evolucao();
       init_venda();
+      init_batalhas();
       init_config();
       init_erros();
       init_estado();
@@ -1667,9 +1737,9 @@
       }
       const boosted = room.id === boostedId;
       const all = [...pool, ...room.extraMonsterDrops || []];
-      const same = all.filter((v) => v.gameId === gameId);
-      if (!same.length) continue;
-      const chance = rate * same.reduce((sum, v) => sum + (rarity === null ? 1 : geneOdds(v.level || 0, boosted)[rarity]), 0) / all.length;
+      const same2 = all.filter((v) => v.gameId === gameId);
+      if (!same2.length) continue;
+      const chance = rate * same2.reduce((sum, v) => sum + (rarity === null ? 1 : geneOdds(v.level || 0, boosted)[rarity]), 0) / all.length;
       if (chance > 0) spots.push({ room, open: open.has(room.id), boosted, chance, perStamina: chance / room.staminaCost });
     }
     return spots.sort((a, b) => Number(b.open) - Number(a.open) || b.perStamina - a.perStamina);
@@ -1971,10 +2041,10 @@
     if (!rooms.length) throw new Stuck("Nenhum mapa aberto dá " + name + "." + lockedText(plan));
     const learners = new Map(forExp ? [] : masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
     let closest = null;
-    for (const [i, { room, same }] of rooms.entries()) {
+    for (const [i, { room, same: same2 }] of rooms.entries()) {
       estado.doing = "treino: testando " + roomName(room.id);
       status("Testando " + roomName(room.id) + " (" + (i + 1) + " de " + rooms.length + ")...");
-      const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same || !forExp ? 1 : 4)));
+      const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same2 || !forExp ? 1 : 4)));
       if (!forExp && learners.size) {
         const group = await searchTeams(room.id, "velocidade", () => {
         }, mine, { seconds: Math.max(1, Math.round(seconds / 3)), quick: true, learners });
@@ -2239,18 +2309,18 @@
           put(await api("inventory.levelUpAtDaycare", { slotId: id }, mine));
           const now = player().monsters.find((x) => x.id === c.m.id);
           const level2 = globalThis.state.utils.expToCurrentLevel(now.exp);
-          log("Creche: " + speciesName(c.m) + " subiu para o nível " + level2 + (level2 >= c.cap ? ", o máximo do tier." : "."), "good");
+          act("creche", "Creche: " + speciesName(c.m) + " subiu para o nível " + level2 + (level2 >= c.cap ? ", o máximo do tier." : "."), { m: now });
         } else if (c.full && cfg.careSwap && careNext()) {
           put(await api("inventory.removeFromDaycare", { slotId: id }, mine));
           const x = planOf(c.m.id);
-          log("Creche: " + speciesName(c.m) + " saiu no nível máximo (" + c.cap + ")." + (x ? " " + (x.ready ? "PRONTA para o tier " + (x.tier + 1) + "." : "Agora " + missingText(x) + ".") : ""), "good");
+          act("creche", "Creche: " + speciesName(c.m) + " saiu no nível máximo (" + c.cap + ")." + (x ? " " + (x.ready ? "PRONTA para o tier " + (x.tier + 1) + "." : "Agora " + missingText(x) + ".") : ""), { m: c.m });
         }
       }
       if (slotNow() && slotNow().monsterId == null && cfg.careSwap) {
         const next = careNext();
         if (!next) continue;
         put(await api("inventory.addToDaycare", { slotId: id, monsterId: next.id }, mine));
-        log("Creche: " + speciesName(next) + " entrou para treinar.", "good");
+        act("creche", "Creche: " + speciesName(next) + " tier " + (next.tier ?? 0) + " entrou para treinar.", { m: next });
       }
     }
   }
@@ -2267,9 +2337,9 @@
       init_erros();
       init_motor();
       init_times();
+      init_batalhas();
       init_config();
       init_jogo();
-      init_registro();
       init_servidor();
       init_tarefas();
       init_grupo();
@@ -2305,7 +2375,7 @@
         }
       } finally {
         count.fused += done;
-        if (done) log("Juntou " + done * FUSE_RATIO[tier] + " " + SCROLL_NAMES[tier] + " em " + done + " " + SCROLL_NAMES[tier + 1] + ".", "good");
+        if (done) act("juntou", "Juntou " + done * FUSE_RATIO[tier] + " pergaminhos " + SCROLL_NAMES[tier] + " em " + done + " " + SCROLL_NAMES[tier + 1] + ". Agora tem " + stock("summonScroll" + (tier + 1)) + ".");
       }
     }
   }
@@ -2320,8 +2390,7 @@
     });
     count.scrolls++;
     if (!monster) throw new Halt("Resposta inesperada do pergaminho. Recarregue o jogo.");
-    noteEvent("pergaminho", monster);
-    log(label + ": " + speciesName(monster) + " " + (genesOf(monster) ?? "?") + "%" + (monster.shiny ? " SHINY!" : ""), monster.shiny ? "good" : "");
+    act("pergaminho", label + " virou " + creatureText(monster) + ".", { m: monster, level: monster.shiny ? "good" : "" });
     return monster;
   }
   async function useScrolls(mine) {
@@ -2332,7 +2401,7 @@
         log("Acabaram os pergaminhos " + SCROLL_NAMES[tier] + ".", "warn");
         return;
       }
-      const monster = await summon(tier, "Pergaminho " + (i + 1) + "/" + cfg.scrollCount, mine);
+      const monster = await summon(tier, "Pergaminho " + SCROLL_NAMES[tier] + " " + (i + 1) + "/" + cfg.scrollCount, mine);
       if (monster.shiny) {
         log("Shiny encontrado. Parei de usar pergaminhos.", "good");
         return;
@@ -2353,7 +2422,7 @@
     while (shinyScrolls()) {
       if (used >= cfg.shinyMax) return log("Limite de " + cfg.shinyMax + " pergaminhos atingido, sem shiny.", "warn");
       used++;
-      const monster = await summon(SHINY_TIER, SCROLL_NAMES[SHINY_TIER] + " (" + used + "º)", mine);
+      const monster = await summon(SHINY_TIER, "Pergaminho " + SCROLL_NAMES[SHINY_TIER] + " (" + used + "º)", mine);
       if (monster.shiny) return log("SHINY ENCONTRADO: " + speciesName(monster) + ", no " + used + "º pergaminho!", "good");
     }
     log("Acabaram os Exceptional: " + used + " usado(s), sem shiny desta vez.", "warn");
@@ -2394,6 +2463,14 @@
       if (reply.nextEquip?.id) next.equips = [...prev.equips, reply.nextEquip];
       return extra ? extra(next) : next;
     });
+  }
+  function gains(reply) {
+    return [
+      ...[["goldDiff", "gold"], ["dustDiff", "de poeira"], ["shardsDiff", "fragmentos"], ["expDiff", "de experiência"], ["xmasTokensDiff", "tokens de Natal"], ["monsterContainerTierGoldDiff", "melhoria(s) de vagas"]].filter(([k]) => Number(reply[k]) > 0).map(([k, name]) => "+" + reply[k] + " " + name),
+      ...Object.entries(reply.inventoryDiff || {}).filter(([, n]) => Number(n) > 0).map(([key, n]) => stockText(key, n)),
+      ...[...reply.addedMonsters || [], ...reply.gazers || []].map(creatureText),
+      ...reply.nextEquip?.id ? [itemName(reply.nextEquip)] : []
+    ].join(", ");
   }
   var plus, quests, setQuest;
   var init_conta = __esm({
@@ -2474,6 +2551,7 @@
       const { xmas } = next.questLog;
       return { ...next, questLog: { ...next.questLog, task: reply.task, ...xmas && reply.xmasTokensDiff && { xmas: { ...xmas, tokens: xmas.tokens + reply.xmasTokensDiff } } } };
     });
+    return reply;
   }
   async function huntTask(status, mine) {
     const task = taskState();
@@ -2482,8 +2560,8 @@
     if (!spot) throw new Halt("Nenhum mapa aberto tem " + task.name + ".");
     const done = () => taskState()?.done !== false;
     if (!done()) await fightUntil({ room: spot.room, done, what: "task de " + task.name, status, mine });
-    await finishTask(mine);
-    log("Task de " + task.name + " entregue em " + roomName(spot.room.id) + "!", "good");
+    const got = gains(await finishTask(mine));
+    act("recompensa", "Task de " + task.name + " entregue em " + roomName(spot.room.id) + "!" + (got ? " Ganhou " + got + "." : ""));
     if (taskState()?.canStart) await newTask(mine);
   }
   var killsFor;
@@ -2491,6 +2569,7 @@
     "mod/src/roteiro/caca.js"() {
       init_farmar();
       init_erros();
+      init_batalhas();
       init_jogo();
       init_registro();
       init_servidor();
@@ -2504,6 +2583,7 @@
     const reply = await api("account.redeemPlayerLevelReward", void 0, mine);
     if (reply.nextLastLevelReward == null) throw new Halt("Resposta inesperada. Recarregue o jogo.");
     receive(reply, (next) => ({ ...next, lastLevelReward: reply.nextLastLevelReward, nextLevelReward: reply.nextLevelReward }));
+    return reply;
   }
   async function seashell(mine) {
     const reply = await api("quest.seashell", void 0, mine);
@@ -2512,11 +2592,13 @@
       const task = reply.taskState ?? (reply.marksDiff && next.questLog.task ? { ...next.questLog.task, points: next.questLog.task.points + reply.marksDiff } : next.questLog.task);
       return { ...next, questLog: { ...next.questLog, seashell: reply.nextState, task } };
     });
+    return reply;
   }
   async function story(name, mine) {
     const reply = await api("quest." + name, void 0, mine);
     if (!reply.nextState) throw new Halt("Resposta inesperada. Recarregue o jogo.");
     receive(reply, setQuest(name, reply.nextState));
+    return reply;
   }
   async function bank(mine) {
     const amount = quests().xmas.tokensBank;
@@ -2529,6 +2611,7 @@
       ...setQuest("xmas", { ...next.questLog.xmas, [flag2]: true, tokens: next.questLog.xmas.tokens + (Number(reply.xmasTokensDiff) || 0) })(next),
       monsterContainerTierGold: (next.monsterContainerTierGold || 0) + (Number(reply.monsterContainerTierGoldDiff) || 0)
     }));
+    return reply;
   }
   function readyRewards() {
     const p = player();
@@ -2553,8 +2636,8 @@
       const [next] = readyRewards();
       if (!next) return;
       try {
-        await next.run(mine);
-        log("Pegou: " + next.name + ".", "good");
+        const got = gains(await next.run(mine) || {});
+        act("recompensa", "Pegou: " + next.name + (got ? " (" + got + ")" : "") + ".");
       } catch (error) {
         if (!error.recusado) throw error;
         refused.set(next.name, Date.now() + 36e5);
@@ -2566,6 +2649,7 @@
   var init_recompensas = __esm({
     "mod/src/roteiro/recompensas.js"() {
       init_erros();
+      init_batalhas();
       init_jogo();
       init_registro();
       init_servidor();
@@ -2649,9 +2733,9 @@
       const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
       if (!ids.length && cfg.sellMastered && mastered.size) {
         const extra = sellable(fresh, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))).map((m) => String(m.id));
-        if (extra.length) return autoTask("sell", (mine) => sellCreatures(extra, left, mine, 101));
+        if (extra.length) return autoTask("sell", (mine) => sellCreatures(extra, left, mine, 101, "a espécie já está no tier 4"));
       }
-      if (ids.length) return autoTask("sell", (mine) => sellCreatures(ids, left, mine));
+      if (ids.length) return autoTask("sell", (mine) => sellCreatures(ids, left, mine, void 0, "genes abaixo de " + cfg.sellBelow + "% e sem uso como cópia"));
     }
   }
   function stopAll(reason) {
@@ -2780,6 +2864,7 @@
     bar.append(make("i"), make("b", "", title2));
     const roll = make("button", "", "", () => setRolled(!win.classList.contains("rolled")));
     const setRolled = (on) => {
+      const bottom = win.offsetTop + win.offsetHeight;
       win.classList.toggle("rolled", on);
       roll.textContent = on ? "+" : "–";
       roll.setAttribute("aria-label", on ? "Abrir" : "Recolher");
@@ -2787,7 +2872,7 @@
         cfg.rolled = Number(on);
         saveConfig();
       }
-      if (win.isConnected) place(win, win.offsetLeft, win.offsetTop);
+      if (win.isConnected) place(win, win.offsetLeft, small() && key === "main" ? bottom - win.offsetHeight : win.offsetTop);
     };
     bar.append(roll, close);
     bar.addEventListener("dblclick", (e) => {
@@ -2856,7 +2941,7 @@
       body.append(end);
     });
   }
-  var host, root, ico, face, windows, front;
+  var host, root, ico, face, small, windows, front;
   var init_base = __esm({
     "mod/src/janelas/base.js"() {
       init_estado();
@@ -2869,6 +2954,7 @@
       for (const type of ["keydown", "keyup", "keypress"]) host.addEventListener(type, (e) => e.stopPropagation());
       ico = (name) => image("/assets/icons/" + name + ".png", "ico");
       face = (gameId, genes, shiny) => image("/assets/portraits/" + gameId + (shiny ? "-shiny" : "") + ".png", "face r" + rarityOf(genes || 0));
+      small = () => matchMedia("(max-width: 640px)").matches;
       windows = {};
       front = 0;
     }
@@ -2957,7 +3043,30 @@
   .result { width: 400px; margin-bottom: 7px; padding: 6px 8px; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; font-size: 12px; } .result.good { background: #e4f5de; border-color: #2c7a1c; } .result.bad { background: #fbe3df; border-color: #b01005; }
   .list.rolls { width: 400px; height: 74px; }
   .end { display: flex; justify-content: flex-end; gap: 6px; }
-  button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }`;
+  button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }
+  .tool small { display: none; }
+  .list .row { position: sticky; top: -4px; margin: -4px -4px 4px; padding: 5px; background: #e2dfd9; } .list .row .head { font-weight: bold; }
+  @media (max-width: 640px) {
+    * { font-size: 13px; }
+    .win { left: 0 !important; width: 100% !important; min-width: 0; border-width: 1px 0; border-radius: 0; box-shadow: 0 0 8px 2px #0008; }
+    .win:not(:has(.strip)) { top: 0 !important; }
+    .bar { height: 40px; border-radius: 0; } .bar b { font-size: 15px; } .bar button { width: 40px; height: 32px; font-size: 18px; } .bar button + button { margin-left: 6px; }
+    .menu > button { flex: 1; padding: 10px 4px; } .drop { min-width: 230px; max-height: 80vh; overflow: auto; } .drop button { padding: 10px 8px 10px 4px; }
+    .main { flex-wrap: wrap; } .big { flex: 1 0 40%; height: 42px; font-size: 14px; }
+    .tools { flex-direction: column; gap: 11px; padding-top: 11px; } .group { flex-wrap: wrap; padding: 10px 4px 4px; gap: 4px; }
+    .tool { flex: 1 0 21%; flex-direction: column; gap: 2px; width: auto; height: 44px; } .tool small { display: block; font-size: 11px; }
+    .btn { min-height: 38px; padding: 6px 12px; } .stop { min-width: 84px; justify-content: center; } .strip div { white-space: normal; max-height: 34px; }
+    .gauges { flex-wrap: wrap; gap: 4px 12px; } .log { height: 130px; font-size: 12px; } .log div, .log time { font-size: 12px; }
+    .body { max-width: none; max-height: calc(100vh - 42px); max-height: calc(100dvh - 42px); } .body p { max-width: none; }
+    .list, .list.wide, .list.steps, .list.rolls, .genes, .dice, .result, .opts section { width: 100%; } .teams { min-width: 0; }
+    .list:not(.log):not(.rolls) { height: auto; max-height: 52vh; min-height: 90px; } .line { padding: 3px 0; }
+    input, select, input.text { min-height: 36px; font-size: 16px; } input { width: 84px; } input[type=checkbox] { width: 22px; min-height: 22px; height: 22px; } select, select.pick { max-width: 100%; }
+    .tabs { flex-wrap: wrap; } .tabs button { flex: 1; justify-content: center; padding: 9px 6px; }
+    .opts { flex-direction: column; min-height: 0; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow: auto; } .opts nav { flex: none; flex-flow: row wrap; border: 0; border-bottom: 1px solid #b5b1a9; } .opts nav button { padding: 9px 8px; }
+    .end, .foot { flex-wrap: wrap; } .cards { grid-template-columns: 1fr; } .gene { grid-template-columns: 18px 74px 1fr 20px 20px 64px; gap: 4px; padding: 9px 5px; }
+    .step { flex-wrap: wrap; } .step > div { flex: 1 0 70%; } .step .btn { margin-left: auto; } .sum { grid-template-columns: 1fr 1fr; }
+    .bars div { grid-template-columns: 62px 1fr; } .bars div > span:last-child { grid-column: 1 / -1; } .row { flex-wrap: wrap; } .opts .row { flex-wrap: nowrap; } .near { padding: 8px 4px; }
+  }`;
     }
   });
 
@@ -3986,6 +4095,7 @@
   // mod/src/janelas/historico.js
   function openData(first = "mapas") {
     let current = first;
+    let kind = "";
     const win = openPanel("data", "Dados", (body) => {
       const sum = make("div", "sum");
       const list = make("div", "list wide");
@@ -4008,7 +4118,7 @@
         const top = list.scrollTop;
         list.replaceChildren(...all.length || current === "historico" ? views[current](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
         list.scrollTop = top;
-        note.textContent = { mapas: "Ordenado por XP por stamina. A XP é por criatura do time.", genes: "O esperado vem da regra de genes do jogo para os mapas onde você lutou.", historico: "Tudo o que o bot vendeu ou consumiu e o que saiu dos pergaminhos." }[current];
+        note.textContent = { mapas: "Ordenado por XP por stamina. A XP é por criatura do time.", genes: "O esperado vem da regra de genes do jogo para os mapas onde você lutou.", historico: "Tudo o que o bot gastou, vendeu, consumiu ou ganhou neste aparelho." }[current];
       };
       const views = {
         mapas: () => {
@@ -4058,12 +4168,29 @@
           })];
         },
         historico: () => {
-          const lines = [...data.eventos].reverse().slice(0, 200).map((e) => {
+          const today = data.eventos.filter((e) => new Date(e.t).toDateString() === (/* @__PURE__ */ new Date()).toDateString());
+          const sold = today.filter((e) => e.tipo === "venda");
+          const gold = sold.reduce((n, e) => n + (e.o || 0), 0);
+          const pick = make("select");
+          pick.setAttribute("aria-label", "O que mostrar");
+          for (const [key, name] of [["", "Tudo"], ...KINDS]) {
+            const o = make("option", "", name);
+            o.value = key;
+            pick.append(o);
+          }
+          pick.value = kind;
+          pick.addEventListener("change", () => {
+            kind = pick.value;
+            draw();
+          });
+          const head = make("div", "row");
+          head.append(make("b", "head", "Hoje: " + sold.length + " vendida(s)" + (gold ? " por " + big(gold) + " gold" : "") + ", " + today.filter((e) => e.tipo === "consumo").length + " consumida(s)"), pick);
+          const lines = data.eventos.filter((e) => !kind || e.tipo === kind).reverse().slice(0, 300).map((e) => {
             const line = make("div", "line");
-            line.append(face(e.g, e.q, e.s), when(e.t) + " " + EVENT_NAMES[e.tipo] + ": " + speciesName({ gameId: e.g }) + (e.n ? " nv " + e.n : "") + " " + (e.q ?? "?") + "%" + (e.s ? " SHINY" : ""));
+            line.append(e.g ? face(e.g, e.q, e.s) : ico(KINDS.find(([k]) => k === e.tipo)?.[2] ?? "info"), when(e.t) + " " + eventText(e));
             return line;
           });
-          return lines.length ? lines : [make("div", "off", "Nada vendido nem consumido ainda.")];
+          return [head, ...lines.length ? lines : [make("div", "off", "Nada disso ainda.")]];
         }
       };
       const nav = tabs([["mapas", "map", "Mapas"], ["genes", "grade", "Genes"], ["historico", "hourglass", "Histórico"]], (key) => {
@@ -4078,7 +4205,7 @@
     });
     win.redraw = win.querySelector(".body").draw;
   }
-  var EVENT_NAMES, averages;
+  var KINDS, OLD_NAMES, eventText, averages;
   var init_historico = __esm({
     "mod/src/janelas/historico.js"() {
       init_batalhas();
@@ -4089,7 +4216,23 @@
       init_constantes();
       init_formato();
       init_jogo();
-      EVENT_NAMES = { venda: "vendida", consumo: "consumida", pergaminho: "pergaminho" };
+      KINDS = [
+        ["venda", "Vendas", "goldpile"],
+        ["espremida", "Espremidas", "goldpile"],
+        ["consumo", "Consumidas no tier", "up"],
+        ["tier", "Subidas de tier", "up"],
+        ["dado", "Dados", "mini-dicemanipulator"],
+        ["pergaminho", "Pergaminhos abertos", "summonscroll5"],
+        ["juntou", "Pergaminhos juntados", "summonscroll3"],
+        ["poção", "Poções", "stamina3"],
+        ["creche", "Creche", "daycare"],
+        ["item", "Itens", "equips"],
+        ["runa", "Runas e pedras", "star-tier-awaken"],
+        ["compra", "Loja", "goldpile"],
+        ["recompensa", "Recompensas", "quest"]
+      ];
+      OLD_NAMES = { venda: "Vendeu", consumo: "Consumiu", pergaminho: "Pergaminho virou" };
+      eventText = (e) => e.x ?? OLD_NAMES[e.tipo] + " " + speciesName({ gameId: e.g }) + (e.n ? " nv " + e.n : "") + " " + (e.q ?? "?") + "%" + (e.s ? " SHINY" : "");
       averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
     }
   });
@@ -4335,7 +4478,7 @@
       localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
     } catch (_) {
     }
-    log("Item melhorado: " + itemName(next) + "!", "good");
+    act("item", "Item melhorado: 2x " + itemName(a) + " viraram " + itemName(next) + " por " + -reply.dustDiff + " de poeira.");
   }
   async function farmItem(gameId, status, mine) {
     const count2 = () => player().equips.filter((e) => e.gameId === gameId).length;
@@ -4353,18 +4496,19 @@
     const free = p.equips.filter((e) => !used.has(String(e.id)));
     return free.filter((e) => {
       if (!(e.tier <= 2) || /santa hat/i.test(itemName(e))) return false;
-      const same = p.equips.filter((x) => x.gameId === e.gameId && x.id !== e.id);
-      if (same.some((x) => used.has(String(x.id)) && x.tier === e.tier)) return false;
-      return same.some((x) => x.tier > e.tier || x.tier === e.tier && String(x.id) > String(e.id));
+      const same2 = p.equips.filter((x) => x.gameId === e.gameId && x.id !== e.id);
+      if (same2.some((x) => used.has(String(x.id)) && x.tier === e.tier)) return false;
+      return same2.some((x) => x.tier > e.tier || x.tier === e.tier && String(x.id) > String(e.id));
     });
   }
   async function disenchant(ids, mine) {
     const spare = new Set(spareEquips().map((e) => e.id));
     if (!ids.length || ids.some((id) => !spare.has(id))) throw new Halt("Seus itens mudaram. Abra o roteiro de novo.");
+    const names = player().equips.filter((e) => ids.includes(e.id)).map(itemName).join(", ");
     const { dustDiff } = await api("game.equipsToDust", ids, mine);
     if (!Number.isFinite(Number(dustDiff))) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
     updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(dustDiff), equips: prev.equips.filter((e) => !ids.includes(e.id)) }));
-    log("Desencantou " + ids.length + " item(ns): +" + dustDiff + " de poeira.", "good");
+    act("item", "Desencantou " + ids.length + " item(ns) por " + dustDiff + " de poeira: " + names + ".");
   }
   var forgeCost, dustOf;
   var init_itens = __esm({
@@ -4373,6 +4517,7 @@
       init_farmar();
       init_motor();
       init_times();
+      init_batalhas();
       init_estado();
       init_jogo();
       init_registro();
@@ -4961,7 +5106,7 @@
         }
       }
     } finally {
-      if (used) log(speciesName(target()) + " subiu para " + genesOf(target()) + "% de genes com " + used + " runa(s).", "good");
+      if (used) act("runa", speciesName(target()) + " subiu para " + genesOf(target()) + "% de genes com " + used + " runa(s).", { m: target() });
     }
   }
   function stonesFor(id) {
@@ -4987,7 +5132,7 @@
       updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, exp: m.exp + Number(reply.addedExp) } : m) }));
     }
     const plan = planOf(id);
-    log(first.amount + " pedra(s) do saber em " + speciesName(plan.m) + ": nível " + plan.level + " de " + plan.cap + ".", "good");
+    act("runa", first.amount + " pedra(s) do saber em " + speciesName(plan.m) + ": nível " + plan.level + " de " + plan.cap + ".", { m: plan.m });
   }
   async function useAvarice(mine) {
     let gold = 0;
@@ -4997,7 +5142,7 @@
       receive(reply);
       gold += Number(reply.goldDiff);
     }
-    log("Runas Avarentas viraram " + gold + " de gold.", "good");
+    act("runa", "Runas Avarentas viraram " + gold + " de gold.");
   }
   async function useBlank(mine) {
     if (!stock("runeBlank")) throw new Halt("Você não tem runa em branco.");
@@ -5005,15 +5150,15 @@
     const reply = await api("inventory.useBlankRune", void 0, mine);
     if (!reply.rune) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
     receive(reply);
-    log("A runa em branco virou: " + reply.rune.replace("rune", "runa ") + ".", "good");
+    act("runa", "A runa em branco virou " + (RUNE_NAMES[reply.rune] ?? reply.rune) + " e custou " + BLANK_GOLD + " de gold.");
   }
   var GENE_RUNES, STONES, RUNE_COST, XP_PER_STAMINA2, COPY_COST, PATH_BONUS, isGazer, sealedFor, usableRunes, BLANK_GOLD;
   var init_despertar = __esm({
     "mod/src/roteiro/despertar.js"() {
       init_erros();
+      init_batalhas();
       init_constantes();
       init_jogo();
-      init_registro();
       init_servidor();
       init_maestria();
       init_conta();
@@ -5041,14 +5186,14 @@
       const next = item.gain({ ...prev, gold: (prev.gold || 0) + Number(reply.goldDiff), questLog: { ...prev.questLog, ...reply.questLogDiff } }, reply);
       return reply.nextStaminaWillBeFullAt ? { ...next, staminaWillBeFullAt: reply.nextStaminaWillBeFullAt, staminaExcessMs: (prev.staminaExcessMs || 0) + (Number(reply.staminaExcessMsDiff) || 0) } : next;
     });
-    log("Comprou " + item.name + " por " + -reply.goldDiff + " de gold.", "good");
+    act("compra", "Comprou " + item.name + " por " + -reply.goldDiff + " de gold.");
   }
   var flag, flagB, quest, UPGRADES, missingUpgrades;
   var init_loja = __esm({
     "mod/src/roteiro/loja.js"() {
       init_erros();
+      init_batalhas();
       init_jogo();
-      init_registro();
       init_servidor();
       init_conta();
       flag = (name) => ({ have: () => hasFlag(name), gain: (next) => ({ ...next, flags: withFlag(next.flags, name) }) });
@@ -5281,9 +5426,9 @@
         if (windows.plan) openPlan();
       };
       for (const s of steps) {
-        let act = null;
-        if (s.open) act = button("btn", null, "Abrir", OPEN[s.open]);
-        if (s.action) act = button("btn", null, s.action.label, () => {
+        let act2 = null;
+        if (s.open) act2 = button("btn", null, "Abrir", OPEN[s.open]);
+        if (s.action) act2 = button("btn", null, s.action.label, () => {
           const { long, run: run2, text, lines } = s.action;
           const start = () => (long ? runTask(s.title, (mine) => run2(mine, (t) => {
             status.textContent = t;
@@ -5291,7 +5436,7 @@
           if (text) confirmAction(s.title, text, lines, s.action.label, start);
           else start();
         });
-        box.append(card(s.icon, s.title, s.why, act));
+        box.append(card(s.icon, s.title, s.why, act2));
       }
       if (!steps.length) box.append(make("div", "off", "Tudo em dia."));
       const end = make("div", "end");
@@ -5423,9 +5568,9 @@
     place(drop, left, top);
   }
   function toggleMenu(name, button2) {
-    const same = estado.openMenu === name;
+    const same2 = estado.openMenu === name;
     closeMenu();
-    if (same) return;
+    if (same2) return;
     estado.openMenu = name;
     button2.classList.add("open");
     const r = button2.getBoundingClientRect();
@@ -5442,7 +5587,7 @@
       menu.append(entry);
     }
     const tools = make("div", "tools");
-    const tool = (icon, name, action, autoKey) => {
+    const tool = (icon, name, action, autoKey, short = name) => {
       const node = make("button", "tool", null, () => {
         closeMenu();
         action();
@@ -5450,10 +5595,10 @@
       node.title = name;
       node.setAttribute("aria-label", name);
       if (autoKey) node.dataset.auto = autoKey;
-      node.append(ico(icon));
+      node.append(ico(icon), make("small", "", short));
       return node;
     };
-    const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + " (liga e desliga)", () => setAuto(key, !auto[key]), key);
+    const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + " (liga e desliga)", () => setAuto(key, !auto[key]), key, SHORT[key]);
     const group = (label, ...nodes) => {
       const g = make("div", "group");
       g.append(make("span", "", label), ...nodes);
@@ -5461,9 +5606,9 @@
     };
     tools.append(
       group("Automáticos", toggle("stamina3", "potion"), toggle("summonscroll3", "fuse"), toggle("summonscroll5", "open"), toggle("goldpile", "sell"), toggle("daycare", "care"), toggle("up", "evolve"), toggle("quest", "quest")),
-      group("Caça", tool("boosted-map", "Farmar o boosted", farmBoosted), tool("map", "Zerar fases", askClear), tool("creature", "Treinar em grupo", openGroup), tool("star-tier-4", "Melhores criaturas", openRanking)),
-      group("Coleção", tool("mini-dicemanipulator", "Rodar stats (dados)", () => openDice()), tool("equips", "Melhorar itens", openItems), tool("shiny-star", "Caça a shiny", openShiny)),
-      group("Bot", tool("graph", "Dados", () => openData()), tool("upgrades", "Configurações", () => openSettings()))
+      group("Caça", tool("boosted-map", "Farmar o boosted", farmBoosted, void 0, "Boosted"), tool("map", "Zerar fases", askClear), tool("creature", "Treinar em grupo", openGroup, void 0, "Em grupo"), tool("star-tier-4", "Melhores criaturas", openRanking, void 0, "Melhores")),
+      group("Coleção", tool("mini-dicemanipulator", "Rodar stats (dados)", () => openDice(), void 0, "Dados"), tool("equips", "Melhorar itens", openItems, void 0, "Itens"), tool("shiny-star", "Caça a shiny", openShiny, void 0, "Shiny")),
+      group("Bot", tool("graph", "Dados", () => openData(), void 0, "Histórico"), tool("upgrades", "Configurações", () => openSettings(), void 0, "Ajustes"))
     );
     const main = make("div", "main");
     const big2 = (className, icon, label, action) => {
@@ -5542,7 +5687,7 @@
       "Vendidas: " + count.sold + " por " + count.gold + " gold"
     ]).map((t) => make("div", "", t)));
   }
-  var MENUS;
+  var MENUS, SHORT;
   var init_principal = __esm({
     "mod/src/janelas/principal.js"() {
       init_automaticos();
@@ -5630,6 +5775,7 @@
           }), void 0, "info"]
         ]
       };
+      SHORT = { potion: "Poção", fuse: "Juntar", open: "Abrir", sell: "Venda", care: "Creche", evolve: "Evolução", quest: "Quests" };
     }
   });
 

@@ -3,6 +3,7 @@ import { Halt } from '../nucleo/erros.js';
 import { fightUntil } from '../batalha/farmar.js';
 import { engine } from '../batalha/motor.js';
 import { FINAL_SEEDS, TEAMS_KEY, loadTeams, randomSeed } from '../batalha/times.js';
+import { act } from '../historico/batalhas.js';
 import { estado } from '../nucleo/estado.js';
 import { contextOf, hasFlag, itemName, openRooms, player, roomName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
@@ -100,7 +101,7 @@ export async function forge(idA, idB, mine) {
     for (const list of Object.values(teams)) for (const team of list) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
     localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
   } catch (_) { /* só não lembra */ }
-  log('Item melhorado: ' + itemName(next) + '!', 'good');
+  act('item', 'Item melhorado: 2x ' + itemName(a) + ' viraram ' + itemName(next) + ' por ' + -reply.dustDiff + ' de poeira.');
 }
 
 // Luta no mapa que dá o item até cair um.
@@ -135,8 +136,9 @@ export function spareEquips() {
 export async function disenchant(ids, mine) {
   const spare = new Set(spareEquips().map((e) => e.id));
   if (!ids.length || ids.some((id) => !spare.has(id))) throw new Halt('Seus itens mudaram. Abra o roteiro de novo.');
+  const names = player().equips.filter((e) => ids.includes(e.id)).map(itemName).join(', ');
   const { dustDiff } = await api('game.equipsToDust', ids, mine);
   if (!Number.isFinite(Number(dustDiff))) throw new Halt('Resposta inesperada. Recarregue o jogo para conferir.');
   updatePlayer((prev) => ({ ...prev, dust: (prev.dust || 0) + Number(dustDiff), equips: prev.equips.filter((e) => !ids.includes(e.id)) }));
-  log('Desencantou ' + ids.length + ' item(ns): +' + dustDiff + ' de poeira.', 'good');
+  act('item', 'Desencantou ' + ids.length + ' item(ns) por ' + dustDiff + ' de poeira: ' + names + '.');
 }

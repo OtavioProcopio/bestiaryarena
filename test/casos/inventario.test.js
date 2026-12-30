@@ -16,7 +16,7 @@ test('venda: respeita o limite de genes e a lista "nunca vender"', {}, async (h)
 test('venda automática só mexe em criaturas novas', {}, async (h) => {
   await h.menu('Options', 'Venda automática'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
   await h.page.evaluate(() => { game.ctx.player.monsters.push(mon('nova', 1, 1), mon('novaboa', 1, 15)); });
-  await h.says('Vendeu 1'); await h.page.waitForTimeout(2500); assert.deepEqual(await h.calls(), [['game.sellMonster', 'nova']]);
+  await h.says('Vendeu '); await h.page.waitForTimeout(2500); assert.deepEqual(await h.calls(), [['game.sellMonster', 'nova']]);
 });
 test('venda automática bloqueada sem dados da creche', { player: { daycareSlots: undefined } }, async (h) => {
   await h.menu('Options', 'Venda automática'); await h.says('conferir a creche');
@@ -120,7 +120,7 @@ test('venda automática: espécie no tier 4 vende as novas; nas outras, guarda a
 }, { sellBelow: 60, protectGenes: 90 });
 test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: { summonScroll4: 1, summonScroll5: 2 } } }, async (h) => {
   await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 37) m.push(mon('x' + m.length, 2, 10)); });
-  await h.menu('Options', 'Abrir pergaminhos (Exceptional)'); await h.says('Pergaminho Exceptional: Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);
+  await h.menu('Options', 'Abrir pergaminhos (Exceptional)'); await h.says('Pergaminho Exceptional virou Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);
 });
 test('venda manual: lista as sobras de espécie no tier 4 e deixa as cópias úteis', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('sobra', 1, 14, { exp: 5, tier: 0 }), mon('presa', 1, 9, { exp: 5, tier: 0, locked: true }), mon('urso', 2, 15, { exp: 10, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
@@ -133,7 +133,7 @@ test('venda: espécie no tier 4 vende as amarelas que sobram, mas nunca a selada
 test('vagas: com o bestiário cheio, espreme a amarela sobrando, vende o que menos vale e para ao abrir espaço', { player: { dust: 0, monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('ratCinza', 1, 9, { exp: 5, tier: 0 }), mon('ratAmarelo', 1, 16.4, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 30, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('presa', 2, 3, { exp: 5, tier: 0, locked: true })];
     while (p.monsters.length < 40) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
-  await h.menu('Options', 'Venda automática'); await h.says('+10 de poeira', 12000); await h.page.waitForTimeout(3000);
+  await h.menu('Options', 'Venda automática'); await h.says('por 10 de poeira', 12000); await h.page.waitForTimeout(3000);
   assert.deepEqual(await h.calls(), [['game.sellMonster', 'ratCinza'], ['inventory.monsterSqueezer', ['ratAmarelo']]]);
 }, { freeSlots: 5, protectGenes: 90 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {

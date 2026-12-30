@@ -1,6 +1,6 @@
 // Leitura do estado do jogo. SUPOSIÇÃO nos comentários = vem da comunidade, não confirmado por nós.
 import { Halt } from './erros.js';
-import { GENES, STAT_NAMES } from './constantes.js';
+import { DICE_NAMES, GENES, POTION_NAMES, RARITY_NAMES, RUNE_NAMES, SCROLL_NAMES, STAT_NAMES, STOCK_NAMES } from './constantes.js';
 import { estado, run } from './estado.js';
 
 export const contextOf = (name) => {
@@ -63,6 +63,21 @@ export function speciesName(monster) {
 export const genesOf = (m) => (GENES.every((g) => Number.isFinite(m[g])) ? GENES.reduce((sum, g) => sum + m[g], 0) : null);
 
 export const rarityOf = (genes) => (genes >= 80 ? 5 : genes >= 70 ? 4 : genes >= 60 ? 3 : genes >= 50 ? 2 : genes >= 40 ? 1 : 0);
+// Uma criatura por extenso, do jeito que o log e o histórico contam: "Wolf tier 0 nv 10, genes 51% (verde)".
+export function creatureText(m) {
+  const genes = genesOf(m);
+  const color = RARITY_NAMES[rarityOf(genes)];
+  const level = globalThis.state.utils.expToCurrentLevel?.(m.exp);
+  return speciesName(m) + (m.shiny ? ' SHINY' : '') + ' tier ' + (m.tier ?? 0) + (level ? ' nv ' + level : '') + ', genes ' + (genes ?? '?') + '%' + (color ? ' (' + color + ')' : '');
+}
+// "2 poção Mini". A chave é a do inventário ("stamina1") ou a do saque da batalha ("stamina", com o tipo à parte).
+export function stockText(key, amount, type) {
+  const [, name, number] = /^(.*?)(\d*)$/.exec(key);
+  const n = Number(type ?? number) || 0;
+  const kind = { stamina: POTION_NAMES, summonScroll: SCROLL_NAMES, diceManipulator: DICE_NAMES }[name]?.[n] ?? (n && STOCK_NAMES[name] ? 'tipo ' + n : '');
+  return amount + ' ' + (STOCK_NAMES[name] ?? RUNE_NAMES[name] ?? name) + (kind ? ' ' + kind : '');
+}
+
 // Vagas do bestiário (conta do próprio jogo). null = não deu para saber.
 export function bestiary() {
   const p = player();

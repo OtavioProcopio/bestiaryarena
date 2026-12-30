@@ -1,13 +1,14 @@
 // Batalhas e eventos guardados no navegador.
 import { notify } from '../nucleo/avisos.js';
-import { RARITY_NAMES, STORE_KEY } from '../nucleo/constantes.js';
+import { STORE_KEY } from '../nucleo/constantes.js';
 import { estado } from '../nucleo/estado.js';
-import { contextOf, genesOf, itemName, rarityOf, roomName, speciesName } from '../nucleo/jogo.js';
+import { big } from '../nucleo/formato.js';
+import { contextOf, creatureText, genesOf, itemName, roomName, speciesName, stockText } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 
 const DATA_KEY = STORE_KEY + '-dados';
 const MAX_BATTLES = 2000;
-const MAX_EVENTS = 500;
+const MAX_EVENTS = 1000;
 export const data = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(DATA_KEY));
@@ -24,10 +25,12 @@ function saveData() {
     try { write(); } catch (_) { /* fica só na memória */ }
   }
 }
-// Tudo o que sai do bestiário (vendido ou consumido) e o que sai de pergaminho fica registrado.
-export function noteEvent(tipo, m) {
-  data.eventos.push({ t: Date.now(), tipo, g: m.gameId, q: genesOf(m), n: globalThis.state.utils.expToCurrentLevel?.(m.exp) ?? null, s: m.shiny ? 1 : 0 });
+// Tudo o que o bot gasta, vende, consome ou ganha passa por aqui: sai no log e fica no histórico, com as mesmas palavras.
+// m: a criatura da ação, para mostrar o retrato. gold: o que ela rendeu, para o resumo do dia.
+export function act(tipo, text, { m, gold, level = 'good' } = {}) {
+  data.eventos.push({ t: Date.now(), tipo, x: text, ...(gold && { o: gold }), ...(m && { g: m.gameId, q: genesOf(m), s: m.shiny ? 1 : 0 }) });
   saveData();
+  log(text, level);
 }
 
 export const tally = { fights: 0, wins: 0 }; // batalhas terminadas desde que o bot abriu
@@ -59,12 +62,16 @@ function commitBattle() {
     ...(screen.loot?.droppedItems?.length && { i: screen.loot.droppedItems.map((x) => [x.tooltipKey ?? '?', x.rarityLevel ?? 0, x.amount ?? 1]) })
   });
   saveData();
-  if (drop) {
-    const name = speciesName(drop);
-    if (drop.shiny) log('SHINY! Caiu ' + name + ' shiny ' + (genes ?? '?') + '% em ' + roomName(screen.roomId) + '!', 'good');
-    else if (genes >= 70) log('Caiu ' + name + ' ' + RARITY_NAMES[rarityOf(genes)] + ' (' + genes + '%).', 'good');
-  }
-  if (screen.victory && screen.equipDrop) log('Caiu item: ' + itemName(screen.equipDrop) + '.', 'good');
+  const where = roomName(screen.roomId) + (boosted ? ' (boosted)' : '');
+  if (drop?.shiny) log('SHINY! Caiu ' + speciesName(drop) + ' shiny ' + (genes ?? '?') + '% em ' + where + '!', 'good');
+  const equip = screen.victory && screen.equipDrop;
+  const got = [
+    '+' + big(screen.expReward || 0) + ' de XP', screen.loot?.goldAmount && screen.loot.goldAmount + ' gold',
+    drop && 'criatura ' + creatureText({ ...drop, ...drop.genes, tier: drop.tier ?? 0 }), equip && 'item ' + itemName(equip),
+    ...(screen.loot?.droppedItems || []).map((x) => stockText(x.tooltipKey ?? '?', x.amount ?? 1, x.rarityLevel))
+  ].filter(Boolean);
+  if (screen.victory) log('Venceu ' + where + ': ' + got.join(', ') + '.', genes >= 70 || equip ? 'good' : '');
+  else log('Perdeu em ' + where + '.', 'warn');
   if (screen.equipContainerIsFull) log('Arsenal cheio: os itens novos estão se perdendo.', 'bad');
   if (screen.monsterContainerIsFull) log('Bestiário cheio: as criaturas novas estão se perdendo. Venda ou use algumas.', 'bad');
   notify('batalha');

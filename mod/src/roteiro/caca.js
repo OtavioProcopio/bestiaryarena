@@ -1,10 +1,11 @@
 // Tasks de caça (Paw and Fur Society).
 import { fightUntil } from '../batalha/farmar.js';
 import { Halt } from '../nucleo/erros.js';
+import { act } from '../historico/batalhas.js';
 import { openRooms, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
-import { quests, receive, setQuest } from './conta.js';
+import { gains, quests, receive, setQuest } from './conta.js';
 
 // Tasks já entregues -> quantos matar. Conta do jogo.
 const killsFor = (rank) => (rank < 3 ? 20 : rank < 8 ? 30 : rank < 16 ? 40 : rank < 29 ? 50 : 60);
@@ -38,6 +39,7 @@ export async function finishTask(mine) {
     const { xmas } = next.questLog;
     return { ...next, questLog: { ...next.questLog, task: reply.task, ...(xmas && reply.xmasTokensDiff && { xmas: { ...xmas, tokens: xmas.tokens + reply.xmasTokensDiff } }) } };
   });
+  return reply;
 }
 
 export async function huntTask(status, mine) {
@@ -47,7 +49,7 @@ export async function huntTask(status, mine) {
   if (!spot) throw new Halt('Nenhum mapa aberto tem ' + task.name + '.');
   const done = () => taskState()?.done !== false;
   if (!done()) await fightUntil({ room: spot.room, done, what: 'task de ' + task.name, status, mine });
-  await finishTask(mine);
-  log('Task de ' + task.name + ' entregue em ' + roomName(spot.room.id) + '!', 'good');
+  const got = gains(await finishTask(mine));
+  act('recompensa', 'Task de ' + task.name + ' entregue em ' + roomName(spot.room.id) + '!' + (got ? ' Ganhou ' + got + '.' : ''));
   if (taskState()?.canStart) await newTask(mine);
 }

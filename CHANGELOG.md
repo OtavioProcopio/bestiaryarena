@@ -1,5 +1,11 @@
 # Versões
 
+## 0.18.0
+- Log e histórico dizem o que aconteceu com cada coisa: criatura, tier, nível, genes, valor e motivo de cada venda, o que foi consumido e para quem, cada dado, pergaminho, poção, item, runa, compra e recompensa. Cada batalha também ganha uma linha com o que caiu.
+- Dados > Histórico: filtro por tipo e resumo do dia. Guarda os últimos 1.000 registros.
+- Celular: janelas na largura da tela, botões maiores com nome, e o bot começa recolhido embaixo. Versão para gerenciador de scripts em `mod/bestiarybot-ng.user.js`, que se atualiza sozinha.
+- Conta aberta em dois aparelhos: antes de vender, consumir, rodar dados ou desmanchar, o bot relê a conta (no máximo a cada 2 minutos) e não gasta nada que tenha mudado no outro aparelho.
+
 ## 0.17.0
 - Melhores criaturas: ranking geral de força, medido no motor do jogo e igual para qualquer conta, e a sequência que rende mais na conta aberta.
 - Roteiro: o passo de evoluir segue essa sequência. Se você ainda não tem a criatura, ele manda caçar a primeira.

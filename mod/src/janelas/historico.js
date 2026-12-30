@@ -2,17 +2,23 @@
 import { data, roomStats } from '../historico/batalhas.js';
 import { geneOdds } from '../historico/chances.js';
 import { exportData } from '../historico/exportar.js';
-import { button, face, make, openPanel, tabs } from './base.js';
+import { button, face, ico, make, openPanel, tabs } from './base.js';
 import { openShiny } from './shiny.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { big, when } from '../nucleo/formato.js';
 import { rarityOf, roomName, speciesName } from '../nucleo/jogo.js';
 
-const EVENT_NAMES = { venda: 'vendida', consumo: 'consumida', pergaminho: 'pergaminho' };
+// [tipo, nome no filtro, ícone para o que não tem criatura]
+const KINDS = [['venda', 'Vendas', 'goldpile'], ['espremida', 'Espremidas', 'goldpile'], ['consumo', 'Consumidas no tier', 'up'], ['tier', 'Subidas de tier', 'up'], ['dado', 'Dados', 'mini-dicemanipulator'], ['pergaminho', 'Pergaminhos abertos', 'summonscroll5'],
+  ['juntou', 'Pergaminhos juntados', 'summonscroll3'], ['poção', 'Poções', 'stamina3'], ['creche', 'Creche', 'daycare'], ['item', 'Itens', 'equips'], ['runa', 'Runas e pedras', 'star-tier-awaken'], ['compra', 'Loja', 'goldpile'], ['recompensa', 'Recompensas', 'quest']];
+const OLD_NAMES = { venda: 'Vendeu', consumo: 'Consumiu', pergaminho: 'Pergaminho virou' };
+// Os registros antigos não guardavam o texto pronto.
+const eventText = (e) => e.x ?? OLD_NAMES[e.tipo] + ' ' + speciesName({ gameId: e.g }) + (e.n ? ' nv ' + e.n : '') + ' ' + (e.q ?? '?') + '%' + (e.s ? ' SHINY' : '');
 const averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
 
 export function openData(first = 'mapas') {
   let current = first;
+  let kind = '';
   const win = openPanel('data', 'Dados', (body) => {
     const sum = make('div', 'sum');
     const list = make('div', 'list wide');
@@ -28,7 +34,7 @@ export function openData(first = 'mapas') {
       const top = list.scrollTop;
       list.replaceChildren(...(all.length || current === 'historico' ? views[current](drops) : [make('div', 'off', 'Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.')]));
       list.scrollTop = top;
-      note.textContent = { mapas: 'Ordenado por XP por stamina. A XP é por criatura do time.', genes: 'O esperado vem da regra de genes do jogo para os mapas onde você lutou.', historico: 'Tudo o que o bot vendeu ou consumiu e o que saiu dos pergaminhos.' }[current];
+      note.textContent = { mapas: 'Ordenado por XP por stamina. A XP é por criatura do time.', genes: 'O esperado vem da regra de genes do jogo para os mapas onde você lutou.', historico: 'Tudo o que o bot gastou, vendeu, consumiu ou ganhou neste aparelho.' }[current];
     };
     const views = {
       mapas: () => {
@@ -70,12 +76,22 @@ export function openData(first = 'mapas') {
         })];
       },
       historico: () => {
-        const lines = [...data.eventos].reverse().slice(0, 200).map((e) => {
+        const today = data.eventos.filter((e) => new Date(e.t).toDateString() === new Date().toDateString());
+        const sold = today.filter((e) => e.tipo === 'venda');
+        const gold = sold.reduce((n, e) => n + (e.o || 0), 0);
+        const pick = make('select');
+        pick.setAttribute('aria-label', 'O que mostrar');
+        for (const [key, name] of [['', 'Tudo'], ...KINDS]) { const o = make('option', '', name); o.value = key; pick.append(o); }
+        pick.value = kind;
+        pick.addEventListener('change', () => { kind = pick.value; draw(); });
+        const head = make('div', 'row');
+        head.append(make('b', 'head', 'Hoje: ' + sold.length + ' vendida(s)' + (gold ? ' por ' + big(gold) + ' gold' : '') + ', ' + today.filter((e) => e.tipo === 'consumo').length + ' consumida(s)'), pick);
+        const lines = data.eventos.filter((e) => !kind || e.tipo === kind).reverse().slice(0, 300).map((e) => {
           const line = make('div', 'line');
-          line.append(face(e.g, e.q, e.s), when(e.t) + ' ' + EVENT_NAMES[e.tipo] + ': ' + speciesName({ gameId: e.g }) + (e.n ? ' nv ' + e.n : '') + ' ' + (e.q ?? '?') + '%' + (e.s ? ' SHINY' : ''));
+          line.append(e.g ? face(e.g, e.q, e.s) : ico(KINDS.find(([k]) => k === e.tipo)?.[2] ?? 'info'), when(e.t) + ' ' + eventText(e));
           return line;
         });
-        return lines.length ? lines : [make('div', 'off', 'Nada vendido nem consumido ainda.')];
+        return [head, ...(lines.length ? lines : [make('div', 'off', 'Nada disso ainda.')])];
       }
     };
     const nav = tabs([['mapas', 'map', 'Mapas'], ['genes', 'grade', 'Genes'], ['historico', 'hourglass', 'Histórico']], (key) => { current = key; draw(); });

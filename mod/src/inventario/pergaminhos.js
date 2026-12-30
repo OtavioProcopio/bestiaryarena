@@ -1,10 +1,10 @@
 // Juntar e abrir pergaminhos, e caça a shiny.
 import { Halt } from '../nucleo/erros.js';
-import { noteEvent } from '../historico/batalhas.js';
+import { act } from '../historico/batalhas.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { FUSE_RATIO, SCROLL_NAMES } from '../nucleo/constantes.js';
 import { count } from '../nucleo/estado.js';
-import { applyInventory, bestiary, genesOf, hasFlag, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
+import { applyInventory, bestiary, creatureText, hasFlag, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 
@@ -42,7 +42,7 @@ export async function fuseScrolls(mine) {
       }
     } finally {
       count.fused += done;
-      if (done) log('Juntou ' + done * FUSE_RATIO[tier] + ' ' + SCROLL_NAMES[tier] + ' em ' + done + ' ' + SCROLL_NAMES[tier + 1] + '.', 'good');
+      if (done) act('juntou', 'Juntou ' + done * FUSE_RATIO[tier] + ' pergaminhos ' + SCROLL_NAMES[tier] + ' em ' + done + ' ' + SCROLL_NAMES[tier + 1] + '. Agora tem ' + stock('summonScroll' + (tier + 1)) + '.');
     }
   }
 }
@@ -59,8 +59,7 @@ export async function summon(tier, label, mine) {
   });
   count.scrolls++;
   if (!monster) throw new Halt('Resposta inesperada do pergaminho. Recarregue o jogo.');
-  noteEvent('pergaminho', monster);
-  log(label + ': ' + speciesName(monster) + ' ' + (genesOf(monster) ?? '?') + '%' + (monster.shiny ? ' SHINY!' : ''), monster.shiny ? 'good' : '');
+  act('pergaminho', label + ' virou ' + creatureText(monster) + '.', { m: monster, level: monster.shiny ? 'good' : '' });
   return monster;
 }
 
@@ -69,7 +68,7 @@ export async function useScrolls(mine) {
   const wanted = splitNames(cfg.scrollWanted);
   for (let i = 0; i < cfg.scrollCount; i++) {
     if (!stock('summonScroll' + tier)) { log('Acabaram os pergaminhos ' + SCROLL_NAMES[tier] + '.', 'warn'); return; }
-    const monster = await summon(tier, 'Pergaminho ' + (i + 1) + '/' + cfg.scrollCount, mine);
+    const monster = await summon(tier, 'Pergaminho ' + SCROLL_NAMES[tier] + ' ' + (i + 1) + '/' + cfg.scrollCount, mine);
     if (monster.shiny) { log('Shiny encontrado. Parei de usar pergaminhos.', 'good'); return; }
     if (wanted.includes(speciesName(monster).toLowerCase())) { log('Saiu ' + speciesName(monster) + ', que você procurava. Parei.', 'good'); return; }
   }
@@ -89,7 +88,7 @@ export async function huntShiny(mine) {
   while (shinyScrolls()) {
     if (used >= cfg.shinyMax) return log('Limite de ' + cfg.shinyMax + ' pergaminhos atingido, sem shiny.', 'warn');
     used++;
-    const monster = await summon(SHINY_TIER, SCROLL_NAMES[SHINY_TIER] + ' (' + used + 'º)', mine);
+    const monster = await summon(SHINY_TIER, 'Pergaminho ' + SCROLL_NAMES[SHINY_TIER] + ' (' + used + 'º)', mine);
     if (monster.shiny) return log('SHINY ENCONTRADO: ' + speciesName(monster) + ', no ' + used + 'º pergaminho!', 'good');
   }
   log('Acabaram os Exceptional: ' + used + ' usado(s), sem shiny desta vez.', 'warn');

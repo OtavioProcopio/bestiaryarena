@@ -1,6 +1,8 @@
 // Configurações: campos da janela, padrões e o que fica salvo no navegador.
 import { DICE_NAMES, POTION_NAMES, SCROLL_NAMES, STORE_KEY, YES_NO } from './constantes.js';
 
+const PHONE = innerWidth <= 640; // no celular começa recolhido, embaixo, para o jogo aparecer, e procura time por mais tempo, porque simula menos por segundo
+
 // [chave, rótulo, padrão, mínimo, máximo]
 export const FIELDS = {
   potion: [
@@ -54,12 +56,12 @@ export const FIELDS = {
     ['careSwap', 'Trocar por outra quando chegar ao máximo', 1, 0, 1]
   ],
   team: [
-    ['teamSeconds', 'Segundos procurando o melhor time', 40, 1, 600]
+    ['teamSeconds', 'Segundos procurando o melhor time', PHONE ? 90 : 40, 1, 600]
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
 export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: 80, rolled: 0, startBest: 1, startAuto: 1, startGoal: 'velocidade' };
+export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: 'velocidade' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
 function loadConfig() {

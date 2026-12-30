@@ -44,6 +44,7 @@ function fakeGame(opts) {
   window.fetch = async (url, init) => {
     const proc = /trpc\/(.*)\?/.exec(url)[1];
     const json = JSON.parse(init.body)[0].json;
+    if (proc === 'game.loadSession') { g.leituras = (g.leituras || 0) + 1; return { ok: true, status: 200, json: async () => [{ result: { data: { json: { player: JSON.parse(JSON.stringify({ ...ctx.player, ...g.outroAparelho?.(ctx.player) })) } } } }] }; }
     g.calls.push([proc, json]); g.times.push(Date.now());
     if (opts.network) throw new TypeError('rede');
     if (opts.recusa === proc) return { ok: false, status: 400, json: async () => [{ error: { json: { message: 'nope' } } }] };

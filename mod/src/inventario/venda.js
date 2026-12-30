@@ -1,12 +1,12 @@
 // O que pode ser vendido, o que tem de ficar, e a venda.
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
-import { noteEvent } from '../historico/batalhas.js';
+import { act } from '../historico/batalhas.js';
 import { copyTiers, rollable } from './dados-stats.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { MAX_SELL_EXP } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
-import { bestiary, genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { bestiary, creatureText, genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { complete, masteryList } from '../treino/maestria.js';
@@ -38,8 +38,8 @@ export function sellable(onlyIds, below = cfg.sellBelow) {
   });
 }
 
-// ids: exatamente as criaturas mostradas na prévia (ou as novas, na venda automática).
-export async function sellCreatures(ids, limit, mine, below) {
+// ids: exatamente as criaturas mostradas na prévia (ou as novas, na venda automática). why: o motivo, para o log.
+export async function sellCreatures(ids, limit, mine, below, why) {
   let sold = 0;
   let gold = 0;
   try {
@@ -57,14 +57,14 @@ export async function sellCreatures(ids, limit, mine, below) {
         // Mantém a lista de vendidas do jogo, de onde dá para recomprar.
         ...(Array.isArray(prev.soldMonsters) && { soldMonsters: [{ ...monster, soldAt: Date.now() }, ...prev.soldMonsters].slice(0, 100) })
       }));
-      noteEvent('venda', monster);
+      act('venda', 'Vendeu ' + creatureText(monster) + ' por ' + data.goldValue + ' gold' + (why ? ': ' + why : '') + '.', { m: monster, gold: Number(data.goldValue) });
       sold++;
       gold += Number(data.goldValue);
     }
   } finally {
     count.sold += sold;
     count.gold += gold;
-    if (sold) log('Vendeu ' + sold + ' criatura(s) por ' + gold + ' gold.', 'good');
+    if (sold > 1) log('Vendeu ' + sold + ' criaturas por ' + gold + ' gold no total.', 'good');
   }
   return sold;
 }

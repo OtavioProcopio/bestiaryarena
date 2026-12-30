@@ -1,7 +1,8 @@
 // Dados que rodam os stats (Dice Manipulators).
 import { Halt } from '../nucleo/erros.js';
+import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
-import { GENES, MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js';
+import { DICE_NAMES, GENE_NAMES, GENES, MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
 import { applyInventory, genesOf, inUseIds, player, rarityOf, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
@@ -51,7 +52,9 @@ async function rollOnce(m, roll, mine) {
   if (!next || next.id !== m.id || genesOf(next) === null) throw new Halt('Resposta inesperada do dado. Recarregue o jogo.');
   updatePlayer((prev) => ({ ...applyInventory(prev, reply.inventoryDiff, reply.questLogDiff), monsters: prev.monsters.map((x) => (x.id === m.id ? { ...x, ...next } : x)) }));
   count.dice++;
-  return { ...m, ...next };
+  const after = { ...m, ...next };
+  act('dado', 'Dado ' + DICE_NAMES[roll.tier] + ' em ' + speciesName(m) + ': genes de ' + genesOf(m) + '% para ' + genesOf(after) + '% (' + roll.stats.map((g) => GENE_NAMES[g] + ' ' + m[g] + '→' + after[g]).join(', ') + ').', { m: after, level: '' });
+  return after;
 }
 
 // Um dado nos genes que você escolheu, aceitando o que sair.

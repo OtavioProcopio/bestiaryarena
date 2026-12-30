@@ -1,7 +1,7 @@
 // Melhorias da loja compradas com gold. Beast Coins (dinheiro de verdade) nunca são usadas aqui.
 import { Halt } from '../nucleo/erros.js';
+import { act } from '../historico/batalhas.js';
 import { hasFlag, hasFlagB, player, updatePlayer, withFlag, withFlagB } from '../nucleo/jogo.js';
-import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { quests } from './conta.js';
 
@@ -50,5 +50,5 @@ export async function buyUpgrade(id, mine) {
     // Expansão de mapa também devolve stamina.
     return reply.nextStaminaWillBeFullAt ? { ...next, staminaWillBeFullAt: reply.nextStaminaWillBeFullAt, staminaExcessMs: (prev.staminaExcessMs || 0) + (Number(reply.staminaExcessMsDiff) || 0) } : next;
   });
-  log('Comprou ' + item.name + ' por ' + -reply.goldDiff + ' de gold.', 'good');
+  act('compra', 'Comprou ' + item.name + ' por ' + -reply.goldDiff + ' de gold.');
 }

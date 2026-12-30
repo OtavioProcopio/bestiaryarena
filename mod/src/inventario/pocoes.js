@@ -4,7 +4,7 @@ import { cfg } from '../nucleo/config.js';
 import { POTION_GAP_MS, POTION_NAMES } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
 import { applyInventory, stock, updatePlayer } from '../nucleo/jogo.js';
-import { log } from '../nucleo/registro.js';
+import { act } from '../historico/batalhas.js';
 import { api } from '../nucleo/servidor.js';
 
 export function nextPotion() {
@@ -26,5 +26,5 @@ export async function drinkPotion(mine) {
     return next;
   });
   count.potion++;
-  log('Poção ' + POTION_NAMES[tier] + ' usada' + (data.pointsRestored ? ': +' + data.pointsRestored + ' de stamina.' : '.'), 'good');
+  act('poção', 'Poção ' + POTION_NAMES[tier] + ' usada' + (data.pointsRestored ? ': +' + data.pointsRestored + ' de stamina' : '') + '. Restam ' + stock('stamina' + tier) + '.');
 }

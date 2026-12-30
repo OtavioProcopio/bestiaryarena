@@ -85,9 +85,9 @@ export function runAutos(s) {
     // Espécie que já chegou ao tier 4 não precisa mais de cópias: as novas saem com qualquer gene, até o protegido.
     if (!ids.length && cfg.sellMastered && mastered.size) {
       const extra = sellable(fresh, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))).map((m) => String(m.id));
-      if (extra.length) return autoTask('sell', (mine) => sellCreatures(extra, left, mine, 101));
+      if (extra.length) return autoTask('sell', (mine) => sellCreatures(extra, left, mine, 101, 'a espécie já está no tier 4'));
     }
-    if (ids.length) return autoTask('sell', (mine) => sellCreatures(ids, left, mine));
+    if (ids.length) return autoTask('sell', (mine) => sellCreatures(ids, left, mine, undefined, 'genes abaixo de ' + cfg.sellBelow + '% e sem uso como cópia'));
   }
 }
 

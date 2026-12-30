@@ -19,6 +19,9 @@ export const GENES = ['hp', 'ad', 'ap', 'armor', 'magicResist'];
 export const GENE_NAMES = { hp: 'vida', ad: 'ataque', ap: 'habilidade', armor: 'armadura', magicResist: 'resist. mágica' };
 export const GENE_ICONS = { hp: 'heal', ad: 'attackdamage', ap: 'abilitypower', armor: 'armor', magicResist: 'magicresist' };
 export const AUTO_NAMES = { potion: 'Poção automática', fuse: 'Juntar pergaminhos', sell: 'Venda automática', care: 'Creche automática', evolve: 'Evolução automática', open: 'Abrir pergaminhos', quest: 'Quests automáticas' };
+// Nomes para contar no log o que entrou no inventário.
+export const STOCK_NAMES = { stamina: 'poção', summonScroll: 'pergaminho', diceManipulator: 'dado', insightStone: 'pedra do saber', surpriseCube: 'cubo surpresa' };
+export const RUNE_NAMES = { runeAvarice: 'runa Avarenta', runeBlank: 'runa em branco', runeHp: 'runa de vida', runeAd: 'runa de ataque', runeAp: 'runa de habilidade', runeAr: 'runa de armadura', runeMr: 'runa de resist. mágica', xmasTokens: 'tokens de Natal' };
 export const STAT_NAMES = { ad: 'ataque', hp: 'vida', ap: 'habilidade' };
 
 // Regra do jogo (Mountain Fortress): no nível máximo do tier, consome cópias da mesma espécie

@@ -1,8 +1,8 @@
 // Runas e despertar: qual criatura está mais perto de ficar com todos os genes em 20.
 import { Halt } from '../nucleo/erros.js';
-import { GENES } from '../nucleo/constantes.js';
+import { act } from '../historico/batalhas.js';
+import { GENES, RUNE_NAMES } from '../nucleo/constantes.js';
 import { contextOf, genesOf, inDaycareNow, player, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
-import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { planOf } from '../treino/maestria.js';
 import { quests, receive } from './conta.js';
@@ -59,7 +59,7 @@ export async function useRunes(id, mine) {
       }
     }
   } finally {
-    if (used) log(speciesName(target()) + ' subiu para ' + genesOf(target()) + '% de genes com ' + used + ' runa(s).', 'good');
+    if (used) act('runa', speciesName(target()) + ' subiu para ' + genesOf(target()) + '% de genes com ' + used + ' runa(s).', { m: target() });
   }
 }
 
@@ -89,7 +89,7 @@ export async function useStones(id, mine) {
     updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => (m.id === id ? { ...m, exp: m.exp + Number(reply.addedExp) } : m)) }));
   }
   const plan = planOf(id);
-  log(first.amount + ' pedra(s) do saber em ' + speciesName(plan.m) + ': nível ' + plan.level + ' de ' + plan.cap + '.', 'good');
+  act('runa', first.amount + ' pedra(s) do saber em ' + speciesName(plan.m) + ': nível ' + plan.level + ' de ' + plan.cap + '.', { m: plan.m });
 }
 
 export async function useAvarice(mine) {
@@ -100,7 +100,7 @@ export async function useAvarice(mine) {
     receive(reply);
     gold += Number(reply.goldDiff);
   }
-  log('Runas Avarentas viraram ' + gold + ' de gold.', 'good');
+  act('runa', 'Runas Avarentas viraram ' + gold + ' de gold.');
 }
 
 export const BLANK_GOLD = 3000; // o jogo cobra isto para transformar cada runa em branco
@@ -110,5 +110,5 @@ export async function useBlank(mine) {
   const reply = await api('inventory.useBlankRune', undefined, mine);
   if (!reply.rune) throw new Halt('Resposta inesperada. Recarregue o jogo para conferir.');
   receive(reply);
-  log('A runa em branco virou: ' + reply.rune.replace('rune', 'runa ') + '.', 'good');
+  act('runa', 'A runa em branco virou ' + (RUNE_NAMES[reply.rune] ?? reply.rune) + ' e custou ' + BLANK_GOLD + ' de gold.');
 }

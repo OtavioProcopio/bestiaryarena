@@ -28,7 +28,34 @@ const aviso = `// BestiaryBot NG ${version}. ARQUIVO GERADO por ferramentas/empa
 // pela versão que está no SuperMod Loader. Veja THIRD_PARTY_LICENSES.md.`;
 const saida = await montar('mod/src/inicio.js', { plugins: [otimizador], banner: { js: aviso }, define: { __VERSAO__: JSON.stringify(version) } });
 
-const destino = raiz + 'mod/bestiarybot-ng.js';
-if (process.argv.includes('--conferir')) {
-  if (readFileSync(destino, 'utf8') !== saida) { console.error('mod/bestiarybot-ng.js está desatualizado. Rode: npm run build'); process.exit(1); }
-} else writeFileSync(destino, saida);
+// Versão para gerenciador de scripts (Tampermonkey, Violentmonkey), que é como o bot roda no celular.
+// O jogo abre a conta aos poucos, então ela espera a conta carregar. O gerenciador busca as atualizações sozinho.
+const origem = 'https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/refs/heads/claude/project-thread-fepf1v/mod/bestiarybot-ng.user.js';
+const instalavel = `// ==UserScript==
+// @name         BestiaryBot NG
+// @namespace    https://github.com/OtavioProcopio/bestiaryarena
+// @version      ${version}
+// @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
+// @match        https://bestiaryarena.com/*
+// @icon         https://bestiaryarena.com/favicon.ico
+// @grant        none
+// @inject-into  page
+// @run-at       document-idle
+// @noframes
+// @downloadURL  ${origem}
+// @updateURL    ${origem}
+// ==/UserScript==
+const esperar = setInterval(() => {
+  if (!window.state?.player?.getSnapshot?.()?.context?.loaded) return;
+  clearInterval(esperar);
+  if (!window.__bestiaryBotNG) ligar();
+}, 500);
+function ligar() {
+${saida}}
+`;
+
+const arquivos = { 'mod/bestiarybot-ng.js': saida, 'mod/bestiarybot-ng.user.js': instalavel };
+for (const [nome, texto] of Object.entries(arquivos)) {
+  if (!process.argv.includes('--conferir')) writeFileSync(raiz + nome, texto);
+  else if (readFileSync(raiz + nome, 'utf8') !== texto) { console.error(nome + ' está desatualizado. Rode: npm run build'); process.exitCode = 1; }
+}

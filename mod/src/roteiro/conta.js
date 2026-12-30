@@ -1,5 +1,5 @@
 // Junta na conta o que o servidor devolve de cada ação do roteiro.
-import { player, updatePlayer } from '../nucleo/jogo.js';
+import { creatureText, itemName, player, stockText, updatePlayer } from '../nucleo/jogo.js';
 
 const plus = (a, b) => (Number(a) || 0) + (Number(b) || 0);
 
@@ -22,6 +22,15 @@ export function receive(reply, extra) {
     if (reply.nextEquip?.id) next.equips = [...prev.equips, reply.nextEquip];
     return extra ? extra(next) : next;
   });
+}
+
+// O que veio na resposta, por extenso. '' se não veio nada que dê para somar.
+export function gains(reply) {
+  return [
+    ...[['goldDiff', 'gold'], ['dustDiff', 'de poeira'], ['shardsDiff', 'fragmentos'], ['expDiff', 'de experiência'], ['xmasTokensDiff', 'tokens de Natal'], ['monsterContainerTierGoldDiff', 'melhoria(s) de vagas']].filter(([k]) => Number(reply[k]) > 0).map(([k, name]) => '+' + reply[k] + ' ' + name),
+    ...Object.entries(reply.inventoryDiff || {}).filter(([, n]) => Number(n) > 0).map(([key, n]) => stockText(key, n)),
+    ...[...(reply.addedMonsters || []), ...(reply.gazers || [])].map(creatureText), ...(reply.nextEquip?.id ? [itemName(reply.nextEquip)] : [])
+  ].join(', ');
 }
 
 export const quests = () => player()?.questLog || {};

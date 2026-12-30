@@ -124,6 +124,7 @@ function toggleMenu(name, button) {
   dropdown(MENUS[name](), r.left, r.bottom, 1);
 }
 
+const SHORT = { potion: 'Poção', fuse: 'Juntar', open: 'Abrir', sell: 'Venda', care: 'Creche', evolve: 'Evolução', quest: 'Quests' };
 export function buildMain() {
   const win = openWindow('main', 'BestiaryBot NG', () => notify('sair'));
   const menu = make('div', 'menu');
@@ -133,21 +134,21 @@ export function buildMain() {
     menu.append(entry);
   }
   const tools = make('div', 'tools');
-  const tool = (icon, name, action, autoKey) => {
+  const tool = (icon, name, action, autoKey, short = name) => {
     const node = make('button', 'tool', null, () => { closeMenu(); action(); });
     node.title = name;
     node.setAttribute('aria-label', name);
     if (autoKey) node.dataset.auto = autoKey;
-    node.append(ico(icon));
+    node.append(ico(icon), make('small', '', short)); // o nome só aparece no celular, onde não há dica ao passar o mouse
     return node;
   };
-  const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + ' (liga e desliga)', () => setAuto(key, !auto[key]), key);
+  const toggle = (icon, key) => tool(icon, AUTO_NAMES[key] + ' (liga e desliga)', () => setAuto(key, !auto[key]), key, SHORT[key]);
   const group = (label, ...nodes) => { const g = make('div', 'group'); g.append(make('span', '', label), ...nodes); return g; };
   tools.append(
     group('Automáticos', toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), toggle('quest', 'quest')),
-    group('Caça', tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), tool('creature', 'Treinar em grupo', openGroup), tool('star-tier-4', 'Melhores criaturas', openRanking)),
-    group('Coleção', tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice()), tool('equips', 'Melhorar itens', openItems), tool('shiny-star', 'Caça a shiny', openShiny)),
-    group('Bot', tool('graph', 'Dados', () => openData()), tool('upgrades', 'Configurações', () => openSettings()))
+    group('Caça', tool('boosted-map', 'Farmar o boosted', farmBoosted, undefined, 'Boosted'), tool('map', 'Zerar fases', askClear), tool('creature', 'Treinar em grupo', openGroup, undefined, 'Em grupo'), tool('star-tier-4', 'Melhores criaturas', openRanking, undefined, 'Melhores')),
+    group('Coleção', tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice(), undefined, 'Dados'), tool('equips', 'Melhorar itens', openItems, undefined, 'Itens'), tool('shiny-star', 'Caça a shiny', openShiny, undefined, 'Shiny')),
+    group('Bot', tool('graph', 'Dados', () => openData(), undefined, 'Histórico'), tool('upgrades', 'Configurações', () => openSettings(), undefined, 'Ajustes'))
   );
   const main = make('div', 'main');
   const big = (className, icon, label, action) => { const node = button('big ' + className, icon, label, () => { closeMenu(); action(); }); main.append(node); };

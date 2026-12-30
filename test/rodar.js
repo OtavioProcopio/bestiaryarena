@@ -1,6 +1,6 @@
 // Testa o mod contra uma página e um servidor FALSOS. Não acessa o jogo real.
 // Uso: npm run test:mod              (todos)
-//      node test/rodar.js venda      (só os que têm "venda" no nome)
+//      node test/rodar.js venda creche      (só os que têm uma dessas palavras no nome)
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const { fakeGame } = require('./ajuda/jogo-falso');
 
 const source = fs.readFileSync(path.join(__dirname, '../mod/bestiarybot-ng.js'), 'utf8');
-const filter = process.argv[2];
+const filters = process.argv.slice(2);
 const tests = [];
 const cases = path.join(__dirname, 'casos');
 for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name, opts, body, cfg) => tests.push({ name, opts, body, cfg }));
@@ -52,7 +52,7 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
     } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(-700)); }
     await context.close();
   }
-  const queue = tests.filter((t) => !filter || t.name.includes(filter));
+  const queue = tests.filter((t) => !filters.length || filters.some((f) => t.name.includes(f)));
   const total = queue.length;
   await Promise.all(Array.from({ length: Math.max(4, Math.min(10, require("os").cpus().length * 2)) }, async () => { while (queue.length) await runOne(queue.shift()); }));
   await browser.close();

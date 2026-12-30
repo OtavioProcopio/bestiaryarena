@@ -78,4 +78,27 @@ export const CSS = `
   .result { width: 400px; margin-bottom: 7px; padding: 6px 8px; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; font-size: 12px; } .result.good { background: #e4f5de; border-color: #2c7a1c; } .result.bad { background: #fbe3df; border-color: #b01005; }
   .list.rolls { width: 400px; height: 74px; }
   .end { display: flex; justify-content: flex-end; gap: 6px; }
-  button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }`;
+  button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }
+  .tool small { display: none; }
+  .list .row { position: sticky; top: -4px; margin: -4px -4px 4px; padding: 5px; background: #e2dfd9; } .list .row .head { font-weight: bold; }
+  @media (max-width: 640px) {
+    * { font-size: 13px; }
+    .win { left: 0 !important; width: 100% !important; min-width: 0; border-width: 1px 0; border-radius: 0; box-shadow: 0 0 8px 2px #0008; }
+    .win:not(:has(.strip)) { top: 0 !important; }
+    .bar { height: 40px; border-radius: 0; } .bar b { font-size: 15px; } .bar button { width: 40px; height: 32px; font-size: 18px; } .bar button + button { margin-left: 6px; }
+    .menu > button { flex: 1; padding: 10px 4px; } .drop { min-width: 230px; max-height: 80vh; overflow: auto; } .drop button { padding: 10px 8px 10px 4px; }
+    .main { flex-wrap: wrap; } .big { flex: 1 0 40%; height: 42px; font-size: 14px; }
+    .tools { flex-direction: column; gap: 11px; padding-top: 11px; } .group { flex-wrap: wrap; padding: 10px 4px 4px; gap: 4px; }
+    .tool { flex: 1 0 21%; flex-direction: column; gap: 2px; width: auto; height: 44px; } .tool small { display: block; font-size: 11px; }
+    .btn { min-height: 38px; padding: 6px 12px; } .stop { min-width: 84px; justify-content: center; } .strip div { white-space: normal; max-height: 34px; }
+    .gauges { flex-wrap: wrap; gap: 4px 12px; } .log { height: 130px; font-size: 12px; } .log div, .log time { font-size: 12px; }
+    .body { max-width: none; max-height: calc(100vh - 42px); max-height: calc(100dvh - 42px); } .body p { max-width: none; }
+    .list, .list.wide, .list.steps, .list.rolls, .genes, .dice, .result, .opts section { width: 100%; } .teams { min-width: 0; }
+    .list:not(.log):not(.rolls) { height: auto; max-height: 52vh; min-height: 90px; } .line { padding: 3px 0; }
+    input, select, input.text { min-height: 36px; font-size: 16px; } input { width: 84px; } input[type=checkbox] { width: 22px; min-height: 22px; height: 22px; } select, select.pick { max-width: 100%; }
+    .tabs { flex-wrap: wrap; } .tabs button { flex: 1; justify-content: center; padding: 9px 6px; }
+    .opts { flex-direction: column; min-height: 0; max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); overflow: auto; } .opts nav { flex: none; flex-flow: row wrap; border: 0; border-bottom: 1px solid #b5b1a9; } .opts nav button { padding: 9px 8px; }
+    .end, .foot { flex-wrap: wrap; } .cards { grid-template-columns: 1fr; } .gene { grid-template-columns: 18px 74px 1fr 20px 20px 64px; gap: 4px; padding: 9px 5px; }
+    .step { flex-wrap: wrap; } .step > div { flex: 1 0 70%; } .step .btn { margin-left: auto; } .sum { grid-template-columns: 1fr 1fr; }
+    .bars div { grid-template-columns: 62px 1fr; } .bars div > span:last-child { grid-column: 1 / -1; } .row { flex-wrap: wrap; } .opts .row { flex-wrap: nowrap; } .near { padding: 8px 4px; }
+  }`;

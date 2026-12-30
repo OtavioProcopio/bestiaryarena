@@ -1,9 +1,10 @@
 // Recompensas prontas para pegar: nível, concha diária, quests e Natal. Nenhuma custa nada.
 import { Halt } from '../nucleo/erros.js';
+import { act } from '../historico/batalhas.js';
 import { player } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
-import { quests, receive, setQuest } from './conta.js';
+import { gains, quests, receive, setQuest } from './conta.js';
 import { finishTask, newTask, taskState } from './caca.js';
 
 // Conta do jogo: um nível de jogador a cada 400 de experiência.
@@ -20,6 +21,7 @@ async function level(mine) {
   const reply = await api('account.redeemPlayerLevelReward', undefined, mine);
   if (reply.nextLastLevelReward == null) throw new Halt('Resposta inesperada. Recarregue o jogo.');
   receive(reply, (next) => ({ ...next, lastLevelReward: reply.nextLastLevelReward, nextLevelReward: reply.nextLevelReward }));
+  return reply;
 }
 
 async function seashell(mine) {
@@ -29,12 +31,14 @@ async function seashell(mine) {
     const task = reply.taskState ?? (reply.marksDiff && next.questLog.task ? { ...next.questLog.task, points: next.questLog.task.points + reply.marksDiff } : next.questLog.task);
     return { ...next, questLog: { ...next.questLog, seashell: reply.nextState, task } };
   });
+  return reply;
 }
 
 async function story(name, mine) {
   const reply = await api('quest.' + name, undefined, mine);
   if (!reply.nextState) throw new Halt('Resposta inesperada. Recarregue o jogo.');
   receive(reply, setQuest(name, reply.nextState));
+  return reply;
 }
 
 // Só quem tem o passe VIP de Natal pode sacar estes (o servidor recusa os outros).
@@ -50,6 +54,7 @@ async function xmasQuest(call, flag, mine) {
     ...setQuest('xmas', { ...next.questLog.xmas, [flag]: true, tokens: next.questLog.xmas.tokens + (Number(reply.xmasTokensDiff) || 0) })(next),
     monsterContainerTierGold: (next.monsterContainerTierGold || 0) + (Number(reply.monsterContainerTierGoldDiff) || 0)
   }));
+  return reply;
 }
 
 // Recompensa -> quando tentar de novo. Acontece se ela já foi pega em outro aparelho e esta página ainda não sabe.
@@ -79,8 +84,8 @@ export async function claimAll(mine) {
     const [next] = readyRewards();
     if (!next) return;
     try {
-      await next.run(mine);
-      log('Pegou: ' + next.name + '.', 'good');
+      const got = gains((await next.run(mine)) || {});
+      act('recompensa', 'Pegou: ' + next.name + (got ? ' (' + got + ')' : '') + '.');
     } catch (error) {
       if (!error.recusado) throw error;
       refused.set(next.name, Date.now() + 3600000);

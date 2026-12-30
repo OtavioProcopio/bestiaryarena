@@ -27,7 +27,8 @@ A barra de ícones embaixo do menu tem as mesmas funções a um clique; os seis 
 - **Genes altos:** com 90% ou mais (ajustável em Venda), a criatura nunca é vendida nem consumida. Também nunca entra nas sobras uma com genes melhores que a principal.
 - **Bestiário cheio:** o bot avisa, não usa pergaminhos e para de juntar cópias.
 - **Antes de cada batalha** das tarefas automáticas, confere se o mapa e o time na tela são os que ele colocou. Se você mexeu, para sem gastar stamina.
-- **Histórico:** tudo o que foi vendido ou consumido fica em Main > Dados > Histórico.
+- **Histórico:** tudo o que o bot gastou, vendeu, consumiu ou ganhou fica em Main > Dados > Histórico.
+- **Dois aparelhos:** antes de gastar criatura ou item, confere a conta no servidor e não toca no que mudou no outro aparelho. Use o bot num aparelho por vez.
 - **Poções:** usa as menores primeiro, guarda 5 de cada, vai até o tier 3 e para em 10. Tudo ajustável.
 - **Dados de stats:** o jogo sempre fica com os genes novos, mesmo piores. Sozinho, o bot só rola repetidas fracas; a principal, só se você escolher e confirmar. Travada, shiny e equipada ficam de fora.
 - **Pergaminhos:** juntar não pode ser desfeito. Sem o Hy'genie funciona igual, só que uma fusão por vez, como no inventário. O uso para se sair um shiny.
@@ -41,6 +42,14 @@ A barra de ícones embaixo do menu tem as mesmas funções a um clique; os seis 
 1. Abra <https://bestiaryarena.com/game> no computador e espere carregar.
 2. Aperte F12, abra a aba **Console** e cole o conteúdo de [`mod/bestiarybot-ng.js`](mod/bestiarybot-ng.js). O Chrome pode pedir que você digite uma frase para permitir colar.
 3. Recarregar a página remove o mod.
+
+### No celular (Android)
+
+1. Instale o [Firefox](https://play.google.com/store/apps/details?id=org.mozilla.firefox) e, nele, a extensão [Tampermonkey](https://addons.mozilla.org/android/addon/tampermonkey/).
+2. Ainda no Firefox, abra [`mod/bestiarybot-ng.user.js`](https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/refs/heads/claude/project-thread-fepf1v/mod/bestiarybot-ng.user.js) e toque em **Instalar**.
+3. Entre no jogo pelo Firefox. O bot aparece recolhido embaixo; o **+** abre. As atualizações chegam sozinhas pelo Tampermonkey.
+
+O jogo precisa ficar aberto na tela: o Android congela a página com a tela apagada ou em outro aplicativo. Configurações, histórico e times guardados são de cada aparelho. Ainda não testado num celular de verdade.
 
 ### Uso contínuo
 
