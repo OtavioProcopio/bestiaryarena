@@ -1,0 +1,336 @@
+{
+ "meta": {
+  "licenca": "CC BY-SA 4.0 (Bestiary Arena Wiki, wiki.gg)",
+  "coletado_em": "2026-12-30",
+  "nota": "Formulas marcadas como matematica na wiki, em texto linear. A de nota (maxGrade) perdeu a chave de casos: 0 se maxTeamSize <= 1, senao maxTeamSize+1. Outras regras numericas estao em prosa em mecanicas.json."
+ },
+ "formulas": [
+  {
+   "pagina": "Armor",
+   "secao": "Formula",
+   "expressao": "ReceivedDamage=AttackDamage*(100/(100+Armor))",
+   "fontes": [
+    {
+     "pagina": "Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Armor",
+     "editada_em": "7 June 2025"
+    }
+   ]
+  },
+  {
+   "pagina": "Magic Resist",
+   "secao": "Formula",
+   "expressao": "ReceivedDamage=MagicDamage*(100/(100+MagicResist))",
+   "fontes": [
+    {
+     "pagina": "Magic Resist",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Magic_Resist",
+     "editada_em": "7 June 2025"
+    }
+   ]
+  },
+  {
+   "pagina": "Rank points",
+   "secao": "Rank Points Formula",
+   "expressao": "rankPoints=2⋅maxTeamSize−(playerTeamSize−aliveCount)−playerTeamSize",
+   "fontes": [
+    {
+     "pagina": "Rank points",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Rank_points",
+     "editada_em": "5 April 2026"
+    }
+   ]
+  },
+  {
+   "pagina": "Rank points",
+   "secao": "Grade Formula",
+   "expressao": "maxGrade(maxTeamSize)={0if maxTeamSize≤1maxTeamSize+1otherwise",
+   "fontes": [
+    {
+     "pagina": "Rank points",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Rank_points",
+     "editada_em": "5 April 2026"
+    }
+   ]
+  },
+  {
+   "pagina": "Rewards",
+   "secao": "",
+   "expressao": "1−(ownedOutfits/outfitPoolSize)",
+   "fontes": [
+    {
+     "pagina": "Rewards",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Rewards",
+     "editada_em": "4 April 2026"
+    }
+   ]
+  }
+ ],
+ "codigo": [
+  {
+   "nome": "scaleStat",
+   "pagina": "Creature Value",
+   "texto": "To calculate the value of a creature you must know the Stat, Level and Genevalue. As of now the Stat is unknown therefore it's not possible to easily calculate the value of your creature. However:\n- All creatures have the same value.\n- Creature level is worth 5 gold which is a constant.\n- Maximum creature value is 1274 gold if a creature is level 50 with 100% genes.\n- Based solely on creature drops at level 10 your selling value will be between 51-1074 gold.\nBelow is the code to calculate the creature value named ScaleStat.\nconst MONSTER_STATS_ELASTICITY = 0.8; const MAX_MONSTER_LEVEL = 50; const MAX_GENE = 20; export const scaleStat = ({ stat, level, geneValue }: ScaleStatArgs) => { let elasticStat = stat * MONSTER_STATS_ELASTICITY; const inelasticStat = stat - elasticStat; const elasticFactor = (level / MAX_MONSTER_LEVEL + geneValue / MAX_GENE) / 2; elasticStat *= elasticFactor; return Math.ceil(inelasticStat + elasticStat); };",
+   "fontes": [
+    {
+     "pagina": "Creature Value",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Creature_Value",
+     "editada_em": "29 April 2025"
+    }
+   ]
+  },
+  {
+   "nome": "experiencia",
+   "pagina": "Experience Formula",
+   "texto": "Below is the experience after battle formula provided by Xandjiji.\nconst xpValue = defeatedLevelSum * 562,5 const rngMultiplier = (rollD20() - 10) / 100 const expDrop = Math.round(xpValue * (1 + rngMultiplier))\nAnd below is the level formula in typescript provided by Xandjiji.\nexport const ENEMY_XP_DROP_PER_LVL = 56.25; // arbitrary const XP_RATE = 10; // higher = faster xp rate export const ROOM_XP_DROP_PER_LEVEL = ENEMY_XP_DROP_PER_LVL * XP_RATE; function getLevelSteepness(level: number) { if (level > 50) return 8 + (level - 50); return 0.00970941 * Math.pow(1.14111, level) + 1; } export const expAtLevel = (level: number) => { const steepness = level * getLevelSteepness(level); const xpRequired = (level - 1) * ROOM_XP_DROP_PER_LEVEL; const result = Math.round(steepness * xpRequired); return result - (result % 250); };",
+   "fontes": [
+    {
+     "pagina": "Experience Formula",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Experience_Formula",
+     "editada_em": "17 September 2026"
+    }
+   ]
+  }
+ ],
+ "experiencia_criatura": {
+  "niveis": [
+   {
+    "nivel": 5,
+    "xp_total": 11250,
+    "xp_proximo": 5750
+   },
+   {
+    "nivel": 6,
+    "xp_total": 17000,
+    "xp_proximo": 7000
+   },
+   {
+    "nivel": 7,
+    "xp_total": 24000,
+    "xp_proximo": 8250
+   },
+   {
+    "nivel": 8,
+    "xp_total": 32250,
+    "xp_proximo": 9500
+   },
+   {
+    "nivel": 9,
+    "xp_total": 41750,
+    "xp_proximo": 10500
+   },
+   {
+    "nivel": 10,
+    "xp_total": 52250,
+    "xp_proximo": 12000
+   },
+   {
+    "nivel": 11,
+    "xp_total": 64250,
+    "xp_proximo": 13500
+   },
+   {
+    "nivel": 12,
+    "xp_total": 77750,
+    "xp_proximo": 14500
+   },
+   {
+    "nivel": 13,
+    "xp_total": 92250,
+    "xp_proximo": 16250
+   },
+   {
+    "nivel": 14,
+    "xp_total": 108500,
+    "xp_proximo": 17750
+   },
+   {
+    "nivel": 15,
+    "xp_total": 126250,
+    "xp_proximo": 19500
+   },
+   {
+    "nivel": 16,
+    "xp_total": 145750,
+    "xp_proximo": 21250
+   },
+   {
+    "nivel": 17,
+    "xp_total": 167000,
+    "xp_proximo": 23000
+   },
+   {
+    "nivel": 18,
+    "xp_total": 190000,
+    "xp_proximo": 25250
+   },
+   {
+    "nivel": 19,
+    "xp_total": 215250,
+    "xp_proximo": 27500
+   },
+   {
+    "nivel": 20,
+    "xp_total": 242750,
+    "xp_proximo": 30000
+   },
+   {
+    "nivel": 21,
+    "xp_total": 272750,
+    "xp_proximo": 33000
+   },
+   {
+    "nivel": 22,
+    "xp_total": 305750,
+    "xp_proximo": 36250
+   },
+   {
+    "nivel": 23,
+    "xp_total": 342000,
+    "xp_proximo": 40000
+   },
+   {
+    "nivel": 24,
+    "xp_total": 382000,
+    "xp_proximo": 44250
+   },
+   {
+    "nivel": 25,
+    "xp_total": 426250,
+    "xp_proximo": 49000
+   },
+   {
+    "nivel": 26,
+    "xp_total": 475250,
+    "xp_proximo": 54750
+   },
+   {
+    "nivel": 27,
+    "xp_total": 530000,
+    "xp_proximo": 61500
+   },
+   {
+    "nivel": 28,
+    "xp_total": 591500,
+    "xp_proximo": 69000
+   },
+   {
+    "nivel": 29,
+    "xp_total": 660500,
+    "xp_proximo": 78000
+   },
+   {
+    "nivel": 30,
+    "xp_total": 738500,
+    "xp_proximo": 88500
+   },
+   {
+    "nivel": 31,
+    "xp_total": 827000,
+    "xp_proximo": 101000
+   },
+   {
+    "nivel": 32,
+    "xp_total": 928000,
+    "xp_proximo": 115500
+   },
+   {
+    "nivel": 33,
+    "xp_total": 1043500,
+    "xp_proximo": 132500
+   },
+   {
+    "nivel": 34,
+    "xp_total": 1176000,
+    "xp_proximo": 153000
+   },
+   {
+    "nivel": 35,
+    "xp_total": 1329000,
+    "xp_proximo": 176750
+   },
+   {
+    "nivel": 36,
+    "xp_total": 1505750,
+    "xp_proximo": 204750
+   },
+   {
+    "nivel": 37,
+    "xp_total": 1710500,
+    "xp_proximo": 238250
+   },
+   {
+    "nivel": 38,
+    "xp_total": 1948750,
+    "xp_proximo": 277750
+   },
+   {
+    "nivel": 39,
+    "xp_total": 2226500,
+    "xp_proximo": 324000
+   },
+   {
+    "nivel": 40,
+    "xp_total": 2550500,
+    "xp_proximo": 379000
+   },
+   {
+    "nivel": 41,
+    "xp_total": 2929500,
+    "xp_proximo": 444000
+   },
+   {
+    "nivel": 42,
+    "xp_total": 3373500,
+    "xp_proximo": 520500
+   },
+   {
+    "nivel": 43,
+    "xp_total": 3894000,
+    "xp_proximo": 610750
+   },
+   {
+    "nivel": 44,
+    "xp_total": 4504750,
+    "xp_proximo": 717750
+   },
+   {
+    "nivel": 45,
+    "xp_total": 5222500,
+    "xp_proximo": 843500
+   },
+   {
+    "nivel": 46,
+    "xp_total": 6066000,
+    "xp_proximo": 992000
+   },
+   {
+    "nivel": 47,
+    "xp_total": 7058000,
+    "xp_proximo": 1167000
+   },
+   {
+    "nivel": 48,
+    "xp_total": 8225000,
+    "xp_proximo": 1373500
+   },
+   {
+    "nivel": 49,
+    "xp_total": 9598500,
+    "xp_proximo": 1616250
+   },
+   {
+    "nivel": 50,
+    "xp_total": 11214750,
+    "xp_proximo": null
+   }
+  ],
+  "fontes": [
+   {
+    "pagina": "Experience",
+    "url": "https://bestiaryarena.wiki.gg/wiki/Experience",
+    "editada_em": "1 June 2025"
+   }
+  ]
+ }
+}

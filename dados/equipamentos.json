@@ -1,0 +1,1884 @@
+{
+ "meta": {
+  "licenca": "CC BY-SA 4.0 (Bestiary Arena Wiki, wiki.gg)",
+  "coletado_em": "2026-12-30",
+  "nota": "Cada equipamento sorteia UM atributo (vida, ataque ou poder de habilidade); o valor depende so do tier. custo = po para subir ao proximo tier."
+ },
+ "tiers": [
+  {
+   "tier": 1,
+   "cor": "Grey",
+   "vida": 20,
+   "ataque": 1,
+   "poder_habilidade": 2,
+   "custo_proximo_tier_po": 50,
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    }
+   ]
+  },
+  {
+   "tier": 2,
+   "cor": "Green",
+   "vida": 40,
+   "ataque": 2,
+   "poder_habilidade": 5,
+   "custo_proximo_tier_po": 100,
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    }
+   ]
+  },
+  {
+   "tier": 3,
+   "cor": "Blue",
+   "vida": 60,
+   "ataque": 4,
+   "poder_habilidade": 10,
+   "custo_proximo_tier_po": 150,
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    }
+   ]
+  },
+  {
+   "tier": 4,
+   "cor": "Purple",
+   "vida": 90,
+   "ataque": 6,
+   "poder_habilidade": 15,
+   "custo_proximo_tier_po": 200,
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    }
+   ]
+  },
+  {
+   "tier": 5,
+   "cor": "Yellow",
+   "vida": 120,
+   "ataque": 8,
+   "poder_habilidade": 20,
+   "custo_proximo_tier_po": null,
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    }
+   ]
+  }
+ ],
+ "equipamentos": [
+  {
+   "id": "amazon-armor",
+   "nome": "Amazon Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Completely prevents the next magic damage.\nCooldown: 12s/11.5s/10s/9.5s/9s (8s with the Awaken Cyclops upgrade)",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Tower of Whitewatch (Armor)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Amazon Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Amazon_Armor",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "amazon-helmet",
+   "nome": "Amazon Helmet",
+   "no_modulo_de_dados": true,
+   "efeito": "Reduces any incoming damage by 5HP/6HP/7HP/8HP/10HP (15HP with the Awaken Cyclops upgrade).",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Tower of Whitewatch (Helmet)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Amazon Helmet",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Amazon_Helmet",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "amazon-shield",
+   "nome": "Amazon Shield",
+   "no_modulo_de_dados": true,
+   "efeito": "Creatures that attack the user receive -10%/-11%/-12%/-13%/-15% (or -20% with the Awaken Cyclops upgrade) attack speed for 3s.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Tower of Whitewatch (Shield)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Amazon Shield",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Amazon_Shield",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "amulet-of-loss",
+   "nome": "Amulet of Loss",
+   "no_modulo_de_dados": true,
+   "efeito": "Amulet of Loss saves your life for 5s by making your creature immortal before taking a fatal hit. After the duration, Amulet of Life is unequipped and the user dies.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Carlin Sewers",
+     "Labyrinth Depths",
+     "Hidden City of Demona"
+    ],
+    "raids": [
+     "Orcish Barricade"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Amulet of Loss",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Amulet_of_Loss",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "ancient-amulet",
+   "nome": "Ancient Amulet",
+   "no_modulo_de_dados": true,
+   "efeito": "The user's attack damage and ability power is reduced to zero.\nGains +10% experience which is determined when the battle starts and remains active for the duration of the battle, even if the amulet is destroyed by a Dragon or taken by a Corym Charlatan. The experience bonus is individual and only applies to the creature equipped with the amulet.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Mother of Scarabs Lair"
+    ],
+    "mapas_impulsionados": [
+     "Mother of Scarabs Lair"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Ancient Amulet",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Ancient_Amulet",
+     "editada_em": "7 September 2026"
+    }
+   ]
+  },
+  {
+   "id": "bear-skin",
+   "nome": "Bear Skin",
+   "no_modulo_de_dados": true,
+   "efeito": "Bear Skin heals the equipped creature for 40 Hitpoints after stunning a target creature. This item has a cooldown of 3s.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Honeyflower Tower",
+     "Bear Room"
+    ],
+    "raids": [
+     "Poacher Cave (Bear)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Bear Skin",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Bear_Skin",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "bloody-edge",
+   "nome": "Bloody Edge",
+   "no_modulo_de_dados": true,
+   "efeito": "Bloody Edge adds another +25% lifesteal to your creature's existing lifesteal.\nDoes not work with other types of healing.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Secluded Herb",
+     "Amazon Camp",
+     "Orc Fortress Outskirts",
+     "The Orc King Hall"
+    ],
+    "mapas_impulsionados": [
+     "Evergreen Fields",
+     "City Boardgames",
+     "Carlin Sewers",
+     "Ghostlands Surface",
+     "Demon Skeleton Hell",
+     "Demonrage Seal",
+     "Elvenbane",
+     "The Orc King Hall"
+    ],
+    "raids": [
+     "Esuph IV",
+     "Rat Plague"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Bloody Edge",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Bloody_Edge",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "blue-robe",
+   "nome": "Blue Robe",
+   "no_modulo_de_dados": true,
+   "efeito": "Blue Robe makes your creature invisible for 4s if its hitpoints reaches 50% or below.\nDoes only work once.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Emperor Kruzak's Treasure Room",
+     "Pierre's Kitchen",
+     "Vega Stronghold"
+    ],
+    "mapas_impulsionados": [
+     "Ghostlands Library",
+     "Zathroth's Throne",
+     "Cave Entrance",
+     "Vega Mountain",
+     "Ab'Dendriel Hive",
+     "Femor Hills",
+     "Elvenbane"
+    ],
+    "raids": [
+     "Jammed Mailbox",
+     "Monastery Catacombs"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Blue Robe",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Blue_Robe",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "bonelord-helmet",
+   "nome": "Bonelord Helmet",
+   "no_modulo_de_dados": true,
+   "efeito": "Bonelord Helmet makes your creature gain 15 ability power each time it summons an entity, for a maximum of 3 times.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Dwarven Brewery",
+     "Mine Hub",
+     "Tomb Raver"
+    ],
+    "mapas_impulsionados": [
+     "Swampy Path",
+     "Carlin Sewers",
+     "Hidden City of Demona",
+     "Cave Entrance",
+     "Dwarven Brewery"
+    ],
+    "raids": [
+     "Frosted Bunker"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Bonelord Helmet",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Bonelord_Helmet",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "boots-of-haste",
+   "nome": "Boots of Haste",
+   "no_modulo_de_dados": true,
+   "efeito": "Boots of Haste grants +60 movement speed to your creature.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Shamanic Ritual",
+     "Awash Steamship",
+     "Dwarven Brewery",
+     "Omruc's Hide and Sneak",
+     "Orc Fortress Outskirts"
+    ],
+    "mapas_impulsionados": [
+     "Honeyflower Tower",
+     "City Boardgames",
+     "Vega Mountain",
+     "Hedge Maze",
+     "Ab'Dendriel Hive",
+     "Orc Fortress Outskirts",
+     "Dwarven Brewery"
+    ],
+    "raids": [
+     "Buzzing Madness"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Boots of Haste",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Boots_of_Haste",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "chain-bolter",
+   "nome": "Chain Bolter",
+   "no_modulo_de_dados": true,
+   "efeito": "Chain Bolter adds 25% attack speed to ranged creatures if they remain stationary for 5s. After moving, the cooldown will reset.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Goblin Bridge",
+     "Labyrinth Depths",
+     "Vega Stronghold",
+     "Hedge Maze"
+    ],
+    "raids": [
+     "Hedge Maze Trap"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Chain Bolter",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Chain_Bolter",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "cranial-basher",
+   "nome": "Cranial Basher",
+   "no_modulo_de_dados": true,
+   "efeito": "Cranial Basher makes your auto-attacks stun the target for 3s, but makes yourself stunned for 5s.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Mad Technomancer's Lab",
+     "Mine Hub",
+     "The Farms"
+    ],
+    "mapas_impulsionados": [
+     "Isle of Kings",
+     "The Farms"
+    ],
+    "raids": [
+     "Botham II",
+     "Dwarven Bank Heist",
+     "Esuph IV",
+     "Poacher Cave (Bear)",
+     "Ruprecht's Hut"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Cranial Basher",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Cranial_Basher",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "demon-armor",
+   "nome": "Demon Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "The user receives -20% of AoE damage.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [
+     "The Annihilator Quest"
+    ],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Demon Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Demon_Armor",
+     "editada_em": "17 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "demon-shield",
+   "nome": "Demon Shield",
+   "no_modulo_de_dados": true,
+   "efeito": "The user's armor and magic resist is set to 0.\nReceives +100% lifesteal.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [
+     "The Behemoth Quest"
+    ],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Demon Shield",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Demon_Shield",
+     "editada_em": "17 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "djinn-blade",
+   "nome": "Djinn Blade",
+   "no_modulo_de_dados": true,
+   "efeito": "Killing an enemy resets the user's cooldowns. Only melee creatures can trigger this effect.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Lonesome Dragon"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Djinn Blade",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Djinn_Blade",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "dwarven-helmet",
+   "nome": "Dwarven Helmet",
+   "no_modulo_de_dados": true,
+   "efeito": "Dwarven Helmet makes your creature immune to stuns.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Emperor Kruzak's Treasure Room",
+     "Lonesome Dragon",
+     "The Orc King Hall"
+    ],
+    "mapas_impulsionados": [
+     "Goblin Temple",
+     "City Boardgames",
+     "Isle of Kings"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Dwarven Helmet",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Dwarven_Helmet",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "dwarven-legs",
+   "nome": "Dwarven Legs",
+   "no_modulo_de_dados": true,
+   "efeito": "Dwarven Legs buffs your creature with +15 movement speed and +20 armor for 4s after stunning a creature. The buff can stack up to 8 times.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Emperor Kruzak's Treasure Room",
+     "Mine Hub",
+     "Mother of Scarabs Lair",
+     "Omruc's Hide and Sneak"
+    ],
+    "mapas_impulsionados": [
+     "Minotaur Mage Room",
+     "Minotaur Hell",
+     "Orc Fortress Outskirts"
+    ],
+    "raids": [
+     "Poacher Cave (Bear)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Dwarven Legs",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Dwarven_Legs",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "earthborn-titan-armor",
+   "nome": "Earthborn Titan Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Upon being revived, the user gains 4x earth stacks. For every stack, the user gains 20 hitpoints.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "An Arcanist Ritual"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Earthborn Titan Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Earthborn_Titan_Armor",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "ectoplasmic-shield",
+   "nome": "Ectoplasmic Shield",
+   "no_modulo_de_dados": true,
+   "efeito": "Ectoplasmic Shield makes your creature invincible while invisible. Ectoplasmic Shield does not prevent Special Conditions like stun and slow.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Hidden City of Demona"
+    ],
+    "raids": [
+     "Monastery Catacombs"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Ectoplasmic Shield",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Ectoplasmic_Shield",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "epee",
+   "nome": "Epee",
+   "no_modulo_de_dados": true,
+   "efeito": "Epee lowers your creatures attack damage with 60% but doubles the attack chance.\nNote: Epee doesn't work with Orc Shaman and Elf Arcanist[1].\n↑ See Update 2025-03-12.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Mad Technomancer's Lab",
+     "Robson's Isle Ruins",
+     "Shore Camp"
+    ],
+    "mapas_impulsionados": [
+     "Evergreen Fields",
+     "Wolf's Den",
+     "Spider Lair",
+     "Minotaur Hell",
+     "Ghostlands Library",
+     "The Orc King Hall",
+     "Robson's Isle Ruins",
+     "Mother of Scarabs Lair"
+    ],
+    "raids": [
+     "Jammed Mailbox",
+     "Poacher Cave (Wolf)",
+     "Tower of Whitewatch (Armor)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Epee",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Epee",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "fire-axe",
+   "nome": "Fire Axe",
+   "no_modulo_de_dados": true,
+   "efeito": "Fire axe adds 5 true damage to all auto attacks.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Mad Technomancer's Lab",
+     "Mine Hub",
+     "The Farms",
+     "The Orc King Hall",
+     "Wyda's House"
+    ],
+    "mapas_impulsionados": [
+     "Spider Lair",
+     "Amber's Raft",
+     "Ghostlands Library",
+     "Santa Claus Home",
+     "Femor Hills",
+     "Orcish Barracks",
+     "The Orc King Hall"
+    ],
+    "raids": [
+     "Dwarven Bank Heist",
+     "Tower of Whitewatch (Armor)",
+     "Tower of Whitewatch (Helmet)",
+     "Tower of Whitewatch (Shield)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Fire Axe",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Fire_Axe",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "fireborn-giant-armor",
+   "nome": "Fireborn Giant Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Upon being revived, the user gains 1x fire stacks. For every stack, the user gains 8 attack damage.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "An Arcanist Ritual"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Fireborn Giant Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Fireborn_Giant_Armor",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "giant-sword",
+   "nome": "Giant Sword",
+   "no_modulo_de_dados": true,
+   "efeito": "Giant Sword adds +16% attack damage to your creature, but caps your attack speed to 0.2.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Shamanic Ritual",
+     "Mine Hub",
+     "Serpentine Tower Basement",
+     "The Farms"
+    ],
+    "mapas_impulsionados": [
+     "Honeyflower Tower",
+     "Swampy Path",
+     "Carlin Sewers"
+    ],
+    "raids": [
+     "Orcish Barricade",
+     "Poacher Cave (Bear)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Giant Sword",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Giant_Sword",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "glacial-rod",
+   "nome": "Glacial Rod",
+   "no_modulo_de_dados": true,
+   "efeito": "Glacial Rod slows the target by 24% for 5 seconds if the target creature is dealt magic damage by AoE.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Ghostlands Ritual Site",
+     "Banshee's Last Room",
+     "Teleporter Trap",
+     "Wyda's House"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Glacial Rod",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Glacial_Rod",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "glass-of-goo",
+   "nome": "Glass of Goo",
+   "no_modulo_de_dados": true,
+   "efeito": "Glass of Goo grants your creatures equipped Glass of Goo double the stats if your creature is poisonous.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Secluded Herb",
+     "Wyda's House"
+    ],
+    "mapas_impulsionados": [
+     "Amber's Raft",
+     "Awash Steamship"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Glass of Goo",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Glass_of_Goo",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "golden-armor",
+   "nome": "Golden Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Casting a spell puts the user in stasis, making it invulnerable for 2.50s.\nCooldown: 9s.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "The Behemoth Quest"
+    ],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Golden Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Golden_Armor",
+     "editada_em": "17 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "grey-tome",
+   "nome": "Grey Tome",
+   "no_modulo_de_dados": true,
+   "efeito": "The user receives 20% cooldown reduction.\nA memento from the World Cup (2026).",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Tibia Ball League"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Grey Tome",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Grey_Tome",
+     "editada_em": "25 July 2026"
+    }
+   ]
+  },
+  {
+   "id": "hailstorm-rod",
+   "nome": "Hailstorm Rod",
+   "no_modulo_de_dados": true,
+   "efeito": "Upon causing at least 100 non-physical damage, the target is also stunned for 3s.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Permafrosted Hole"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Hailstorm Rod",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Hailstorm_Rod",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "hat-of-the-mad",
+   "nome": "Hat of the Mad",
+   "no_modulo_de_dados": true,
+   "efeito": "Inverts the awaken state of the user. Awaken creatures have access to secondary ability effects.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Botham II"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Hat of the Mad",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Hat_of_the_Mad",
+     "editada_em": "6 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "haunted-blade",
+   "nome": "Haunted Blade",
+   "no_modulo_de_dados": true,
+   "efeito": "After casting a spell, your next auto-attack deals 15 (+0.3 ability power) magic damage.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Awash Steamship",
+     "Cave Entrance",
+     "Minotaur Hell"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Haunted Blade",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Haunted_Blade",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "ice-rapier",
+   "nome": "Ice Rapier",
+   "no_modulo_de_dados": true,
+   "efeito": "Ice Rapier adds +20 attack damage but breaks after the first attack.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Mad Technomancer's Lab",
+     "The Annihilator Quest"
+    ],
+    "mapas_impulsionados": [
+     "Minotaur Hell",
+     "Carlin Sewers"
+    ],
+    "raids": [
+     "Ruprecht's Hut"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Ice Rapier",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Ice_Rapier",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "jester-hat",
+   "nome": "Jester Hat",
+   "no_modulo_de_dados": true,
+   "efeito": "Jester Hat taunts all surrounding creatures for 4s at the start of the battle, debuffing them for -100% ability power and -100% attack damage.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Wyda's House"
+    ],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Jester Hat",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Jester_Hat",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "magic-plate-armor",
+   "nome": "Magic Plate Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Reflects spells that deals 40 or more damage back to its caster.\nCooldown: 9s.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Magic Plate Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Magic_Plate_Armor",
+     "editada_em": "17 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "medusa-shield",
+   "nome": "Medusa Shield",
+   "no_modulo_de_dados": true,
+   "efeito": "Medusa Shield buffs the creature with +30 armor for 3s after a self-heal.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Shamanic Ritual",
+     "Awash Steamship",
+     "Omruc's Hide and Sneak",
+     "Orcsmith Orcshop"
+    ],
+    "mapas_impulsionados": [
+     "Rotten Graveyard",
+     "Zathroth's Throne",
+     "Teleporter Trap",
+     "Frozen Aquifer"
+    ],
+    "raids": [
+     "Esuph IV",
+     "Poacher Cave (Bear)",
+     "Tower of Whitewatch (Armor)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Medusa Shield",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Medusa_Shield",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "orclops-santa",
+   "nome": "Orclops Santa",
+   "no_modulo_de_dados": true,
+   "efeito": "Carrying a plushie around isn't useful in combat at all.\nA memento from the Christmas Event (2025).",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Jolly Axeman Tavern"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Orclops Santa",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Orclops_Santa",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "paladin-armor",
+   "nome": "Paladin Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "The user receives +40% lifesteal and becomes melee. Only works for ranged creatures.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Dwarven Bank Heist"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Paladin Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Paladin_Armor",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "rainbow-shield",
+   "nome": "Rainbow Shield",
+   "no_modulo_de_dados": true,
+   "efeito": "Can be forged together with any other equipment.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Rainbow Shield",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Rainbow_Shield",
+     "editada_em": "25 July 2026"
+    }
+   ]
+  },
+  {
+   "id": "ratana",
+   "nome": "Ratana",
+   "no_modulo_de_dados": true,
+   "efeito": "Ratana gives the user +1 attack damage and also self inflicts 1 true damage to your creature every time the creature auto-attacks.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Dwarven Brewery"
+    ],
+    "mapas_impulsionados": [
+     "Evergreen Fields",
+     "Ghostlands Surface",
+     "Orcish Barracks",
+     "Underground Lake"
+    ],
+    "raids": [
+     "Rat Plague"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Ratana",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Ratana",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "royal-scale-robe",
+   "nome": "Royal Scale Robe",
+   "no_modulo_de_dados": true,
+   "efeito": "Royal Scale Robe gives 40% of your creature's bonus armor as ability power. Base armor isn't accounted for in this calculation. In order to benefit from this equipment, you should have bonus armor from any other source (e.g. via Monk's ability).",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Rotten Graveyard",
+     "Katana Quest",
+     "Isle of Kings",
+     "Shadowthorn"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Royal Scale Robe",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Royal_Scale_Robe",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "rubber-cap",
+   "nome": "Rubber Cap",
+   "no_modulo_de_dados": true,
+   "efeito": "Rubber Cap makes your creature count as a poisonous unit.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Rubber Cap",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Rubber_Cap",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "sanguine-rod",
+   "nome": "Sanguine Rod",
+   "no_modulo_de_dados": true,
+   "efeito": "Magic damage dealt by the user reduces the target's healing by -50% for 6s.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Sanguine Rod",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Sanguine_Rod",
+     "editada_em": "17 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "santa-hat",
+   "nome": "Santa Hat",
+   "no_modulo_de_dados": true,
+   "efeito": "Santa Hat grants +60 movement speed at Tier 5 (+40 at Tier 1).\nIt is sold at Ruprecht's Shop for 200 Christmas Tokens during the Christmas 2026 event. Each purchase adds a Tier 1 Santa Hat with a random stat (Attack Damage, Ability Power or Hitpoints) directly to your Arsenal.\nEquipping a Santa Hat places any creature whose outfit supports a mount onto the Festive Snowman, both while placing it on the setup board and throughout battle. It is an exclusive equipment: it cannot drop from Exaltation Chests, does not count towards regular equipment achievements and cannot be forged with a Rainbow Shield wildcard.\nA memento from the Christmas Event (2026).",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Santa Hat",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Santa_Hat",
+     "editada_em": "18 December 2026"
+    }
+   ]
+  },
+  {
+   "id": "skull-helmet",
+   "nome": "Skull Helmet",
+   "no_modulo_de_dados": true,
+   "efeito": "Skull Helmet lowers your creatures max base hitpoints to 66.6 HP.\nSkull Helmet has no effect on Astronis, Black Knight, Cake Drake, Dharalion, Grynch Clan Commander, Mateusz Dragon Wielki, Monster Cauldron, Morguthis, Old Giant Spider, Omruc, Orshabaal, Rahemos, Regeneration Tank, Setzer Gambler, Ti, Vladrukh and Willi Wasp, nor on Grynch Clan Mastermind and The Percht Queen.\nIt also has no effect on the Giant Spider that appears as a boss in Mamma Longlegs Nest.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Rotten Graveyard",
+     "Katana Quest"
+    ],
+    "raids": [
+     "Buzzing Madness"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Skull Helmet",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Skull_Helmet",
+     "editada_em": "30 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "skullcracker-armor",
+   "nome": "Skullcracker Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Skullcracker Armor makes your creature explode when it dies and damage all surrounding creatures by 66 physical damage.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Shamanic Ritual",
+     "Darama Oasis"
+    ],
+    "mapas_impulsionados": [
+     "Demonrage Seal",
+     "Alawar's Vault",
+     "Elvenbane",
+     "A Shamanic Ritual"
+    ],
+    "raids": [
+     "Esuph IV"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Skullcracker Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Skullcracker_Armor",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "soft-boots",
+   "nome": "Soft Boots",
+   "no_modulo_de_dados": true,
+   "efeito": "At the start of the battle, the user's cooldown starts ready.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Darama Oasis"
+    ],
+    "mapas_impulsionados": [
+     "Darama Oasis"
+    ],
+    "raids": [
+     "Botham II"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Soft Boots",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Soft_Boots",
+     "editada_em": "6 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "spellbook-of-ancient-arcana",
+   "nome": "Spellbook of Ancient Arcana",
+   "no_modulo_de_dados": true,
+   "efeito": "The user receives 20% cooldown reduction.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Putrid Chamber"
+    ],
+    "mapas_impulsionados": [
+     "Putrid Chamber",
+     "Pierre's Kitchen",
+     "Serpentine Tower Basement"
+    ],
+    "raids": [
+     "Botham II"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Spellbook of Ancient Arcana",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Spellbook_of_Ancient_Arcana",
+     "editada_em": "6 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "springsprout-rod",
+   "nome": "Springsprout Rod",
+   "no_modulo_de_dados": true,
+   "efeito": "Springsprout Rod buffs your creatures heals by 20% when it heals an ally.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Teleporter Trap",
+     "Folda Boat",
+     "Frozen Aquifer"
+    ],
+    "raids": [
+     "An Arcanist Ritual",
+     "Botham II",
+     "Frosted Bunker"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Springsprout Rod",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Springsprout_Rod",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "stealth-ring",
+   "nome": "Stealth Ring",
+   "no_modulo_de_dados": true,
+   "efeito": "Stealth Ring makes the creature invisible for 4s.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Tomb Raver"
+    ],
+    "mapas_impulsionados": [
+     "Banshee's Last Room",
+     "Hedge Maze",
+     "Ab'Dendriel Hive"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Stealth Ring",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Stealth_Ring",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "steel-boots",
+   "nome": "Steel Boots",
+   "no_modulo_de_dados": true,
+   "efeito": "Steel Boots debuffs your creature with -40/-45/-50/-60 movement speed. At max tier, the user stays stationary.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Dragon Lair",
+     "Putrid Chamber"
+    ],
+    "mapas_impulsionados": [],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Steel Boots",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Steel_Boots",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "twin-axe",
+   "nome": "Twin Axe",
+   "no_modulo_de_dados": true,
+   "efeito": "When either you or your target is at 6%/8%/10%/12%/15% HP or below, you gain 100% double attack chance.\nOnly melee creatures can trigger this effect.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "A Secluded Herb",
+     "Shore Camp"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Twin Axe",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Twin_Axe",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "vampire-shield",
+   "nome": "Vampire Shield",
+   "no_modulo_de_dados": true,
+   "efeito": "Vampire Shield adds 15% heal to magic damage dealt.\nWorks only for single-target abilities or auto-attacks dealing magic damage.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "A Shamanic Ritual",
+     "Dwarven Bridge"
+    ],
+    "mapas_impulsionados": [
+     "Spider Lair",
+     "Ghostlands Library",
+     "Maze Gates",
+     "Ab'Dendriel Hive"
+    ],
+    "raids": [
+     "Frosted Bunker",
+     "Poacher Cave (Wolf)",
+     "Tower of Whitewatch (Helmet)",
+     "Tower of Whitewatch (Shield)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Vampire Shield",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Vampire_Shield",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "vile-axe",
+   "nome": "Vile Axe",
+   "no_modulo_de_dados": true,
+   "efeito": "Performing auto-attacks reduces the user's current cooldown by 0.1s/0.2s/0.3s/0.4s/0.5s (0.6s with the Awaken Cyclops upgrade).",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Cave Entrance",
+     "Dwarven Bridge",
+     "Minotaur Hell"
+    ],
+    "raids": []
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Vile Axe",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Vile_Axe",
+     "editada_em": "15 June 2026"
+    }
+   ]
+  },
+  {
+   "id": "wand-of-decay",
+   "nome": "Wand of Decay",
+   "no_modulo_de_dados": true,
+   "efeito": "Wand of Decay debuffs enemy creatures by -2 magic resist for 4.5s, up to 6 times by dealing AoE magic damage.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [
+     "Omruc's Hide and Sneak",
+     "Robson's Isle Ruins"
+    ],
+    "mapas_impulsionados": [
+     "Minotaur Hell",
+     "Ghostlands Ritual Site",
+     "Banshee's Last Room",
+     "Teleporter Trap",
+     "Folda Boat",
+     "Vega Mountain",
+     "Dwarven Brewery",
+     "Robson's Isle Ruins"
+    ],
+    "raids": [
+     "Jammed Mailbox"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Wand of Decay",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Wand_of_Decay",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "white-skull",
+   "nome": "White Skull",
+   "no_modulo_de_dados": true,
+   "efeito": "The user starts with 1 frag count. Upon reaching 3 frags, the user receives 35% attack speed.",
+   "obtencao": {
+    "bau_exaltacao": true,
+    "mapas": [],
+    "mapas_impulsionados": [
+     "Rotten Graveyard",
+     "Katana Quest"
+    ],
+    "raids": [
+     "Dwarven Bank Heist",
+     "Ghostlands Boneyard",
+     "Tower of Whitewatch (Helmet)",
+     "Tower of Whitewatch (Shield)"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "White Skull",
+     "url": "https://bestiaryarena.wiki.gg/wiki/White_Skull",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "windborn-colossus-armor",
+   "nome": "Windborn Colossus Armor",
+   "no_modulo_de_dados": true,
+   "efeito": "Upon being revived, the user gains 3x wind stacks. For every stack, the user gains 5 ability power.",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "An Arcanist Ritual"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Windborn Colossus Armor",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Windborn_Colossus_Armor",
+     "editada_em": "18 October 2026"
+    }
+   ]
+  },
+  {
+   "id": "witch-hat",
+   "nome": "Witch Hat",
+   "no_modulo_de_dados": true,
+   "efeito": "The user is able to control the Monster Cauldron.\nA memento from the Halloween Event (2025).",
+   "obtencao": {
+    "bau_exaltacao": false,
+    "mapas": [],
+    "mapas_impulsionados": [],
+    "raids": [
+     "Halloween Mansion"
+    ]
+   },
+   "fontes": [
+    {
+     "pagina": "Module:EquipmentData/data",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Module:EquipmentData/data",
+     "editada_em": "18 December 2026"
+    },
+    {
+     "pagina": "Witch Hat",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Witch_Hat",
+     "editada_em": "18 April 2026"
+    }
+   ]
+  },
+  {
+   "id": "depth-calcei",
+   "nome": "Depth Calcei",
+   "no_modulo_de_dados": false,
+   "efeito": "Moving around creates a subtle tremor that causes 4 true damage to enemies nearby.",
+   "obtencao": null,
+   "fontes": [
+    {
+     "pagina": "Depth Calcei",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Depth_Calcei",
+     "editada_em": "26 October 2026"
+    }
+   ],
+   "infobox": {
+    "title1": "Depth Calcei",
+    "image1": "[Depth Calcei]",
+    "image2": "[DepthCalceiInfo]",
+    "ignore_chest": "❌",
+    "ignore_loc": "❌",
+    "ignore_boosted": "❌",
+    "ignore_raid": "❌"
+   }
+  },
+  {
+   "id": "dreaded-cleaver",
+   "nome": "Dreaded Cleaver",
+   "no_modulo_de_dados": false,
+   "efeito": "Every time the user benefits from lifesteal effects, that effect gets an additive +25%. A memento from the Halloween Event (2026)",
+   "obtencao": null,
+   "fontes": [
+    {
+     "pagina": "Dreaded Cleaver",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Dreaded_Cleaver",
+     "editada_em": "26 October 2026"
+    }
+   ],
+   "infobox": {
+    "title1": "Dreaded Cleaver",
+    "image1": "[Dreaded Cleaver]",
+    "image2": "[DreadedCleaverInfo]",
+    "ignore_chest": "❌",
+    "ignore_loc": "❌",
+    "ignore_boosted": "❌",
+    "ignore_raid": "❌"
+   }
+  },
+  {
+   "id": "elvish-bow",
+   "nome": "Elvish Bow",
+   "no_modulo_de_dados": false,
+   "efeito": "The user tries to target the farthest enemy. Passive: +1 range Only works for ranged creatures.",
+   "obtencao": null,
+   "fontes": [
+    {
+     "pagina": "Elvish Bow",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Elvish_Bow",
+     "editada_em": "26 October 2026"
+    }
+   ],
+   "infobox": {
+    "title1": "Elvish Bow",
+    "image1": "[Elvish Bow]",
+    "image2": "[ElvishBowInfo]",
+    "ignore_chest": "❌",
+    "ignore_loc": "❌",
+    "ignore_boosted": "❌",
+    "ignore_raid": "❌"
+   }
+  },
+  {
+   "id": "sanguine-bow",
+   "nome": "Sanguine Bow",
+   "no_modulo_de_dados": false,
+   "efeito": "Killing a creature heals the user for 40% of its missing HP. Passive: +10% lifesteal Only works for ranged creatures.",
+   "obtencao": null,
+   "fontes": [
+    {
+     "pagina": "Sanguine Bow",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Sanguine_Bow",
+     "editada_em": "26 October 2026"
+    }
+   ],
+   "infobox": {
+    "title1": "Sanguine Bow",
+    "image1": "[Sanguine Bow]",
+    "image2": "[SanguineBowInfo]",
+    "ignore_chest": "❌",
+    "ignore_loc": "❌",
+    "ignore_boosted": "❌",
+    "ignore_raid": "❌"
+   }
+  },
+  {
+   "id": "vampire-silk-slippers",
+   "nome": "Vampire Silk Slippers",
+   "no_modulo_de_dados": false,
+   "efeito": "At the start of the battle, the user's cooldown starts ready. A memento from the Halloween Event (2026)",
+   "obtencao": null,
+   "fontes": [
+    {
+     "pagina": "Vampire Silk Slippers",
+     "url": "https://bestiaryarena.wiki.gg/wiki/Vampire_Silk_Slippers",
+     "editada_em": "26 October 2026"
+    }
+   ],
+   "infobox": {
+    "title1": "Vampire Silk Slippers",
+    "image1": "[Vampire Silk Slippers]",
+    "image2": "[VampireSilkSlippersInfo]",
+    "ignore_chest": "❌",
+    "ignore_loc": "❌",
+    "ignore_boosted": "❌",
+    "ignore_raid": "❌"
+   }
+  }
+ ]
+}
