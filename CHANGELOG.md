@@ -1,5 +1,11 @@
 # Versões
 
+## 0.15.0
+- Rodar stats refeito: os 5 genes com barra e valor, quantos genes cada dado roda, quais vão rodar (clique para trocar) e o resultado de cada dado. A janela continua na mesma criatura.
+- Novo botão "Rodar 1 dado", que só confirma na primeira vez de cada criatura, e "Parar" no meio de uma sequência.
+- Cópias para o tier: mostra o resultado de cada cópia sem fechar a janela.
+- A venda automática não toca em criatura que você rolou à mão.
+
 ## 0.14.1
 - O que falta: também simula suas criaturas despertadas (nível 50, genes em 20), quando mais nada resolve.
 

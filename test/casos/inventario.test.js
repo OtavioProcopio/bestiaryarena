@@ -82,7 +82,7 @@ test('creche: quem chegou ao máximo sai e entra outra que não faz falta', { pl
 });
 test('stats: rola só as repetidas até a cor certa, nunca a principal, a trancada ou a que já serve', { player: { inventory: DICE } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('azul', 1, 12, { exp: 5, tier: 0 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 }), mon('presa', 1, 8, { exp: 5, tier: 0, locked: true })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
-  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.body .near').first().click(); assert.equal((await h.calls()).length, 0);
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.tabs button', { hasText: 'Cópias' }).click(); await h.page.locator('.body .near').first().click(); assert.equal((await h.calls()).length, 0);
   await h.click('Rodar'); await h.says('Dados: ', 40000); const ids = new Set((await h.calls()).map((c) => c[1].monsterId)); assert(ids.size && [...ids].every((x) => ['f1', 'f2'].includes(x)), [...ids].join());
   assert((await h.calls()).length <= 12); assert((await h.calls()).every((c) => c[0] === 'inventory.diceManipulator' && c[1].rarity === 1));
 }, { diceMax: 12 });
@@ -92,9 +92,25 @@ test('stats: numa criatura, usa o dado certo no gene mais baixo e para ao chegar
   assert.equal((await h.calls()).length, 0); await h.click('Rodar'); await h.says('foi de 70% para 86% com 1 dado(s)');
   assert.deepEqual(await h.calls(), [['inventory.diceManipulator', { rarity: 5, manipStats: ['armor'], monsterId: 'main' }]]);
 });
+test('stats: rodar 1 dado mostra o resultado, fica na criatura e deixa rodar de novo', { dice: 11, player: { inventory: { ...DICE, diceManipulator3: 4 } } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('outra', 1, 17, { exp: 30, tier: 1 }), mon('urso', 2, 10, { exp: 20, tier: 1, hp: 4 })]; p.boardConfigs = {}; p.daycareSlots = []; });
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('select.pick').selectOption('urso'); await h.page.locator('.dice button', { hasText: 'Rare' }).click();
+  const gene = (g) => h.page.locator('.gene[data-gene=' + g + ']'); const on = () => h.page.locator('.gene[aria-pressed=true]').evaluateAll((l) => l.map((x) => x.dataset.gene));
+  assert.deepEqual(await on(), ['hp', 'ad', 'ap']); await gene('magicResist').click(); assert.equal((await on()).length, 3); assert((await on()).includes('magicResist'));
+  await h.click('Rodar 1 dado'); assert.equal((await h.calls()).length, 0); await h.click('Rodar'); await h.page.locator('.result', { hasText: 'Melhorou 44% para 53% (+9)' }).waitFor();
+  assert((await gene('hp').innerText()).includes('+7')); assert.equal(await h.page.locator('select.pick').inputValue(), 'urso'); await h.click('Rodar 1 dado'); await h.page.locator('.result', { hasText: 'Ficou igual' }).waitFor();
+  const calls = await h.calls(); assert.equal(calls.length, 2); assert(calls.every((c) => c[1].monsterId === 'urso' && c[1].rarity === 3 && c[1].manipStats.length === 3)); assert.equal(await h.page.locator('.rolls div').count(), 2);
+});
+test('stats: Parar interrompe a rolagem até a meta e a venda automática não toca na criatura', { dice: 5, player: { inventory: DICE } }, async (h) => {
+  await useEngine(h); await h.menu('Options', 'Venda automática'); await h.page.evaluate(() => { const p = game.ctx.player; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [mon('velho', 2, 19, { exp: 9, tier: 1 }), mon('novo', 2, 17, { exp: 5, tier: 0 })] }; });
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('select.pick').selectOption('novo'); await h.page.locator('.dice button', { hasText: /^Common/ }).click(); await h.page.locator('input[name=diceGoal]').fill('90');
+  await h.click('Rodar até chegar'); await h.click('Rodar'); await h.click('Parar'); await h.page.locator('.result', { hasText: 'Parado por você' }).waitFor({ timeout: 15000 }); await h.page.waitForTimeout(4000);
+  const calls = await h.calls(); assert(calls.length && calls.every((c) => c[0] === 'inventory.diceManipulator'), JSON.stringify(calls));
+}, { sellBelow: 60, sellKeep: 1 });
 test('stats: se a repetida cair numa cor de tier mais alto, guarda e segue com a próxima', { dice: 14, player: { inventory: DICE } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
-  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.body .near').first().click(); await h.click('Rodar'); await h.says('Dados: 2 usado(s), 0 cópia(s)', 15000);
+  await h.menu('Tools', 'Rodar stats (dados)...'); await h.page.locator('.tabs button', { hasText: 'Cópias' }).click(); await h.page.locator('.body .near').first().click(); await h.click('Rodar'); await h.says('Dados: 2 usado(s), 0 cópia(s)', 15000);
   assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.page.locator('.log').innerText()).includes('mudou'));
 });
 test('venda automática: espécie no tier 4 vende as novas; nas outras, guarda a cópia útil', {}, async (h) => {

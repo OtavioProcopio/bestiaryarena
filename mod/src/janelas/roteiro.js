@@ -1,4 +1,5 @@
 // Janelas do roteiro: o que fazer agora, loja de melhorias e despertar.
+import { GENE_NAMES } from '../nucleo/constantes.js';
 import { setAuto } from '../automaticos.js';
 import { closeWindow, button, confirmAction, face, ico, make, openPanel, windows } from './base.js';
 import { askClear } from './confirmacoes.js';
@@ -12,7 +13,7 @@ import { big } from '../nucleo/formato.js';
 import { genesOf, hasFlagB, player, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runQuick, runTask } from '../nucleo/tarefas.js';
-import { GENE_NAMES, awakenList, sealedFor, usableRunes, useRunes } from '../roteiro/despertar.js';
+import { awakenList, sealedFor, usableRunes, useRunes } from '../roteiro/despertar.js';
 import { UPGRADES, buyUpgrade, missingUpgrades } from '../roteiro/loja.js';
 import { nextSteps } from '../roteiro/passos.js';
 

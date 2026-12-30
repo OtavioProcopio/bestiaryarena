@@ -68,5 +68,14 @@ export const CSS = `
   .card { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 2px 6px; padding: 7px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; cursor: pointer; }
   .card input { position: absolute; opacity: 0; width: 1px; } .card b { font-size: 12px; font-weight: bold; } .card span { grid-column: 2; color: #555; } .card .ico { width: 18px; height: 18px; }
   .card:hover { border-color: #44527a; } .card:has(input:checked) { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; box-shadow: inset 0 0 0 1px #2c7a1c; } .card:has(input:focus-visible) { outline: 1px dotted #000; }
+  .genes { width: 400px; margin-bottom: 7px; background: #fff; border: 1px solid #7f8bab; }
+  .gene { display: grid; grid-template-columns: 18px 84px 1fr 22px 28px 60px; align-items: center; gap: 5px; width: 100%; padding: 5px 7px; border: 0; border-bottom: 1px solid #e4e1da; background: none; color: #000; text-align: left; }
+  .gene:last-child { border: 0; } .gene:hover:not(:disabled) { background: #dfe5f2; } .gene b { font-size: 13px; font-weight: bold; text-align: right; } .gene .meter { margin: 0; }
+  .gene[aria-pressed=true] { background: #fff3c4; } .gene[aria-pressed=true]:hover:not(:disabled) { background: #ffe99a; } .gene em { white-space: nowrap; color: #7a5a00; font-style: normal; font-weight: bold; }
+  .up { color: #1d7a10; font-weight: bold; } .down { color: #b01005; font-weight: bold; }
+  .dice { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 7px; width: 400px; } .dice button { padding: 4px 2px; color: #000; background: linear-gradient(#fff, #d4d2cd); border: 1px solid #98a0b5; border-radius: 3px; line-height: 1.35; } .dice b { display: block; font-weight: bold; } .dice button:disabled { opacity: .5; }
+  .dice [aria-pressed=true] { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; box-shadow: inset 0 0 0 1px #2c7a1c; }
+  .result { width: 400px; margin-bottom: 7px; padding: 6px 8px; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; font-size: 12px; } .result.good { background: #e4f5de; border-color: #2c7a1c; } .result.bad { background: #fbe3df; border-color: #b01005; }
+  .list.rolls { width: 400px; height: 74px; }
   .end { display: flex; justify-content: flex-end; gap: 6px; }
   button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }`;

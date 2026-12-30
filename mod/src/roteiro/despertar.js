@@ -8,7 +8,6 @@ import { planOf } from '../treino/maestria.js';
 import { quests, receive } from './conta.js';
 
 export const GENE_RUNES = { hp: 'runeHp', ad: 'runeAd', ap: 'runeAp', armor: 'runeAr', magicResist: 'runeMr' };
-export const GENE_NAMES = { hp: 'vida', ad: 'ataque', ap: 'habilidade', armor: 'armadura', magicResist: 'resist. mágica' };
 const STONES = [0, 1e4, 2e4, 5e4, 1e5, 5e5]; // XP de cada pedra do saber
 
 // Pesos em stamina, aproximados: uma runa cai a cada 480 (wiki) e o treino em grupo rende uns 9 mil de XP por stamina.

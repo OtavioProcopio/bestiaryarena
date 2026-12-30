@@ -78,7 +78,7 @@ export function runAutos(s) {
   if (auto.sell) {
     const left = cfg.sellLimit - (count.sold - autoStart.sell);
     if (left <= 0) return setAuto('sell', false, 'Limite de vendas atingido.');
-    const fresh = new Set(player().monsters.map((m) => String(m.id)).filter((id) => !knownIds.has(id)));
+    const fresh = new Set(player().monsters.map((m) => String(m.id)).filter((id) => !knownIds.has(id) && !estado.handRolled.has(id)));
     const { keep, mastered } = herdNeeds();
     const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
     // Espécie que já chegou ao tier 4 não precisa mais de cópias: as novas saem com qualquer gene, até o protegido.

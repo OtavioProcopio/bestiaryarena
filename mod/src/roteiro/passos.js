@@ -1,4 +1,5 @@
 // Roteiro: olha a conta inteira e diz o que vale mais a pena fazer agora, em ordem.
+import { GENE_NAMES } from '../nucleo/constantes.js';
 import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips } from '../inventario/itens.js';
 import { bodiesMissing, copyTiers } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
@@ -11,7 +12,7 @@ import { learnersNow } from '../treino/grupo.js';
 import { masteryList, title, upgradeTier } from '../treino/maestria.js';
 import { huntSpot, huntTask, taskState } from './caca.js';
 import { quests } from './conta.js';
-import { BLANK_GOLD, GENE_NAMES, awakenList, sealedFor, stonesFor, usableRunes, useAvarice, useBlank, useRunes, useStones } from './despertar.js';
+import { BLANK_GOLD, awakenList, sealedFor, stonesFor, usableRunes, useAvarice, useBlank, useRunes, useStones } from './despertar.js';
 import { missingUpgrades } from './loja.js';
 import { claimAll, readyRewards } from './recompensas.js';
 

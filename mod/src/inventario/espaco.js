@@ -3,7 +3,7 @@ import { copyTiers, rollable } from './dados-stats.js';
 import { sellCreatures, sellable } from './venda.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
-import { auto, autoStart, count } from '../nucleo/estado.js';
+import { auto, autoStart, count, estado } from '../nucleo/estado.js';
 import { bestiary, genesOf, hasFlag, player, rarityOf, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
@@ -38,7 +38,7 @@ function worth(m, plan, mastered) {
 export function roomPlan() {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
   const plans = new Map(masteryList().map((p) => [p.m.gameId, p]));
-  return sellable(null, 101).filter((m) => plans.get(m.gameId)?.m.id !== m.id)
+  return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && plans.get(m.gameId)?.m.id !== m.id)
     .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
     .filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
 }
