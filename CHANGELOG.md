@@ -1,5 +1,8 @@
 # Versões
 
+## 0.21.1
+- Loja de melhorias: Stamina máxima +1, com o ganho pelas Supreme que você tem e quantas é preciso usar para o gold voltar.
+
 ## 0.21.0
 - Farmar > Poções: pega as recompensas prontas, caça e entrega a task (que dá poção Ultimate e, a partir de 29 entregues, Supreme), pega a próxima e treina em grupo enquanto ela não chega.
 - A tela mostra quanto da stamina gasta volta em poções no seu histórico, e o andamento conta as que caíram.

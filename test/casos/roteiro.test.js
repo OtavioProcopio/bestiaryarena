@@ -25,6 +25,11 @@ test('loja: compra só com confirmação, desconta o gold e não oferece o que f
   await h.click('Comprar'); await h.says('Comprou Caldeirão'); assert.deepEqual((await h.calls()).map((c) => c[0]), ['store.buyMonsterSoup']);
   assert.equal(await h.page.evaluate(() => game.ctx.player.gold), 30000); await h.page.waitForTimeout(500); assert.equal(await h.page.locator('.step', { hasText: 'Caldeirão' }).count(), 0);
 });
+test('loja: stamina máxima mostra a conta com as Supreme e sobe de preço', { player: { gold: 5000, extraStaminaPoints: 10, flagsB: 0, questLog: {}, inventory: { stamina5: 18 } }, }, async (h) => {
+  await useEngine(h); await empty(h); await h.menu('Loja de melhorias...'); const row = h.page.locator('.step', { hasText: 'Stamina máxima' }); const text = await row.innerText(); assert(/Com as 18 que você tem, são \+18 .*umas \d+ Supreme/.test(text) && /1\.100|1,1/.test(text), text);
+  await row.locator('button').click(); await h.click('Comprar'); await h.says('Comprou Stamina máxima'); assert.deepEqual((await h.calls()).map((c) => c[0]), ['store.buyExtraStaminaPoints']);
+  await h.page.waitForTimeout(500); assert(/1\.200|1,2/.test(await row.innerText())); assert.deepEqual(await h.page.evaluate(() => [game.ctx.player.gold, game.ctx.player.extraStaminaPoints]), [3900, 11]);
+});
 test('runas: usa só as que faltam para 20, na criatura mais perto de despertar', { player: { inventory: { runeHp: 5, runeAr: 2 }, questLog: { tutorial: { step: 21 } } } }, async (h) => {
   await useEngine(h); await empty(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('rat', 1, 15, { exp: 45, tier: 4 }), mon('urso', 2, 20, { hp: 18, armor: 18, exp: 30, tier: 0 })]; });
   await h.menu('Roteiro...'); await h.click('Usar runas'); assert.equal((await h.calls()).length, 0); await h.page.locator('[aria-label="Deixar Bear com 100% de genes"] button', { hasText: 'Usar runas' }).click(); await h.says('100% de genes com 4 runa(s)', 15000);

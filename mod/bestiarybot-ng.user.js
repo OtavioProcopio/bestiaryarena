@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.21.0
+// @version      0.21.1
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.21.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.21.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -85,7 +85,7 @@ function ligar() {
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.21.0";
+      VERSION = "0.21.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -569,7 +569,7 @@ function ligar() {
       estado.quick = false;
     }
   }
-  async function runTask(name, fn, extra = {}) {
+  async function runTask(name, fn, extra2 = {}) {
     if (estado.busy) {
       log("Aguarde: " + (estado.doing || "outra tarefa") + " em andamento. STOP cancela.", "warn");
       return false;
@@ -577,7 +577,7 @@ function ligar() {
     estado.busy = true;
     estado.doing = name;
     const mine = estado.epoch;
-    const task = estado.task = { name, began: Date.now(), count: { ...count }, say: "", ...extra };
+    const task = estado.task = { name, began: Date.now(), count: { ...count }, say: "", ...extra2 };
     const end = (ok, why) => {
       task.ended = { ok, why, at: Date.now(), count: { ...count } };
     };
@@ -2674,7 +2674,7 @@ function ligar() {
   });
 
   // mod/src/roteiro/conta.js
-  function receive(reply, extra) {
+  function receive(reply, extra2) {
     updatePlayer((prev) => {
       const inventory = { ...prev.inventory };
       for (const [key, change] of Object.entries(reply.inventoryDiff || {})) inventory[key] = Math.max(0, plus(inventory[key], change));
@@ -2690,7 +2690,7 @@ function ligar() {
       const born = [...reply.addedMonsters || [], ...reply.gazers || []];
       if (born.length) next.monsters = [...prev.monsters, ...born];
       if (reply.nextEquip?.id) next.equips = [...prev.equips, reply.nextEquip];
-      return extra ? extra(next) : next;
+      return extra2 ? extra2(next) : next;
     });
   }
   function gains(reply) {
@@ -2995,8 +2995,8 @@ function ligar() {
       const { keep, mastered } = herdNeeds();
       const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
       if (!ids.length && cfg.sellMastered && mastered.size) {
-        const extra = sellable(fresh, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))).map((m) => String(m.id));
-        if (extra.length) return autoTask("sell", (mine) => sellCreatures(extra, left, mine, 101, "a espécie já está no tier 4"));
+        const extra2 = sellable(fresh, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))).map((m) => String(m.id));
+        if (extra2.length) return autoTask("sell", (mine) => sellCreatures(extra2, left, mine, 101, "a espécie já está no tier 4"));
       }
       if (ids.length) return autoTask("sell", (mine) => sellCreatures(ids, left, mine, void 0, "genes abaixo de " + cfg.sellBelow + "% e sem uso como cópia"));
     }
@@ -4635,7 +4635,7 @@ function ligar() {
         () => runQuick("Subir tier", (mine) => upgradeTier(x.m.id, ids, mine)).then(again)
       );
     });
-    const extra = make("button", "btn", "Vender sobras dela", () => {
+    const extra2 = make("button", "btn", "Vender sobras dela", () => {
       const x = current2();
       const list = leftovers(x);
       const ids = list.map((m) => String(m.id));
@@ -4651,7 +4651,7 @@ function ligar() {
       const x = current2();
       one.hidden = !x;
       up.hidden = !x?.ready;
-      extra.hidden = !x || !leftovers(x).length;
+      extra2.hidden = !x || !leftovers(x).length;
       const costs = x ? wayNotes.map(([note, dice]) => {
         const c = pathCost(x, dice);
         note.textContent = wayText(c, dice);
@@ -4688,7 +4688,7 @@ function ligar() {
     show();
     return {
       nodes: [make("p", "label", "Mais perto de evoluir"), near, row2, one, ways, warn],
-      more: [odds, up, extra],
+      more: [odds, up, extra2],
       goal: () => ({ kind: "masterizar", id: pick.value === QUEUE ? null : pick.value })
     };
   }
@@ -5972,6 +5972,13 @@ function ligar() {
   });
 
   // mod/src/roteiro/loja.js
+  function capWhy() {
+    const spent2 = data.batalhas.reduce((n, b) => n + (b.c || 0), 0);
+    const each = SELL_GOLD + (spent2 ? data.batalhas.reduce((n, b) => n + (b.o || 0), 0) / spent2 : 8);
+    const uses = Math.ceil(100 * (extra() + 1) / each);
+    const have2 = stock("stamina5");
+    return "cada Supreme render +1 e a barra demorar mais a encher parada. Com as " + have2 + " que você tem, são +" + have2 + " de stamina. O gold volta depois de umas " + uses + " Supreme usadas" + (have2 >= uses ? ": já compensa" : ", então deixe para quando sobrar");
+  }
   async function buyUpgrade(id, mine) {
     const item = UPGRADES.find((u) => u.id === id);
     if (!item || item.have()) throw new Halt("Você já tem essa melhoria.");
@@ -5984,7 +5991,7 @@ function ligar() {
     });
     act("compra", "Comprou " + item.name + " por " + -reply.goldDiff + " de gold.");
   }
-  var flag, flagB, quest, UPGRADES, missingUpgrades;
+  var flag, flagB, quest, EXTRA_CAP, extra, SELL_GOLD, UPGRADES, missingUpgrades;
   var init_loja = __esm({
     "mod/src/roteiro/loja.js"() {
       init_erros();
@@ -5995,6 +6002,9 @@ function ligar() {
       flag = (name) => ({ have: () => hasFlag(name), gain: (next) => ({ ...next, flags: withFlag(next.flags, name) }) });
       flagB = (name) => ({ have: () => hasFlagB(name), gain: (next) => ({ ...next, flagsB: withFlagB(next.flagsB, name) }) });
       quest = (name) => ({ have: () => !!quests()[name], gain: (next) => next });
+      EXTRA_CAP = 120;
+      extra = () => Number(player()?.extraStaminaPoints) || 0;
+      SELL_GOLD = 5;
       UPGRADES = [
         { id: "mountainFortress", name: "Forte da Montanha", price: 1500, call: "buyMountainFortress", why: "subir o tier das criaturas", ...flag("mountainFortress") },
         { id: "daycare", name: "Creche", price: 1500, call: "buyDaycareSlot", why: "ganhar XP o dia todo sem gastar stamina", have: () => player().daycareSlots?.length >= 1, gain: (next, r) => ({ ...next, daycareSlots: [...next.daycareSlots, { id: r.nextDaycareSlotId }] }) },
@@ -6019,6 +6029,11 @@ function ligar() {
         { id: "genie", name: "Hy'genie", price: 15e3, call: "buyGenie", why: "juntar tudo de uma vez; o bot já junta sozinho, só mais devagar", ...flag("genie") },
         { id: "plant", name: "Planta Dragão", price: 1e5, call: "buyPlant", why: "vender sozinha durante o autoplay; o bot já faz isso", ...quest("plant") },
         { id: "goto", name: "Teleporte Gnômico", price: 2e4, call: "buyGoto", why: "trocar de mapa mais rápido; o bot já faz isso", ...flagB("goto") },
+        { id: "staminaCap", name: "Stamina máxima +1", get price() {
+          return 100 * (extra() + 1);
+        }, call: "buyExtraStaminaPoints", get why() {
+          return capWhy();
+        }, have: () => extra() >= EXTRA_CAP, gain: (next, r) => ({ ...next, extraStaminaPoints: extra() + (Number(r.extraStaminaPointsDiff) || 0) }) },
         { id: "staminaRefiller", name: "Refil de Stamina", price: 15e4, call: "buyStaminaRefiller", why: "beber poções sozinho; o bot já faz isso", ...flagB("staminaRefiller") }
       ];
       missingUpgrades = () => UPGRADES.filter((u) => !u.have() && (!u.needs || u.needs()));

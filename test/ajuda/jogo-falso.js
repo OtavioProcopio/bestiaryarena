@@ -76,6 +76,7 @@ function fakeGame(opts) {
     if (proc === 'inventory.monsterStatRune') { const k = { runeHp: 'hp', runeAr: 'armor' }[json.rune]; data = { nextStatValue: ctx.player.monsters.find((x) => x.id === json.monsterId)[k] + 1, inventoryDiff: { [json.rune]: -1 } }; }
     if (proc === 'inventory.insightStone') data = { addedExp: 20, nextExp: 0, inventoryDiff: { insightStone5: -1 } };
     if (proc.startsWith('store.buy')) data = { goldDiff: -15000 };
+    if (proc === 'store.buyExtraStaminaPoints') data = { goldDiff: -100 * (ctx.player.extraStaminaPoints + 1), extraStaminaPointsDiff: 1 };
     if (proc === 'game.sellMonster') data = { goldValue: 60 };
     return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
   };
