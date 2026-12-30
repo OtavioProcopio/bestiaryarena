@@ -1,0 +1,4 @@
+[
+  { "criatura": "Orc Spearman", "nivel": 25, "genes": 14 },
+  { "criatura": "Snake", "nivel": 15, "genes": { "hp": 12, "ad": 15, "ap": 8, "armor": 10, "mr": 9 }, "equipamento": { "atributo": "ad", "tier": 2 } }
+]
