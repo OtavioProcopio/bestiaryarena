@@ -3,7 +3,7 @@
 Mod para o [Bestiary Arena](https://bestiaryarena.com/) com a cara do antigo TibiaBot NG.
 Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 
-> **Ainda não foi testado no jogo real.** Passou apenas em testes com página e servidor falsos.
+> **Só a leitura do deck foi confirmada no jogo real.** Batalhas, poções, pergaminhos e venda passaram apenas em testes com página e servidor falsos.
 
 ![Janela do BestiaryBot NG com menus em cascata](docs/interface.png)
 
@@ -13,7 +13,7 @@ Antes de usar, leia [regras e risco para a conta](docs/regras-e-risco.md).
 | --- | --- |
 | **Main** | Status, exportar deck, limpar log, restaurar padrões, sair |
 | **Options** | Liga e desliga poção automática, junção de pergaminhos e venda automática; configurações |
-| **Tools** | Iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
+| **Tools** | Melhor time, iniciar batalha, beber uma poção, juntar pergaminhos, usar pergaminhos, vender criaturas |
 | **Map** | Ir para o mapa boosted do dia |
 
 **STOP** desliga tudo, interrompe a tarefa atual e pausa o autoplay. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
@@ -54,10 +54,18 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 ## Suposições a confirmar no jogo real
 
 - Os pedidos de poção, fusão, pergaminho e venda têm o formato usado hoje pelos mods da comunidade.
-- `globalThis.state` traz inventário, criaturas, creche e times salvos com os nomes documentados.
+- `globalThis.state` traz inventário, creche e times salvos com os nomes documentados. A leitura de criaturas, equipamentos e mapas já foi confirmada no jogo real.
 - A stamina está no elemento com título "Stamina", o início em um botão "Start" ou "Iniciar" e a pausa no ícone `lucide-pause`.
 - Pausar o autoplay deixa a batalha atual terminar.
 - A verificação humana é reconhecível na página.
+
+## Melhor time
+
+**Tools > Melhor time** lê suas criaturas e itens direto do jogo e sugere times para o mapa aberto ou para todos (alguns minutos; STOP cancela). O cálculo roda no seu navegador e não envia nada. É uma estimativa: ainda não considera habilidades nem posição no mapa, então confira no sandbox. O mod só sugere; quem monta o time e equipa os itens é você. Detalhes em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
+
+## Desenvolvimento
+
+`mod/bestiarybot-ng.js` é gerado. Edite `mod/src/` ou `otimizador/src/` e rode `node ferramentas/empacotar.mjs`.
 
 ## Deck exportado
 

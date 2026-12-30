@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const { chromium } = require('playwright');
+require('child_process').execFileSync('node', [path.join(__dirname, '../ferramentas/empacotar.mjs'), '--conferir'], { stdio: 'inherit' });
 const source = fs.readFileSync(path.join(__dirname, '../mod/bestiarybot-ng.js'), 'utf8');
 
 function fakeGame(opts) {
@@ -175,6 +176,34 @@ test('exporta o deck sem dados da conta e sem chamar o servidor', {}, async (h) 
   assert.deepEqual(d.equipamentos, [{ id: 'e', nome: 'Boots', gameId: 3, tier: 4, stat: 'ad' }]);
   assert.equal(d.mapas[0].inimigos[0].nome, 'Rat'); assert.deepEqual(d.mapas[1].inimigos, []); assert.deepEqual(d.bases.Bear, { hp: 10 });
   assert.equal((await h.calls()).length, 0);
+});
+
+const realistic = (() => {
+  // Deck inventado do otimizador, no formato do estado do jogo.
+  const d = JSON.parse(fs.readFileSync(path.join(__dirname, '../otimizador/dados/deck-exemplo.json'), 'utf8'));
+  d.criaturas.forEach((c, i) => { c.gameId = i + 1; });
+  return { names: Object.fromEntries(d.criaturas.map((c) => [c.gameId, c.nome])), monsters: d.criaturas.map((c) => ({ ...c, ...c.genes })), equips: [] };
+})();
+async function useRealistic(h) {
+  await h.page.evaluate((x) => {
+    Object.assign(game.ctx.player, { monsters: x.monsters, equips: x.equips });
+    state.utils.getMonster = (id) => ({ metadata: { name: x.names[id] } }); state.utils.ROOMS = [];
+  }, realistic);
+}
+test('melhor time: calcula o mapa atual sem chamar o servidor', {}, async (h) => {
+  await useRealistic(h); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual');
+  await h.page.getByText('Pronto. Ordem').waitFor(); const t = await h.page.locator('.teams').textContent();
+  assert(t.startsWith('Sewers') && /1\. .+ nv \d+ \(\d+%\)/.test(t), t); assert.equal((await h.calls()).length, 0);
+});
+test('melhor time: todos os mapas mostra progresso e STOP cancela', {}, async (h) => {
+  await useRealistic(h); await h.menu('Tools', 'Melhor time...'); await h.click('Todos os mapas');
+  await h.page.getByText(/Calculando\.\.\. \d+ de \d+/).waitFor(); await h.click('STOP'); await h.says('PARADO');
+  const n = await h.page.locator('.teams div').count(); await h.page.waitForTimeout(1500); assert.equal(await h.page.locator('.teams div').count(), n);
+  await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor();
+});
+test('melhor time: avisa quando nenhuma criatura é conhecida', {}, async (h) => {
+  await h.page.evaluate(() => { state.utils.getMonster = () => ({ metadata: { name: 'Inexistente' } }); });
+  await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.says('nenhuma criatura');
 });
 
 (async () => {
