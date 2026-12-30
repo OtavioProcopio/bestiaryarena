@@ -15,12 +15,13 @@ onmessage = ({ data: { deck, mapa, criterio } }) => {
           soPrimeiroAndar: s.mapa.formacoes > 1,
           ignorados: s.cegos.habilidades.length + s.cegos.itens.length,
           foraDoCalculo: [...new Set(s.ignoradas)],
-          times: s.sugestoes.map(({ time, r }) => ({
+          times: s.sugestoes.map(({ time, r, posicao }) => ({
             vitoria: r.taxaVitoria, rank: r.rankPior,
+            casas: posicao?.casas ?? null, presas: posicao?.presas ?? 0,
             criaturas: time.map((c) => ({
-              nome: c.nome, nivel: c.nivel,
+              id: c.origem.id, nome: c.nome, nivel: c.nivel,
               genes: Object.values(c.origem.genes).reduce((a, b) => a + b, 0),
-              item: c.equipamento ? { nome: c.equipamento.nome, tier: c.equipamento.tier, atributo: c.equipamento.atributo } : null
+              item: c.equipamento ? { id: c.equipamento.id, nome: c.equipamento.nome, tier: c.equipamento.tier, atributo: c.equipamento.atributo } : null
             }))
           }))
         };

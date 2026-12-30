@@ -31,12 +31,20 @@ function fakeGame(opts) {
   const g = window.game = { ctx, starts: 0, pauses: 0, battles: 0, stamina: opts.stamina ?? 100, calls: [], times: [], sent: [] };
   const part = (k) => ({
     getSnapshot: () => ({ context: ctx[k] }),
-    send: (e) => { g.sent.push(e.type); if (e.type === 'setState') ctx[k] = e.fn(ctx[k]); if (e.type === 'selectRoomById') ctx[k].selectedMap.selectedRoom.id = e.roomId; }
+    send: (e) => { g.sent.push(e.type); if (e.type === 'setState') ctx[k] = e.fn(ctx[k]); if (e.type === 'setPlayMode') ctx[k].mode = e.mode;
+      if (e.type === 'autoSetupBoard') ctx[k].boardConfig = [{ type: 'file', villain: true, tileIndex: 85 }, ...e.setup.map((x) => ({ type: 'player', databaseId: x.monsterId, equipId: x.equipId, tileIndex: x.tileIndex }))];
+      if (k === 'board' && ctx.board.gameStarted && !g.world) { // batalha local; fora do sandbox seria no servidor
+        g.world = true; (g.modes ||= []).push([ctx.board.mode, ctx.board.customSandboxSeed]); if (ctx.board.mode !== 'sandbox') g.stamina -= 3;
+        ctx.gameTimer = { state: 'initial', currentTick: 0 };
+        g.end = setTimeout(() => { ctx.gameTimer = { state: 'victory', currentTick: 200, readableGrade: 'S+', rankPoints: 5 }; }, opts.slow || 400);
+      }
+      if (k === 'board' && !ctx.board.gameStarted && g.world) { g.world = false; clearTimeout(g.end); }
+      if (e.type === 'selectRoomById') ctx[k].selectedMap.selectedRoom.id = e.roomId; }
   });
   if (!opts.noState) window.state = { GAME_VERSION: 7, board: part('board'), player: part('player'), gameTimer: part('gameTimer'), daily: part('daily'),
     utils: { ROOMS: [{ id: 'r', type: 'single', maxTeamSize: 4, staminaCost: 3, file: { data: { hitboxes: [true, false] } } }, { id: 'boo', type: 'multi' }],
     getEquipment: () => ({ metadata: { name: 'Boots' } }), getBoardMonstersFromRoomId: (id) => { if (id === 'boo') throw new Error('x'); return [{ tileIndex: 85, villain: true, gameId: 1, level: 10, tier: 0, equip: null }]; },
-    ROOM_NAME: { r: 'Sewers', boo: 'Boosted' }, getMonster: (id) => ({ metadata: { name: { 1: 'Rat', 2: 'Bear' }[id], baseStats: { hp: 10 } } }), Flags: class { isSet() { return !opts.noGenie; } } } };
+    ROOM_NAME: { r: 'Sewers', boo: 'Boosted' }, getMonster: (id) => ({ metadata: { name: { 1: 'Rat', 2: 'Bear' }[id], baseStats: { hp: 10 } } }), Flags: class { isSet(k) { return k === 'sandbox' ? !opts.noSandbox : !opts.noGenie; } } } };
   const draw = () => { st.textContent = g.stamina; pause.style.display = ctx.board.autoplay.state === 'running' ? '' : 'none'; };
   g.draw = draw;
   let summons = 0;
@@ -184,11 +192,12 @@ const realistic = (() => {
   d.criaturas.forEach((c, i) => { c.gameId = i + 1; });
   return { names: Object.fromEntries(d.criaturas.map((c) => [c.gameId, c.nome])), monsters: d.criaturas.map((c) => ({ ...c, ...c.genes })), equips: [] };
 })();
-async function useRealistic(h) {
-  await h.page.evaluate((x) => {
+async function useRealistic(h, withMap) {
+  await h.page.evaluate(({ x, withMap }) => {
     Object.assign(game.ctx.player, { monsters: x.monsters, equips: x.equips });
-    state.utils.getMonster = (id) => ({ metadata: { name: x.names[id] } }); state.utils.ROOMS = [];
-  }, realistic);
+    state.utils.getMonster = (id) => ({ metadata: { name: x.names[id] } }); state.utils.ROOMS = !withMap ? [] : [{ id: 'r', type: 'single', maxTeamSize: 5, staminaCost: 3, file: { data: { hitboxes: Array(165).fill(false), blocked: [] } } }];
+    game.antes = JSON.stringify([game.ctx.board.mode, game.ctx.board.boardConfig]);
+  }, { x: realistic, withMap });
 }
 test('melhor time: calcula o mapa atual sem chamar o servidor', {}, async (h) => {
   await useRealistic(h); await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual');
@@ -204,6 +213,33 @@ test('melhor time: todos os mapas mostra progresso e STOP cancela', {}, async (h
 test('melhor time: avisa quando nenhuma criatura é conhecida', {}, async (h) => {
   await h.page.evaluate(() => { state.utils.getMonster = () => ({ metadata: { name: 'Inexistente' } }); });
   await h.menu('Tools', 'Melhor time...'); await h.click('Mapa atual'); await h.says('nenhuma criatura');
+});
+
+const boardNow = (h) => h.page.evaluate(() => ({ igual: JSON.stringify([game.ctx.board.mode, game.ctx.board.boardConfig]) === game.antes, fighting: game.ctx.board.gameStarted, stamina: game.stamina, starts: game.starts, modes: game.modes || [], calls: game.calls.length }));
+async function calcAndTry(h) {
+  await useRealistic(h, true); await h.menu('Tools', 'Melhor time...'); assert(await h.page.locator('button.try').isDisabled());
+  await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor(); await h.click('Testar no sandbox');
+}
+test('sandbox: testa os times sem gastar nada e devolve o mapa', {}, async (h) => {
+  await calcAndTry(h); await h.page.getByText('Teste terminado').waitFor({ timeout: 25000 });
+  const b = await boardNow(h); const times = await h.page.locator('.teams .test').allTextContents();
+  assert(times.length && times.every((t) => t === 'Sandbox: venceu 3 de 3, rank 5, 200 ticks em média'), times.join('|'));
+  assert.equal(b.modes.length, times.length * 3); assert(b.modes.every((m) => m[0] === 'sandbox')); assert.equal(new Set(b.modes.map((m) => m[1])).size, b.modes.length);
+  assert.deepEqual([b.igual, b.fighting, b.stamina, b.starts, b.calls], [true, false, 100, 0, 0]);
+});
+test('sandbox: STOP interrompe a batalha e devolve o mapa', { slow: 60000 }, async (h) => {
+  await calcAndTry(h); await h.page.waitForFunction(() => game.modes?.length === 1); await h.menu('Tools', 'Iniciar batalha'); await h.says('Aguarde o fim do teste');
+  await h.click('STOP'); await h.page.getByText('Teste interrompido').waitFor();
+  const b = await boardNow(h); assert.deepEqual([b.igual, b.fighting, b.modes.length, b.stamina, b.starts], [true, false, 1, 100, 0]);
+});
+test('sandbox: para se você trocar de modo, e não mexe no que você escolheu', { slow: 60000 }, async (h) => {
+  await calcAndTry(h); await h.page.waitForFunction(() => game.modes?.length === 1);
+  await h.page.evaluate(() => { game.ctx.board = { ...game.ctx.board, mode: 'manual', gameStarted: false }; }); await h.says('modo de jogo mudou');
+  await h.page.waitForTimeout(1000); const b = await boardNow(h); assert.deepEqual([b.modes.length, b.stamina, b.starts, b.fighting], [1, 100, 0, false]);
+  assert.equal(await h.page.evaluate(() => game.ctx.board.mode), 'manual');
+});
+test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async (h) => {
+  await calcAndTry(h); await h.says('não tem o sandbox'); const b = await boardNow(h); assert.deepEqual([b.igual, b.modes.length], [true, 0]);
 });
 
 (async () => {

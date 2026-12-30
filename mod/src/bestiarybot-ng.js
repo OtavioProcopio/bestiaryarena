@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -179,6 +179,10 @@
     return { ...prev, inventory, ...(questLogDiff && { questLog: { ...prev.questLog, ...questLogDiff } }) };
   }
 
+  function hasFlag(name) {
+    try { return new globalThis.state.utils.Flags(player().flags).isSet(name) === true; } catch (_) { return false; }
+  }
+
   // Executa uma tarefa por vez e devolve true se ela terminou bem.
   async function runTask(name, fn) {
     if (busy) { log('Aguarde: outra tarefa está em andamento.', 'warn'); return false; }
@@ -239,9 +243,7 @@
   }
 
   // O Hy'genie só acelera: junta várias de uma vez. Sem ele, é uma fusão por pedido, como no inventário.
-  function hasGenie() {
-    try { return new globalThis.state.utils.Flags(player().flags).isSet('genie') === true; } catch (_) { return false; }
-  }
+  const hasGenie = () => hasFlag('genie');
 
   async function fuseScrolls(mine) {
     const genie = hasGenie();
@@ -360,6 +362,7 @@
   function battleBlocker(s) {
     if (humanCheckVisible()) return 'Há uma verificação humana na tela. Resolva você mesmo.';
     if (!s) return 'Estado do jogo indisponível.';
+    if (testing) return 'Aguarde o fim do teste no sandbox.';
     if (!['sandbox', 'manual', 'autoplay'].includes(s.mode)) return 'Modo de jogo desconhecido.';
     if (s.fighting || sessionActive(s)) return 'Já existe uma batalha em andamento.';
     if (!s.allies) return 'Coloque suas criaturas no mapa antes.';
@@ -438,6 +441,101 @@
     if (cfg.battleReserve > 0 && (s.stamina === null || s.cost === null)) return stopBattle('Leitura de stamina perdida.');
     // Com a poção automática ligada, ela repõe a stamina; a reserva continua valendo.
     if (s.stamina !== null && s.cost !== null && cfg.battleReserve > 0 && s.stamina - s.cost < cfg.battleReserve) return stopBattle('Reserva de stamina.');
+  }
+
+  // ---------- teste dos times no sandbox ----------
+
+  const TEST_RUNS = 3; // batalhas por time
+  const TEST_TIMEOUT_MS = 300000;
+  let testing = false;
+  const testResults = []; // o que cada batalha deu, para calibrar o otimizador
+
+  const updateBoard = (fn) => globalThis.state.board.send({ type: 'setState', fn });
+  const roomNow = () => contextOf('board')?.selectedMap?.selectedRoom;
+
+  // Lança se algo mudou desde o começo do teste: nunca segue fora do sandbox nem em outro mapa.
+  function checkSandbox(roomId, mine) {
+    checkEpoch(mine);
+    if (humanCheckVisible()) throw new Halt('Verificação humana na tela. Resolva você mesmo.');
+    if (contextOf('board')?.mode !== 'sandbox' || roomNow()?.id !== roomId) throw new Halt('O mapa ou o modo de jogo mudou. Parei o teste.');
+  }
+
+  function setupTeam(team) {
+    updateBoard((prev) => ({ ...prev, gameStarted: false, floor: 0 }));
+    // Mesmo comando que o jogo usa para montar um time salvo. Não fala com o servidor.
+    globalThis.state.board.send({
+      type: 'autoSetupBoard',
+      setup: team.criaturas.map((c, i) => ({ monsterId: c.id, equipId: c.item?.id ?? null, tileIndex: team.casas[i] }))
+    });
+    const placed = (contextOf('board')?.boardConfig || []).filter((b) => b.type === 'player');
+    const ok = placed.length === team.criaturas.length &&
+      team.criaturas.every((c, i) => placed.some((b) => String(b.databaseId) === String(c.id) && b.tileIndex === team.casas[i]));
+    if (!ok) throw new Halt('O jogo não aceitou o time nas casas sugeridas.');
+  }
+
+  async function sandboxBattle(roomId, mine) {
+    const seed = Math.floor(Math.random() * 2147483647);
+    checkSandbox(roomId, mine);
+    // Não clica em Start: a troca é feita de uma vez e só vale se o modo for sandbox, então não há como gastar stamina.
+    updateBoard((prev) => (prev.mode === 'sandbox' ? { ...prev, customSandboxSeed: seed, gameStarted: true } : prev));
+    const deadline = Date.now() + TEST_TIMEOUT_MS;
+    let fresh = false; // ignora o resultado que sobrou da batalha anterior
+    try {
+      while (Date.now() < deadline) {
+        await sleep(100);
+        checkSandbox(roomId, mine);
+        const t = contextOf('gameTimer');
+        if (t?.state === 'initial') fresh = true;
+        else if (fresh && t) return { seed, vitoria: t.state === 'victory', ticks: t.currentTick ?? null, nota: t.readableGrade ?? null, rank: t.rankPoints ?? null };
+        if (contextOf('board')?.gameStarted !== true) throw new Halt('A batalha foi interrompida no jogo. Parei o teste.');
+      }
+      throw new Halt('A batalha não terminou a tempo.');
+    } finally {
+      updateBoard((prev) => (prev.mode === 'sandbox' ? { ...prev, gameStarted: false } : prev));
+    }
+  }
+
+  // teams: times calculados para o mapa atual. report(i, texto, venceuTodas) atualiza a janela.
+  async function testTeams(mapName, teams, report, mine) {
+    const s = readState();
+    const room = roomNow();
+    if (humanCheckVisible()) throw new Halt('Há uma verificação humana na tela. Resolva você mesmo.');
+    if (!s || !room) throw new Halt('Estado do jogo indisponível.');
+    if (!hasFlag('sandbox')) throw new Halt('Sua conta ainda não tem o sandbox do jogo.');
+    if (s.map !== mapName) throw new Halt('Volte para o mapa ' + mapName + ' ou calcule de novo.');
+    if (s.fighting || sessionActive(s) || run.phase !== 'idle') throw new Halt('Termine a batalha atual antes.');
+    const { mode, floor, boardConfig, customSandboxSeed } = contextOf('board');
+    testing = true;
+    refresh();
+    try {
+      if (mode !== 'sandbox') globalThis.state.board.send({ type: 'setPlayMode', mode: 'sandbox' });
+      for (const [i, team] of teams.entries()) {
+        const results = [];
+        for (let n = 1; n <= TEST_RUNS; n++) {
+          report(i, 'batalha ' + n + ' de ' + TEST_RUNS + '...');
+          checkSandbox(room.id, mine);
+          setupTeam(team);
+          await sleep(300); // deixa a tela do jogo acompanhar
+          const result = await sandboxBattle(room.id, mine);
+          results.push(result);
+          testResults.push({ mapa: mapName, time: team.criaturas, casas: team.casas, ...result });
+        }
+        const won = results.filter((x) => x.vitoria);
+        const ticks = won.map((x) => x.ticks).filter(Number.isFinite);
+        const ranks = won.map((x) => x.rank).filter(Number.isFinite);
+        const text = 'venceu ' + won.length + ' de ' + TEST_RUNS +
+          (ranks.length ? ', rank ' + Math.min(...ranks) + (Math.max(...ranks) > Math.min(...ranks) ? ' a ' + Math.max(...ranks) : '') : '') +
+          (ticks.length ? ', ' + Math.round(ticks.reduce((a, b) => a + b, 0) / ticks.length) + ' ticks em média' : '');
+        report(i, text, won.length === TEST_RUNS);
+        log('Sandbox, ' + mapName + ', ' + (i + 1) + 'º time: ' + text + '.', won.length ? 'good' : 'warn');
+      }
+    } finally {
+      testing = false;
+      // Devolve o mapa como estava, a menos que você já tenha mudado de mapa ou de modo.
+      if (roomNow()?.id === room.id && contextOf('board').mode === 'sandbox') {
+        updateBoard((prev) => ({ ...prev, gameStarted: false, mode, floor, boardConfig, customSandboxSeed }));
+      }
+    }
   }
 
   // ---------- automáticos ----------
@@ -686,7 +784,7 @@
     const roomId = contextOf('daily')?.boostedMap?.roomId;
     const s = readState();
     if (!roomId || !s) return log('Mapa boosted não encontrado.', 'bad');
-    if (s.fighting || sessionActive(s) || run.phase !== 'idle') return log('Termine a batalha atual antes de trocar de mapa.', 'warn');
+    if (s.fighting || sessionActive(s) || run.phase !== 'idle' || testing) return log('Termine a batalha atual antes de trocar de mapa.', 'warn');
     globalThis.state.board.send({ type: 'selectRoomById', roomId });
     log('Mapa boosted: ' + (globalThis.state.utils?.ROOM_NAME?.[roomId] ?? roomId) + '.', 'good');
   }
@@ -712,6 +810,7 @@
       maxTeamSize: room.maxTeamSize ?? null,
       staminaCost: room.staminaCost ?? null,
       hitboxes: attempt(() => room.file.data.hitboxes),
+      bloqueadas: attempt(() => [...room.file.data.blocked]), // só não aceitam aliados fora do sandbox
       inimigos: (attempt(() => utils.getBoardMonstersFromRoomId(room.id)) || []).filter((e) => e.villain !== false).map((e) => ({
         tileIndex: e.tileIndex ?? null,
         nome: addBase(e.gameId),
@@ -750,11 +849,12 @@
   const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido'], ['seguranca', 'Vencer com mais folga'], ['xpPorMinuto', 'Mais XP por minuto']];
   const STAT_NAMES = { ad: 'ataque', hp: 'vida', ap: 'habilidade' };
   let worker = null;
+  let suggested = null; // últimas sugestões do mapa calculado sozinho, com casas
 
   function stopOptimizer() {
     worker?.terminate();
     worker = null;
-    root.querySelectorAll('.calc').forEach((b) => { b.disabled = false; });
+    root.querySelectorAll('.calc').forEach((b) => { b.disabled = b.classList.contains('try') && !suggested; });
   }
 
   const describe = (c) => c.nome + ' nv ' + c.nivel + ' (' + c.genes + '%)' +
@@ -767,7 +867,9 @@
       const wins = Math.round(team.vitoria * 100);
       list.append(make('div', wins === 100 ? 'on' : 'off',
         (r.times.length > 1 ? (i + 1) + 'º: ' : '') + 'vence em ' + wins + '% das simulações, rank ' + team.rank + ' de ' + r.maxRank));
-      team.criaturas.forEach((c, j) => list.append(make('div', 'unit', (j + 1) + '. ' + describe(c))));
+      team.criaturas.forEach((c, j) => list.append(make('div', 'unit', (j + 1) + '. ' + describe(c) + (team.casas ? ', casa ' + team.casas[j] : ''))));
+      if (team.presas) list.append(make('div', 'off', 'Corredor: ' + team.presas + ' criatura(s) não alcançam o inimigo. O cálculo está otimista.'));
+      list.append(make('div', 'test'));
     });
     if (r.ignorados) list.append(make('div', 'off', 'Confiança baixa: inimigos com habilidade ou item fora do cálculo.'));
     if (r.times.length > 1 && r.foraDoCalculo.length) list.append(make('div', 'off', 'Suas criaturas fora do cálculo: ' + r.foraDoCalculo.join(', ') + '.'));
@@ -776,6 +878,7 @@
   function calculate(mapName, goal, list, status) {
     const deck = buildDeck();
     if (!deck) return log('Não consegui ler suas criaturas e equipamentos.', 'bad');
+    suggested = null;
     stopOptimizer();
     list.replaceChildren();
     status.textContent = 'Calculando...';
@@ -798,6 +901,7 @@
         return refresh();
       }
       if (data.times) { total++; if (data.times[0].vitoria === 1) won++; }
+      if (mapName && data.times?.every((t) => t.casas)) suggested = { map: mapName, teams: data.times };
       if (mapName || data.times) showTeams(list, data);
       status.textContent = 'Calculando... ' + data.feito + ' de ' + data.total;
     };
@@ -805,7 +909,23 @@
     refresh();
   }
 
+  async function trySandbox(list, status) {
+    if (!suggested) return log('Calcule o mapa atual antes de testar.', 'warn');
+    const { map, teams } = suggested;
+    const lines = list.querySelectorAll('.test');
+    lines.forEach((l) => { l.textContent = ''; });
+    const buttons = root.querySelectorAll('.calc');
+    buttons.forEach((b) => { b.disabled = true; });
+    status.textContent = 'Testando no sandbox. Não gasta stamina. STOP interrompe.';
+    const report = (i, text, all) => { lines[i].textContent = 'Sandbox: ' + text; lines[i].className = 'test ' + (all ? 'on' : 'off'); };
+    const ok = await runTask('Teste no sandbox', (mine) => testTeams(map, teams, report, mine));
+    buttons.forEach((b) => { b.disabled = false; });
+    status.textContent = ok ? 'Teste terminado. Seu mapa voltou como estava.' : 'Teste interrompido. Veja o log.';
+  }
+
   function openTeams() {
+    if (testing) return log('Aguarde o fim do teste no sandbox.', 'warn');
+    suggested = null;
     openPanel('team', 'Melhor time', (body) => {
       const row = make('label', 'row', 'Objetivo');
       const goal = make('select');
@@ -814,7 +934,10 @@
       const status = make('p', '', 'Usa suas criaturas e todos os seus itens, até os já equipados.');
       const list = make('div', 'list teams');
       const end = make('div', 'end');
+      const tryIt = make('button', 'btn calc try', 'Testar no sandbox', () => trySandbox(list, status));
+      tryIt.disabled = true;
       end.append(
+        tryIt,
         make('button', 'btn calc', 'Todos os mapas', () => calculate(null, goal.value, list, status)),
         make('button', 'btn calc', 'Mapa atual', () => {
           const map = readState()?.map;
@@ -822,7 +945,7 @@
           calculate(map, goal.value, list, status);
         })
       );
-      body.append(row, status, list, make('p', 'off', 'Estimativa: não considera as habilidades nem a posição no mapa. Confira no sandbox.'), end);
+      body.append(row, status, list, make('p', 'off', 'Estimativa: não considera as habilidades nem a posição no mapa. O teste faz ' + TEST_RUNS + ' batalhas por time no sandbox.'), end);
     }, stopOptimizer);
   }
 
@@ -955,7 +1078,7 @@
   function refresh() {
     const line = windows.main?.querySelector('.strip div');
     if (!line) return;
-    const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.sell && 'venda', run.phase !== 'idle' && 'batalha', busy && 'executando', worker && 'calculando'].filter(Boolean);
+    const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.sell && 'venda', run.phase !== 'idle' && 'batalha', testing ? 'teste no sandbox' : busy && 'executando', worker && 'calculando'].filter(Boolean);
     line.textContent = active.length ? 'Ativo: ' + active.join(', ') : 'Parado';
     line.className = active.length ? 'on' : 'off';
     const list = windows.status?.querySelector('.list');
@@ -1000,7 +1123,7 @@
     if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
   }
 
-  const handle = { cleanup };
+  const handle = { cleanup, testes: testResults };
   window.__bestiaryBotNG = handle;
   const style = make('style', '', CSS);
   root.append(style);
