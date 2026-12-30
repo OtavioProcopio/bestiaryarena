@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.5.2';
+  const VERSION = '0.6.0';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -52,6 +52,11 @@
     battle: [
       ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
       ['battleReserve', 'Reserva de stamina', 0, 0, 9999]
+    ],
+    clear: [
+      ['clearChance', 'Só tentar se vencer pelo menos (%)', 60, 10, 100],
+      ['clearTries', 'Tentativas por fase', 3, 1, 20],
+      ['clearBattles', 'Máximo de batalhas por ativação', 15, 1, 200]
     ],
     team: [
       ['teamSeconds', 'Segundos procurando o melhor time', 40, 1, 600]
@@ -300,14 +305,20 @@
 
   // ---------- venda ----------
 
-  // onlyIds: limita a venda a essas criaturas (usado pela venda automática).
-  function sellable(onlyIds) {
-    const p = player();
-    if (!p || !Array.isArray(p.monsters)) return [];
+  // Criaturas no mapa, em times salvos ou na creche.
+  function inUseIds(p) {
     const inUse = new Set();
     for (const b of contextOf('board')?.boardConfig || []) for (const id of [b.databaseId, b.monsterId, b.id]) if (id != null) inUse.add(String(id));
     for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.monsterId != null) inUse.add(String(b.monsterId));
     for (const slot of p.daycareSlots || []) if (slot?.monsterId != null) inUse.add(String(slot.monsterId));
+    return inUse;
+  }
+
+  // onlyIds: limita a venda a essas criaturas (usado pela venda automática).
+  function sellable(onlyIds) {
+    const p = player();
+    if (!p || !Array.isArray(p.monsters)) return [];
+    const inUse = inUseIds(p);
 
     // As N melhores de cada espécie ficam, contando todas as que você tem.
     const best = new Set();
@@ -363,7 +374,7 @@
 
   // ---------- batalha: aperta o Start e a pausa do próprio jogo ----------
 
-  const run = { phase: 'idle', mode: null, control: false }; // idle | starting | watching | stopping
+  const run = { phase: 'idle', mode: null, control: false, fresh: false, last: null, until: null }; // idle | starting | watching | stopping
 
   function battleBlocker(s) {
     if (humanCheckVisible()) return 'Há uma verificação humana na tela. Resolva você mesmo.';
@@ -383,11 +394,12 @@
 
   function endBattle(text, level) {
     if (run.control) window.AutoplayManager?.releaseControl?.(OWNER);
-    Object.assign(run, { phase: 'idle', mode: null, control: false });
+    Object.assign(run, { phase: 'idle', mode: null, control: false, until: null });
     log(text, level);
   }
 
-  async function startBattle() {
+  // until: no autoplay, para quando esta função devolver true.
+  async function startBattle(until = null) {
     if (run.phase !== 'idle') return;
     const s = readState();
     const problem = battleBlocker(s);
@@ -396,7 +408,8 @@
       if (!window.AutoplayManager.requestControl(OWNER)) return log('Outro mod está controlando o autoplay.', 'bad');
       run.control = true;
     }
-    Object.assign(run, { phase: 'starting', mode: s.mode });
+    Object.assign(run, { phase: 'starting', mode: s.mode, fresh: false, last: null });
+    run.until = until;
     findStart().click(); // um clique só; nunca é repetido
     const deadline = Date.now() + WAIT_MS;
     while (Date.now() < deadline) {
@@ -436,11 +449,14 @@
     if (!s) return stopBattle('Estado do jogo sumiu.');
     if (s.mode !== run.mode) return endBattle('Você trocou o modo de jogo. Parei de acompanhar.', 'warn');
     if (s.mode !== 'autoplay') {
-      if (!s.fighting || ['victory', 'defeat'].includes(s.result)) {
+      if (s.result === 'initial') run.fresh = true; // o resultado da batalha anterior já saiu da tela
+      if (!s.fighting || (run.fresh && s.result !== 'initial')) {
+        run.last = s.result;
         endBattle('Batalha encerrada: ' + ({ victory: 'vitória', defeat: 'derrota' }[s.result] || 'sem resultado') + '.', 'good');
       }
       return;
     }
+    if (sessionActive(s) && run.until?.()) return stopBattle('Meta atingida.');
     if (!sessionActive(s)) return endBattle('Autoplay encerrado pelo jogo após ' + s.runs + ' batalha(s).', 'warn');
     // Pausar deixa a batalha atual terminar. A pausa sai com a última já em curso:
     // no intervalo entre duas batalhas, ela impediria a última de começar.
@@ -485,6 +501,7 @@
     const tiers = find(['sacrificeCount:', 'Invalid current tier'], (m) => typeof m.DG === 'function');
     const caps = [rules.nbd, rules.nb].find((v) => v?.maxByTier)?.maxByTier;
     const isAwaken = [rules.jsQ, rules.js].find((v) => typeof v === 'function');
+    const rarity = find(['"rarity-5"', '"rarity-1"'], (m) => typeof m._e === 'function')._e;
     if (!rules.Fc || !caps || !isAwaken) fail();
 
     // Só o primeiro andar.
@@ -539,7 +556,7 @@
         world.unsubscribeTickEngine?.();
       }
     }
-    engineCache = { arena, fight };
+    engineCache = { arena, fight, caps, rarity: (genes) => rarity(genes) ?? 0 };
     return engineCache;
   }
 
@@ -562,7 +579,8 @@
   const randomSeed = () => Math.floor(Math.random() * 2147483647);
 
   // Procura o melhor time lutando de verdade no motor do jogo: muda criatura, item e casa e guarda o que melhora.
-  async function searchTeams(roomId, goal, onProgress, mine) {
+  // must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem.
+  async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false } = {}) {
     const sim = engine();
     const p = player();
     const place = sim.arena(roomId);
@@ -575,12 +593,13 @@
       const name = speciesName(m).replace('Barrel ', '');
       if (!strongest.has(name) || power(m) > power(strongest.get(name))) strongest.set(name, m);
     }
+    if (must) strongest.set(speciesName(must).replace('Barrel ', ''), must);
     const creatures = [...strongest.values()];
     const items = [null, ...new Map(p.equips.map((e) => [e.gameId + '|' + e.tier + '|' + e.stat, e])).values()];
     if (!creatures.length || !place.tiles.length) throw new Halt('Não há criaturas ou casas livres para calcular.');
 
     const any = (list) => list[Math.floor(Math.random() * list.length)];
-    const legal = (t) => t.length > 0 && t.length <= place.maxTeam && new Set(t.map((x) => x.m)).size === t.length &&
+    const legal = (t) => t.length > 0 && (!must || t.some((x) => x.m === must)) && t.length <= place.maxTeam && new Set(t.map((x) => x.m)).size === t.length &&
       new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
     const fresh = () => ({ m: any(creatures), e: any(items), tile: any(place.tiles) });
     // Casas perto da atual, para ajustar a posição aos poucos.
@@ -644,11 +663,11 @@
     }
 
     const begin = Date.now();
-    const limit = cfg.teamSeconds * 1000;
-    while (Date.now() - begin < limit) {
+    const limit = seconds * 1000;
+    while (Date.now() - begin < limit && !(quick && best[0]?.points >= 1000)) {
       // No começo sorteia mais; depois refina os melhores.
       const wild = !best.length || Math.random() < (Date.now() - begin < limit / 5 ? 0.6 : 0.08);
-      const team = wild ? Array.from({ length: place.maxTeam }, fresh) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
+      const team = wild ? Array.from({ length: place.maxTeam }, (_, i) => (must && !i ? { ...fresh(), m: must } : fresh())) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
       await consider(team);
       if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
       onProgress(Math.min(99, Math.round((Date.now() - begin) / limit * 100)), fights);
@@ -658,7 +677,7 @@
     const checked = [];
     for (const { team } of best.slice(0, 6)) checked.push({ team, ...(await score(team, finalSeeds)) });
     checked.sort((a, b) => b.points - a.points);
-    try {
+    if (!must) try {
       const teams = checked.slice(0, 3).map(({ team }) => team.map((x) => ({ monsterId: x.m.id, equipId: x.e?.id ?? null, tileIndex: x.tile })));
       localStorage.setItem(TEAMS_KEY, JSON.stringify({ ...loadTeams(), [roomId]: teams }));
     } catch (_) { /* sem espaço: só não lembra */ }
@@ -875,6 +894,8 @@
     .list { width: 300px; height: 130px; overflow: auto; padding: 4px; margin-bottom: 7px; background: #fff; border: 1px solid #7f8bab; line-height: 1.45; }
     .log { background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
     .teams { width: 340px; height: 210px; user-select: text; } .teams .head { font-weight: bold; margin-top: 5px; } .teams .unit { padding-left: 14px; }
+    .near { display: block; width: 100%; padding: 2px 4px; border: 0; background: none; color: #000; text-align: left; } .near.on { color: #060; font-weight: bold; } .near:hover { background: #dfe5f2; }
+    select.pick { max-width: 250px; }
     select { padding: 2px; background: #fff; color: #000; border: 1px solid #7f8bab; }
     .end { display: flex; justify-content: flex-end; gap: 6px; }
     button:focus-visible, input:focus-visible { outline: 1px dotted #000; outline-offset: -3px; }`;
@@ -1220,6 +1241,260 @@
     if (mine === epoch) startBattle();
   }
 
+  // ---------- fases ----------
+
+  const openRooms = () => (globalThis.state.utils.ROOMS || []).filter((room) => {
+    if (room.type !== 'single' || room.raid || room.hidden || !(room.staminaCost > 0)) return false;
+    try { return room.isUnlocked(player()) === true; } catch (_) { return false; }
+  });
+  const roomName = (id) => globalThis.state.utils.ROOM_NAME?.[id] ?? id;
+  const pendingRooms = () => openRooms().filter((room) => !player().rooms?.[room.id]);
+
+  function gotoRoom(roomId) {
+    const s = readState();
+    if (!s || s.fighting || sessionActive(s) || run.phase !== 'idle' || testing) throw new Halt('Termine a batalha atual antes.');
+    if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: 'selectRoomById', roomId });
+    if (roomNow()?.id !== roomId) throw new Halt('O jogo não abriu o mapa ' + roomName(roomId) + '.');
+  }
+
+  function placeTeam(team, mode) {
+    if (contextOf('board').mode !== mode) globalThis.state.board.send({ type: 'setPlayMode', mode });
+    setupTeam(team);
+  }
+
+  async function waitFor(test, ms, mine) {
+    for (const end = Date.now() + ms; Date.now() < end;) {
+      checkEpoch(mine);
+      if (test()) return true;
+      await sleep(100);
+    }
+    return false;
+  }
+
+  async function ensureStamina(cost, mine) {
+    for (;;) {
+      const now = readStamina();
+      if (now === null) throw new Halt('Não consegui ler a stamina.');
+      if (now >= cost + cfg.battleReserve) return;
+      if (!auto.potion) throw new Halt('Stamina insuficiente (' + now + '). Com a Poção automática ligada, eu continuo.');
+      if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt('Stamina insuficiente e o limite de poções acabou.');
+      await drinkPotion(mine);
+      await sleep(500);
+    }
+  }
+
+  // Uma batalha de verdade no modo manual. Devolve true se venceu.
+  async function fightOnce(mine) {
+    if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
+    await startBattle();
+    if (run.phase !== 'watching') throw new Halt('A batalha não começou.');
+    await waitFor(() => run.phase === 'idle', TEST_TIMEOUT_MS, mine);
+    if (!['victory', 'defeat'].includes(run.last)) throw new Halt('Não consegui ler o resultado da batalha.');
+    await sleep(1500); // o jogo guarda o resultado e abre a tela de recompensas
+    globalThis.state.board.send({ type: 'closeRewards' });
+    return run.last === 'victory';
+  }
+
+  const percentOf = (team) => Math.round(team.vitoria * 100);
+
+  async function clearRooms(mine) {
+    const stuck = new Map(); // fases em que nenhum time serve por enquanto
+    let battles = 0;
+    let cleared = 0;
+    try {
+      for (;;) {
+        checkEpoch(mine);
+        const room = pendingRooms().find((x) => !stuck.has(x.id));
+        if (!room) return;
+        gotoRoom(room.id);
+        log('Fase ' + roomName(room.id) + ': procurando um time...');
+        const { teams } = await searchTeams(room.id, 'seguranca', () => {}, mine);
+        const team = teams[0];
+        if (percentOf(team) < cfg.clearChance) {
+          stuck.set(room.id, percentOf(team));
+          log(roomName(room.id) + ': o melhor time vence só ' + percentOf(team) + '%. Pulei, sem gastar stamina.', 'warn');
+          continue;
+        }
+        let won = false;
+        for (let n = 1; n <= cfg.clearTries && !won; n++) {
+          if (battles >= cfg.clearBattles) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
+          await ensureStamina(room.staminaCost, mine);
+          gotoRoom(room.id);
+          placeTeam(team, 'manual');
+          log(roomName(room.id) + ', tentativa ' + n + ' (' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
+          battles++;
+          won = await fightOnce(mine);
+        }
+        if (won && !(await waitFor(() => player().rooms?.[room.id], 10000, mine))) throw new Halt('Venci, mas o jogo não registrou a fase. Recarregue a página.');
+        if (won) { cleared++; log('FASE ZERADA: ' + roomName(room.id) + '!', 'good'); } else stuck.set(room.id, percentOf(team));
+      }
+    } finally {
+      log('Zerar fases: ' + cleared + ' zerada(s) em ' + battles + ' batalha(s).' +
+        (stuck.size ? ' Travou em: ' + [...stuck].map(([id, n]) => roomName(id) + ' (' + n + '%)').join(', ') + '.' : ''), cleared ? 'good' : 'warn');
+    }
+  }
+
+  function askClear() {
+    if (!player()) return log('Estado do jogo indisponível.', 'bad');
+    const rooms = pendingRooms();
+    if (!rooms.length) return log('Nenhuma fase aberta por zerar. Raids e mapas de vários andares ficam de fora.', 'warn');
+    confirmAction('Zerar fases', 'Para cada fase, acho um time no motor do jogo e luto de verdade se a chance for de ' + cfg.clearChance + '% ou mais. Gasta stamina. As próximas vão abrindo.',
+      rooms.map((x) => roomName(x.id) + ' - ' + x.staminaCost + ' de stamina'), 'Começar', () => runTask('Zerar fases', clearRooms));
+  }
+
+  // ---------- masterizar criatura ----------
+
+  // Regra do jogo (Mountain Fortress): no nível máximo do tier, consome cópias da mesma espécie
+  // com a raridade exata: 5 verdes, 4 azuis, 3 roxas e 2 amarelas, do tier 0 ao 3.
+  const RARITY_NAMES = ['', 'cinza', 'verde', 'azul', 'roxa', 'amarela'];
+  const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia, só para ordenar as sugestões
+
+  function mastery(m, inUse = inUseIds(player())) {
+    const sim = engine();
+    const tier = m.tier ?? 0;
+    if (tier > 4 || genesOf(m) === null) return null;
+    const utils = globalThis.state.utils;
+    const goalExp = utils.expAtLevel(sim.caps[tier]);
+    const expLeft = Math.max(0, goalExp - m.exp);
+    const plan = { m, tier, level: utils.expToCurrentLevel(m.exp), cap: sim.caps[tier], expLeft, rarity: 0, need: 0, copies: [] };
+    if (tier < 4) {
+      plan.rarity = tier + 2;
+      plan.need = 5 - tier;
+      plan.copies = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && sim.rarity(genesOf(x)) === plan.rarity &&
+        !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))
+        .sort((a, b) => genesOf(a) - genesOf(b)).slice(0, plan.need);
+    }
+    plan.missing = plan.need - plan.copies.length;
+    plan.done = tier === 4 && !expLeft;
+    plan.ready = tier < 4 && !expLeft && !plan.missing;
+    plan.effort = expLeft / 100000 + plan.missing * COPY_EFFORT[plan.rarity];
+    return plan;
+  }
+
+  // A melhor criatura de cada espécie, da mais perto de evoluir para a mais longe.
+  function masteryList() {
+    const p = player();
+    const inUse = inUseIds(p);
+    const main = new Map();
+    const rank = (m) => (m.tier ?? 0) * 1e10 + m.exp + genesOf(m);
+    for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
+    return [...main.values()].map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort);
+  }
+
+  const shortExp = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : Math.ceil(n / 1000) + ' mil');
+  const title = (x) => speciesName(x.m) + ' nv ' + x.level + ' ★' + x.tier + ' (' + genesOf(x.m) + '%)';
+  function missingText(x) {
+    if (x.done) return 'já está no máximo antes de despertar';
+    if (x.ready) return 'PRONTA para o tier ' + (x.tier + 1);
+    const parts = [];
+    if (x.expLeft) parts.push(shortExp(x.expLeft) + ' de XP até o nível ' + x.cap);
+    if (x.missing) parts.push(x.missing + ' cópia(s) ' + RARITY_NAMES[x.rarity]);
+    return 'falta ' + parts.join(' e ');
+  }
+
+  async function upgradeTier(id, ids, mine) {
+    // Confere tudo de novo: a lista mostrada tem de ser exatamente a que o jogo vai consumir.
+    const m = player().monsters.find((x) => x.id === id);
+    const plan = m && mastery(m);
+    if (!plan?.ready || plan.copies.map((x) => x.id).join() !== ids.join()) throw new Halt('Suas criaturas mudaram. Abra a janela de novo.');
+    const data = await api('inventory.upgradeMonsterTier', { upgradingMonsterId: id, sacrificingMonsterIds: ids }, mine);
+    if (!Array.isArray(data.sacrificedIds) || data.nextTier == null) throw new Halt('Resposta inesperada. Recarregue o jogo para conferir.');
+    updatePlayer((prev) => ({
+      ...prev,
+      gold: (prev.gold || 0) + Number(data.goldDiff || 0),
+      monsters: prev.monsters.filter((x) => !data.sacrificedIds.includes(x.id)).map((x) => (x.id === id ? { ...x, tier: data.nextTier } : x)),
+      questLog: { ...prev.questLog, ...data.questLogDiff }
+    }));
+    log(speciesName(m) + ' subiu para o tier ' + data.nextTier + '! Novo nível máximo: ' + (engine().caps[data.nextTier] ?? '?') + '.', 'good');
+  }
+
+  // Mapas abertos onde vale treinar (mais nível de inimigo por stamina) ou onde a espécie cai.
+  function trainingRooms(plan) {
+    const forExp = plan.expLeft > 0;
+    return openRooms().map((room) => {
+      const foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false);
+      const same = foes.filter((v) => v.gameId === plan.m.gameId).length;
+      const levels = foes.reduce((sum, v) => sum + (v.level || 0), 0);
+      return { room, same, value: (forExp ? levels : same) / room.staminaCost };
+    }).filter((x) => x.value > 0).sort((a, b) => b.value - a.value);
+  }
+
+  // Procura o melhor mapa em que o time vence com segurança e liga o autoplay até a meta ou o limite de batalhas.
+  async function train(id, status, mine) {
+    const m = player().monsters.find((x) => x.id === id);
+    const plan = m && mastery(m);
+    if (!plan) throw new Halt('Criatura não encontrada.');
+    if (plan.ready || plan.done) throw new Halt(speciesName(m) + ' ' + missingText(plan) + '. Não precisa treinar.');
+    const forExp = plan.expLeft > 0;
+    if (inDaycareNow(id) && forExp) throw new Halt(speciesName(m) + ' está na creche. Tire de lá para treinar em batalha.');
+    const rooms = trainingRooms(plan);
+    if (!rooms.length) throw new Halt('Nenhum mapa aberto tem ' + speciesName(m) + ' como inimigo.');
+    const seconds = Math.max(5, Math.round(cfg.teamSeconds / 4));
+    for (const [i, { room }] of rooms.slice(0, 15).entries()) {
+      status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + Math.min(15, rooms.length) + ')...');
+      const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, must: forExp ? m : null });
+      if (!teams.length || teams[0].vitoria < 0.9) continue;
+      const team = teams[0];
+      gotoRoom(room.id);
+      placeTeam(team, 'autoplay');
+      log('Treino de ' + speciesName(m) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%) para ' + (forExp ? 'ganhar XP' : 'juntar cópias') + '.', 'good');
+      status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
+      if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
+      const before = plan.missing;
+      return startBattle(() => {
+        const now = player()?.monsters.find((x) => x.id === id);
+        const p2 = now && mastery(now);
+        return !p2 || (forExp ? p2.expLeft === 0 : p2.missing < before && p2.missing === 0);
+      });
+    }
+    throw new Halt('Não achei mapa em que o time com ' + speciesName(m) + ' vença com segurança.');
+  }
+  const inDaycareNow = (id) => (player()?.daycareSlots || []).some((d) => String(d?.monsterId) === String(id));
+
+  function openMastery(selected) {
+    let plans;
+    try { plans = masteryList(); } catch (error) { return log('Masterizar: ' + (error instanceof Halt ? error.message : 'erro ao ler as criaturas.'), 'bad'); }
+    if (!plans.length) return log('Nenhuma criatura para masterizar.', 'warn');
+    openPanel('mastery', 'Masterizar criatura', (body) => {
+      const row = make('label', 'row', 'Criatura');
+      const pick = make('select', 'pick');
+      for (const x of plans) { const o = make('option', '', title(x)); o.value = x.m.id; pick.append(o); }
+      if (plans.some((x) => x.m.id === selected)) pick.value = selected;
+      row.append(pick);
+      const info = make('p');
+      const status = make('p', 'off');
+      const list = make('div', 'list teams');
+      const up = make('button', 'btn', 'Subir tier', () => {
+        const x = current();
+        const ids = x.copies.map((c) => c.id);
+        confirmAction('Subir tier', speciesName(x.m) + ' vai para o tier ' + (x.tier + 1) + '. Estas criaturas serão consumidas e não voltam:',
+          x.copies.map((c) => speciesName(c) + ' nv ' + globalThis.state.utils.expToCurrentLevel(c.exp) + ' - ' + genesOf(c) + '% de genes'), 'Consumir ' + ids.length,
+          () => runTask('Subir tier', (mine) => upgradeTier(x.m.id, ids, mine)).then(() => openMastery(x.m.id)));
+      });
+      const go = make('button', 'btn', 'Treinar', async () => {
+        const id = pick.value;
+        go.disabled = true;
+        const ok = await runTask('Treinar', (mine) => train(id, (text) => { status.textContent = text; }, mine));
+        go.disabled = false;
+        if (!ok) status.textContent = 'Treino não iniciado. Veja o log.';
+      });
+      const current = () => plans.find((x) => x.m.id === pick.value);
+      const show = () => {
+        const x = current();
+        info.textContent = title(x) + ': ' + missingText(x) + '.' + (x.need ? ' Cópias ' + RARITY_NAMES[x.rarity] + 's: ' + x.copies.length + ' de ' + x.need + '.' : '');
+        up.disabled = !x.ready;
+        go.disabled = x.ready;
+      };
+      pick.addEventListener('change', show);
+      list.append(make('div', 'head', 'Mais perto de evoluir'));
+      for (const x of plans.slice(0, 12)) list.append(make('button', 'near ' + (x.ready ? 'on' : ''), title(x) + ': ' + missingText(x), () => { pick.value = x.m.id; show(); }));
+      const end = make('div', 'end');
+      end.append(up, go);
+      body.append(row, info, list, status, end);
+      show();
+    });
+  }
+
   async function trySandbox(list, status) {
     if (!suggested) return log('Calcule o mapa atual antes de testar.', 'warn');
     const { map, teams } = suggested;
@@ -1305,20 +1580,22 @@
           'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada.',
           ['sellNever', 'Nunca vender'])],
         ['Batalha...', () => openSettings('battle', 'Batalha')],
+        ['Zerar fases...', () => openSettings('clear', 'Zerar fases')],
         ['Melhor time...', () => openSettings('team', 'Melhor time', 'Mais tempo acha times melhores.')]
       ]]
     ],
     Tools: () => [
       ['Melhor time...', () => openTeams()],
+      ['Masterizar criatura...', () => openMastery()],
       null,
-      ['Iniciar batalha', startBattle],
+      ['Iniciar batalha', () => startBattle()],
       null,
       ['Beber uma poção', () => runTask('Poção', drinkPotion)],
       ['Juntar pergaminhos...', askFuse],
       ['Usar pergaminhos...', askScrolls],
       ['Vender criaturas...', askSell]
     ],
-    Map: () => [['Ir para o mapa boosted', goToBoosted], ['Farmar o boosted com o melhor time', farmBoosted]],
+    Map: () => [['Ir para o mapa boosted', goToBoosted], ['Farmar o boosted com o melhor time', farmBoosted], null, ['Zerar fases...', askClear]],
     Help: () => [
       ['Sobre', () => openPanel('about', 'Sobre', (body) => {
         body.append(

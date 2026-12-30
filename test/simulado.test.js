@@ -59,13 +59,15 @@ function fakeGame(opts) {
     if (proc === 'inventory.useGenie') { const r = { 1: 4, 2: 3, 3: 2, 4: 2 }[json.rarityLevel]; data = { inventoryDiff: { ['summonScroll' + json.rarityLevel]: -r * json.fusedAmount, ['summonScroll' + (json.rarityLevel + 1)]: json.fusedAmount } }; }
     if (proc === 'inventory.fuseSummonScrolls') { const r = { 1: 4, 2: 3, 3: 2, 4: 2 }[json.rarity]; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -r, ['summonScroll' + (json.rarity + 1)]: 1 } }; }
     if (proc === 'inventory.summonScroll') { summons++; data = { inventoryDiff: { ['summonScroll' + json.rarity]: -1 }, summonedMonster: mon('s' + summons, 2, 10, { shiny: summons === 2 }) }; }
+    if (proc === 'inventory.upgradeMonsterTier') data = { nextTier: 4, goldDiff: 0, sacrificedIds: json.sacrificingMonsterIds, questLogDiff: {} };
     if (proc === 'game.sellMonster') data = { goldValue: 60 };
     return { ok: true, status: 200, json: async () => [{ result: { data: { json: data } } }] };
   };
   const battle = () => {
     g.battles++; ctx.board.gameStarted = true; ctx.gameTimer = { state: 'initial', currentTick: 0 }; setTimeout(() => { ctx.gameTimer.currentTick = 20; }, 300); if (ctx.board.mode !== 'sandbox') g.stamina -= 3; draw();
     setTimeout(() => {
-      ctx.board.gameStarted = false; ctx.gameTimer.state = 'victory';
+      ctx.board.gameStarted = false; ctx.gameTimer.state = opts.lose ? 'defeat' : 'victory';
+      if (!opts.lose && ctx.player.rooms) ctx.player = { ...ctx.player, rooms: { ...ctx.player.rooms, [ctx.board.selectedMap.selectedRoom.id]: { count: 1 } } };
       const a = ctx.board.autoplay; if (a.state !== 'initial') a.session.completedRuns++;
       if (a.state === 'running') setTimeout(() => a.state === 'running' && battle(), 1200); // intervalo entre batalhas, como no jogo
       draw();
@@ -246,7 +248,10 @@ test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async
 async function useEngine(h, foeWins) {
   await h.page.evaluate((foeWins) => {
     const u = state.utils;
-    u.expToCurrentLevel = (exp) => Math.min(50, exp); u.ROOMS = [];
+    u.expToCurrentLevel = (exp) => Math.min(50, exp); u.expAtLevel = (l) => l;
+    u.ROOMS = ['r', 'boo', 'fim'].map((id, i) => ({ id, type: 'single', staminaCost: 3, isUnlocked: (p) => !i || !!p.rooms[['r', 'boo'][i - 1]] }));
+    u.ROOMS.push({ id: 'raid', type: 'single', raid: true, staminaCost: 1, isUnlocked: () => true }); u.ROOM_NAME.fim = 'Final';
+    game.ctx.player.rooms = {};
     u.getBoardMonstersFromRoomId = () => [{ gameId: 1, tileIndex: 10, level: 5, villain: true, equip: null }];
     class Base { constructor(o) { this.o = o; this.tickEngine={ t: 0, _advanceTick: () => { if (++this.tickEngine.t >= this.end()) this.done(this.wins() ? 'nonVillains' : 'villains'); }, getCurrentTick: () => this.tickEngine.t }; this.grid = { actors: [] }; } }
     window.lutas = 0;
@@ -259,9 +264,10 @@ async function useEngine(h, foeWins) {
     const f = (words) => new Function('/* ' + words + ' */');
     const mods = {
       a: [f('this.serverPlay= this.spawnMonster='), { Base }], b: [f('super({... resolveMonster: resolveEquipment:'), { World }],
-      c: [{ toString: 0 }, { x: u.expToCurrentLevel, Fc: { hp: 1 }, nbd: { maxByTier: [50, 50, 50, 50, 50, 50] }, jsQ: () => false }],
+      c: [{ toString: 0 }, { x: u.expToCurrentLevel, Fc: { hp: 1 }, nbd: { maxByTier: [30, 35, 40, 45, 50, 50] }, jsQ: () => false }],
       d: [f('floorFiles: maxGameDurationTicks:'), { r: u.ROOMS, aD: () => ({ maxTeamSize: 2, maxGameDurationTicks: 100, file: { data: { hitboxes: Array.from({ length: 165 }, (_, i) => i > 20), blocked: [0, 1, 2] } } }) }],
-      e: [f('aliveCount: maxTeamSize: "S+"'), { yk: (x) => x.aliveCount, tE: () => 'S' }], g: [f('sacrificeCount: Invalid current tier'), { DG: () => 1 }]
+      e: [f('aliveCount: maxTeamSize: "S+"'), { yk: (x) => x.aliveCount, tE: () => 'S' }], g: [f('sacrificeCount: Invalid current tier'), { DG: () => 1 }],
+      h: [f('"rarity-5" "rarity-1"'), { _e: (n) => (n >= 80 ? 5 : n >= 70 ? 4 : n >= 60 ? 3 : n >= 50 ? 2 : 1) }]
     };
     mods.c[0] = eval('(function () { ' + 'const x = ' + u.expToCurrentLevel.toString() + '; })');
     const load = (id) => mods[id][1]; load.m = Object.fromEntries(Object.entries(mods).map(([k, v]) => [k, v[0]]));
@@ -288,6 +294,36 @@ test('boosted: não gasta stamina se nenhum time vence', {}, async (h) => {
   await useEngine(h, true); await h.menu('Map', 'Farmar o boosted com o melhor time'); await h.says('Não vou gastar stamina'); await h.page.waitForTimeout(1200);
   const b = await board(h); assert.deepEqual([b.starts, b.stamina, b.mode], [0, 100, 'manual']);
 }, { teamSeconds: 1 });
+
+test('fases: zera as abertas em ordem, abre as próximas e pula raids', {}, async (h) => {
+  await useEngine(h); await h.menu('Map', 'Zerar fases...'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Sewers - 3 de stamina']);
+  await h.click('Começar'); await h.says('3 zerada(s) em 3 batalha(s)', 40000); const b = await board(h);
+  assert.deepEqual([b.starts, b.stamina, b.mode, Object.keys(await h.page.evaluate(() => game.ctx.player.rooms))], [3, 91, 'manual', ['r', 'boo', 'fim']]); assert.equal((await h.calls()).length, 0);
+}, { teamSeconds: 1 });
+test('fases: não gasta stamina na que não dá, e STOP para tudo', {}, async (h) => {
+  await useEngine(h, true); await h.menu('Map', 'Zerar fases...'); await h.click('Começar'); await h.says('Travou em: Sewers (0%)'); assert.equal((await board(h)).starts, 0);
+  await h.menu('Map', 'Zerar fases...'); await h.click('Começar'); await h.click('STOP'); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
+}, { teamSeconds: 1 });
+test('fases: desiste após as tentativas e respeita a falta de stamina', { lose: true, stamina: 5 }, async (h) => {
+  await useEngine(h); await h.menu('Map', 'Zerar fases...'); await h.click('Começar'); await h.says('Stamina insuficiente (2)', 15000); assert.equal((await board(h)).starts, 1);
+}, { teamSeconds: 1 });
+const herd = (h, extra) => h.page.evaluate((extra) => {
+  const p = game.ctx.player; p.monsters = [mon('slime', 1, 17, { exp: 45, tier: 3 }), mon('am1', 1, 16.2, { exp: 5 }), mon('am2', 1, 16.6, { exp: 5 }), mon('roxa', 1, 15, { exp: 5 }), mon('trancada', 1, 16.1, { exp: 5, locked: true }), mon('urso', 2, 12, { exp: 20, tier: 0 }), ...(extra || [])];
+  if (extra) p.monsters = p.monsters.filter((m) => m.id !== 'am2'); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = [];
+}, extra);
+test('masterizar: sugere a mais perto e sobe o tier só com as cópias mostradas', {}, async (h) => {
+  await useEngine(h); await herd(h); await h.menu('Tools', 'Masterizar criatura...');
+  const near = await h.page.locator('.near').allTextContents(); assert(near[0].startsWith('Rat nv 45 ★3 (85%): PRONTA'), near.join('|')); assert(near[1].startsWith('Bear nv 20') && near[1].includes('5 cópia(s) verde'), near[1]);
+  await h.click('Subir tier'); assert.deepEqual(await h.page.locator('.body .list:not(.teams) div').allTextContents(), ['Rat nv 5 - 81% de genes', 'Rat nv 5 - 83% de genes']);
+  assert.equal((await h.calls()).length, 0); await h.click('Consumir 2'); await h.says('subiu para o tier 4');
+  assert.deepEqual(await h.calls(), [['inventory.upgradeMonsterTier', { upgradingMonsterId: 'slime', sacrificingMonsterIds: ['am1', 'am2'] }]]);
+  assert.deepEqual(await h.page.evaluate(() => game.ctx.player.monsters.map((m) => m.id + m.tier)), ['slime4', 'roxa1', 'trancada1', 'urso0']);
+});
+test('masterizar: treina com a criatura no time e para ao chegar na meta', {}, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters[0].exp = 40; });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Treinar'); await h.says('Autoplay iniciado', 15000);
+  const b = await board(h); assert(b.allies.some((a) => a.databaseId === 'slime')); await h.page.evaluate(() => { game.ctx.player.monsters[0].exp = 45; }); await h.says('Meta atingida'); assert.equal((await board(h)).starts, 1);
+}, { teamSeconds: 4 });
 
 (async () => {
   const browser = await chromium.launch();
