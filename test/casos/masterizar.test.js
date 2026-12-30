@@ -61,4 +61,16 @@ test('evolução: completa as cópias com dados e nunca mexe em trancada nem em 
 test('grupo: no limite de poções, espera a stamina em vez de parar', { stamina: 0, player: { inventory: { stamina1: 9 } } }, async (h) => {
   await useEngine(h); await herd(h); await h.menu('Options', 'Poção automática'); await h.page.waitForFunction(() => game.stamina > 0); await h.page.evaluate(() => { game.stamina = 0; game.draw(); }); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); await h.says('Espero voltar', 15000);
 }, { teamSeconds: 1, potionLimit: 1, potionBelow: 5 });
+test('masterizar: treina primeiro e só usa dados com o nível no máximo do tier', { player: { inventory: { diceManipulator1: 900 } }, dice: 17 }, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 40; game.ctx.player.monsters.push(mon('ruim', 1, 9, { exp: 5, tier: 0 })); });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Até o máximo'); await h.click('Começar'); await h.says('Autoplay iniciado', 15000);
+  await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
+  await h.page.evaluate(() => { setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 45; });
+  await h.says('subiu para o tier 4', 20000); assert.equal((await h.calls())[0][0], 'inventory.diceManipulator'); await h.click('STOP');
+}, { teamSeconds: 1 });
+test('masterizar: sem repetidas que bastem, caça antes de gastar dados', { player: { inventory: { diceManipulator1: 900 } }, dice: 17 }, async (h) => {
+  await useEngine(h); await herd(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [...p.monsters.filter((m) => !['am1', 'am2', 'roxa'].includes(m.id)), mon('ruim', 1, 9, { exp: 5, tier: 0 })]; });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Até o máximo'); await h.click('Começar'); await h.says('Autoplay iniciado', 15000);
+  await h.page.waitForTimeout(1500); assert.equal((await h.calls()).length, 0); await h.click('STOP');
+}, { teamSeconds: 1 });
 };

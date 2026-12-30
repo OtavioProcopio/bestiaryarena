@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.18.0
+// @version      0.18.1
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.18.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.18.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -85,7 +85,7 @@ function ligar() {
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.18.0";
+      VERSION = "0.18.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -351,6 +351,8 @@ function ligar() {
         // teste no sandbox em curso
         farming: null,
         // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
+        diceOver: false,
+        // os dados não vão resolver esta criatura: só vale cópia que cai na cor certa
         handRolled: /* @__PURE__ */ new Set(),
         // criaturas em que você rodou dados à mão: a venda automática não toca nelas
         openMenu: null
@@ -1399,6 +1401,10 @@ function ligar() {
       onRoll?.({ before: m, after, tier: roll.tier, stats: roll.stats });
     }
   }
+  function diceFits(plan, max) {
+    const roll = copyTiers().length && bestRoll(rollable(plan)[0] ?? { ...Object.fromEntries(GENES.map((g) => [g, 8])) }, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers());
+    return !!roll && plan.missing / roll.chance <= Math.min(max, roll.have);
+  }
   function rollable(plan) {
     if (plan.tier >= 4 || !cfg.diceCopies) return [];
     const inUse = inUseIds(player());
@@ -1435,7 +1441,7 @@ function ligar() {
       if (used) log("Dados: " + used + " usado(s), " + made + " cópia(s) pronta(s).");
     }
   }
-  var rollCache, dicePower, range, canRoll, tiersUpTo, copyTiers, rarityTop, bodiesMissing;
+  var rollCache, dicePower, range, canRoll, diceCloses, tiersUpTo, copyTiers, rarityTop, bodiesMissing;
   var init_dados_stats = __esm({
     "mod/src/inventario/dados-stats.js"() {
       init_erros();
@@ -1451,23 +1457,18 @@ function ligar() {
       dicePower = (tier) => 6 - tier;
       range = (dice, lo, hi) => rollOdds(dice).reduce((sum, p, i) => sum + (i >= lo && i <= hi ? p : 0), 0);
       canRoll = (m) => m && !m.shiny && !m.locked && !((m.tier ?? 0) > 4) && !m.awaken && genesOf(m) !== null && genesOf(m) < 100;
+      diceCloses = (plan, max) => rollable(plan).length >= plan.missing && diceFits(plan, max);
       tiersUpTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
-      copyTiers = () => cfg.diceCopies ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock("diceManipulator" + t)) : [];
+      copyTiers = () => cfg.diceCopies && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock("diceManipulator" + t)) : [];
       rarityTop = (rarity) => Math.min(rarity === 5 ? 100 : RARITY_FROM[rarity] + 9, cfg.protectGenes - 1);
       bodiesMissing = (plan) => Math.max(0, plan.missing - (copyTiers().length ? rollable(plan).length : 0));
     }
   });
 
   // mod/src/inventario/evolucao.js
-  function diceWorth(plan) {
-    const spare = rollable(plan);
-    if (spare.length < plan.missing) return false;
-    const roll = bestRoll(spare[0], RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers());
-    return !!roll && plan.missing / roll.chance <= Math.min(diceLeftAuto(), roll.have);
-  }
   function evolveNext() {
     const plans = masteryList().filter((x) => x.tier < 4 && !x.expLeft);
-    return plans.find((x) => x.ready) || plans.find((x) => copyTiers().length && diceWorth(x) && !(Date.now() < evolveWait.get(x.m.id))) || null;
+    return plans.find((x) => x.ready) || plans.find((x) => diceCloses(x, diceLeftAuto()) && !(Date.now() < evolveWait.get(x.m.id))) || null;
   }
   async function evolveOne({ m }, mine) {
     if (planOf(m.id)?.missing) await rollCopies(m.id, diceLeftAuto(), mine);
@@ -1481,7 +1482,6 @@ function ligar() {
     "mod/src/inventario/evolucao.js"() {
       init_dados_stats();
       init_config();
-      init_constantes();
       init_estado();
       init_tarefas();
       init_maestria();
@@ -2108,6 +2108,7 @@ function ligar() {
       await masterLoop(id, status, mine);
     } finally {
       estado.farming = null;
+      estado.diceOver = false;
     }
   }
   function nextInLine(skipped) {
@@ -2134,7 +2135,11 @@ function ligar() {
         spot = null;
         continue;
       }
-      if (plan.missing && diceLeft > 0 && rollable(plan).length && copyTiers().length) {
+      estado.diceOver = false;
+      const noDice = plan.missing > 0 && !plan.expLeft && !diceFits(plan, diceLeft);
+      if (spot && spot.noDice !== noDice) spot = null;
+      estado.diceOver = noDice;
+      if (plan.missing && !plan.expLeft && diceCloses(plan, diceLeft)) {
         const spent = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
         diceLeft -= spent;
         if (spent) continue;
@@ -2142,7 +2147,7 @@ function ligar() {
       if (battles >= cfg.masterBattles) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido. Ainda " + missingText(plan) + ".");
       if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
         try {
-          spot = { ...await findTraining(plan, status, mine), id: plan.m.id };
+          spot = { ...await findTraining(plan, status, mine), id: plan.m.id, noDice };
         } catch (error) {
           if (id !== null || !(error instanceof Stuck)) throw error;
           skipped.add(plan.m.id);

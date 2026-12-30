@@ -9,6 +9,7 @@ export const estado = {
   evolveAt: 0,
   testing: false, // teste no sandbox em curso
   farming: null, // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
+  diceOver: false, // os dados não vão resolver esta criatura: só vale cópia que cai na cor certa
   handRolled: new Set(), // criaturas em que você rodou dados à mão: a venda automática não toca nelas
   openMenu: null // menu aberto na janela principal
 };

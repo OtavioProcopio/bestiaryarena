@@ -5,7 +5,7 @@ import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/p
 import { percentOf, searchTeams } from '../batalha/times.js';
 import { roomStats, tally } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
-import { bodiesMissing, copyTiers, rollCopies, rollable } from '../inventario/dados-stats.js';
+import { bodiesMissing, copyTiers, diceCloses, diceFits, rollCopies } from '../inventario/dados-stats.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { bestiary, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
@@ -94,7 +94,7 @@ export async function train(id, status, mine) {
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
 // id null = fila: segue a sequência do ranking (as que você já tem), pulando as que não têm como avançar.
 export async function masterFully(id, status, mine) {
-  try { await masterLoop(id, status, mine); } finally { estado.farming = null; }
+  try { await masterLoop(id, status, mine); } finally { estado.farming = null; estado.diceOver = false; }
 }
 // Quem já está pronta sobe na hora; depois vale a ordem do ranking, e no fim as que não estão nele.
 function nextInLine(skipped) {
@@ -118,15 +118,20 @@ async function masterLoop(id, status, mine) {
       spot = null;
       continue;
     }
-    // Antes de gastar stamina, os dados transformam as repetidas que já existem nas cópias que faltam.
-    if (plan.missing && diceLeft > 0 && rollable(plan).length && copyTiers().length) {
+    // Dados por último: treinando e caçando, muita cópia já cai na cor certa. Só rolo com o nível no máximo do tier
+    // e quando as repetidas guardadas bastam para fechar as cópias que ele pede.
+    estado.diceOver = false;
+    const noDice = plan.missing > 0 && !plan.expLeft && !diceFits(plan, diceLeft);
+    if (spot && spot.noDice !== noDice) spot = null;
+    estado.diceOver = noDice;
+    if (plan.missing && !plan.expLeft && diceCloses(plan, diceLeft)) {
       const spent = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
       diceLeft -= spent;
       if (spent) continue;
     }
     if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
     if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
-      try { spot = { ...(await findTraining(plan, status, mine)), id: plan.m.id }; } catch (error) {
+      try { spot = { ...(await findTraining(plan, status, mine)), id: plan.m.id, noDice }; } catch (error) {
         if (id !== null || !(error instanceof Stuck)) throw error;
         skipped.add(plan.m.id);
         log('Pulei ' + name + ': ' + error.message, 'warn');

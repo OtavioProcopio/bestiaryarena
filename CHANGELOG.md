@@ -1,5 +1,8 @@
 # Versões
 
+## 0.18.1
+- Masterizar não gasta mais dados logo que a criatura sobe de tier. A ordem agora é treinar no mapa onde ela cai, caçar o que faltar e só então rolar, com o nível no máximo do tier e repetidas que bastem para fechar as cópias da cor pedida.
+
 ## 0.18.0
 - Log e histórico dizem o que aconteceu com cada coisa: criatura, tier, nível, genes, valor e motivo de cada venda, o que foi consumido e para quem, cada dado, pergaminho, poção, item, runa, compra e recompensa. Cada batalha também ganha uma linha com o que caiu.
 - Dados > Histórico: filtro por tipo e resumo do dia. Guarda os últimos 1.000 registros.

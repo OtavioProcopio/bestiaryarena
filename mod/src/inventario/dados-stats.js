@@ -84,8 +84,15 @@ export async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => 
   }
 }
 
+// A conta média de dados para as cópias que faltam cabe em max e no que você tem?
+export function diceFits(plan, max) {
+  const roll = copyTiers().length && bestRoll(rollable(plan)[0] ?? { ...Object.fromEntries(GENES.map((g) => [g, 8])) }, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers());
+  return !!roll && plan.missing / roll.chance <= Math.min(max, roll.have);
+}
+// Vale rolar agora: além de caber, as repetidas guardadas já bastam para fechar o tier.
+export const diceCloses = (plan, max) => rollable(plan).length >= plan.missing && diceFits(plan, max);
 const tiersUpTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
-export const copyTiers = () => (cfg.diceCopies ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock('diceManipulator' + t)) : []);
+export const copyTiers = () => (cfg.diceCopies && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock('diceManipulator' + t)) : []);
 
 // Repetidas que podem ser roladas: nunca a principal nem as protegidas, e nunca uma que já tem a raridade certa
 // para este tier ou para os próximos.
