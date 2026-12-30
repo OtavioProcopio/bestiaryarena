@@ -76,7 +76,7 @@ export function criarOtimizador({ criaturas, mapas }) {
 
   return {
     avaliar,
-    sugerir(nomeMapa, { elenco, criterio = 'rank', quantos = 3, filtro = 12, feixe = 8 } = {}) {
+    sugerir(nomeMapa, { elenco, inventario = [], criterio = 'rank', quantos = 3, filtro = 12, feixe = 8 } = {}) {
       const mapa = mapas[nomeMapa];
       if (!mapa) throw new Error(`Mapa desconhecido: ${nomeMapa}`);
       const crit = CRITERIOS[criterio];
@@ -88,7 +88,7 @@ export function criarOtimizador({ criaturas, mapas }) {
       const prontos = elenco.flatMap((e) => {
         if (!criaturas[e.criatura]) throw new Error(`Criatura desconhecida no elenco: ${e.criatura}`);
         if (!temAutoAtaque(criaturas[e.criatura])) { ignoradas.push(e.criatura); return []; }
-        return [Object.assign(criarCombatente(criaturas, e), { equipamento: e.equipamento, grupo: e.grupo })];
+        return [Object.assign(criarCombatente(criaturas, e), { equipamento: e.equipamento, grupo: e.grupo, origem: e })];
       });
       const ordenar = (l) => l.sort((a, b) => comparar(a.nota, b.nota));
       const testar = (time) => { const r = avaliar(mapa, time); return { time, r, nota: crit.pontuar(r) }; };
@@ -109,6 +109,39 @@ export function criarOtimizador({ criaturas, mapas }) {
         avaliados.push(...camada);
       }
       ordenar(avaliados);
+
+      // Itens do jogador: parte dos melhores times e troca um item por vez enquanto a nota melhorar.
+      // Cada item físico é usado uma vez só.
+      if (inventario.length) {
+        const equipar = (c, item) => Object.assign(criarCombatente(criaturas, { ...c.origem, equipamento: item }), { equipamento: item, grupo: c.grupo, origem: c.origem });
+        const base = [], jaVisto = new Set();
+        for (const a of avaliados) {
+          const chave = a.time.map((c) => c.origem.id ?? c.nome).sort().join('+');
+          if (jaVisto.has(chave)) continue;
+          jaVisto.add(chave); base.push(a);
+          if (base.length === Math.max(feixe, quantos * 2)) break;
+        }
+        for (let atual of base) {
+          for (let melhorou = true; melhorou;) {
+            melhorou = false;
+            const usados = new Set(atual.time.map((c) => c.equipamento));
+            const tentativas = [];
+            atual.time.forEach((c, i) => {
+              const tipos = new Set();
+              for (const item of inventario) {
+                const tipo = `${item.nome}|${item.tier}|${item.atributo}`; // itens idênticos dão o mesmo resultado
+                if (usados.has(item) || tipos.has(tipo)) continue;
+                tipos.add(tipo);
+                tentativas.push(testar(atual.time.map((x, j) => (j === i ? equipar(c, item) : x))));
+              }
+            });
+            avaliados.push(...tentativas);
+            const melhor = ordenar(tentativas)[0];
+            if (melhor && comparar(melhor.nota, atual.nota) < 0) { atual = melhor; melhorou = true; }
+          }
+        }
+        ordenar(avaliados);
+      }
 
       const vistos = new Set(), sugestoes = [];
       for (const a of avaliados) {

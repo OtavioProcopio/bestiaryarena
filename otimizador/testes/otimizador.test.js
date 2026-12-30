@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { escalarAtributo, danoRecebido, pontosDeRank, xpMedio } from '../src/formulas.js';
+import { escalarAtributo, danoRecebido, pontosDeRank, xpMedio, expNoNivel, nivelPorExp } from '../src/formulas.js';
 import { carregarBase } from '../src/dados.js';
 import { criarOtimizador, elencoPadrao } from '../src/otimizador.js';
 import { criarCombatente, simular, CENARIOS } from '../src/simulador.js';
+import { readFileSync } from 'node:fs';
+import { lerDeck } from '../src/deck.js';
 const base = carregarBase();
 
 test('atributos: Rat nível 10 com genes 20 tem 39 de ataque, como na página Armor', () => {
@@ -56,4 +58,40 @@ test('calibração: o modelo é mais lento que o speedrun real de Sewers (menos 
   const rato = criarCombatente(base.criaturas, { criatura: 'Rat', nivel: 10 });
   const t = simular([eu], [rato], CENARIOS[0]).ticks;
   assert.ok(t > 140, `ticks = ${t}`);
+});
+
+const deck = JSON.parse(readFileSync(new URL('../dados/deck-exemplo.json', import.meta.url), 'utf8'));
+test('experiência: tabela da página Experience, ida e volta', () => {
+  assert.deepEqual([5, 10, 25, 35, 50].map(expNoNivel), [11250, 52250, 426250, 1329000, 11214750]);
+  assert.deepEqual([11249, 11250, 426249, 426250].map(nivelPorExp), [4, 5, 24, 25]);
+});
+test('deck: lê nível e genes e avisa o que descartou', () => {
+  const d = lerDeck({ ...deck, criaturas: [...deck.criaturas, { nome: 'Inexistente', exp: 1, genes: {} }] }, base.criaturas);
+  assert.equal(d.elenco[0].nivel, 25);
+  assert.equal(d.elenco[1].genes.mr, 8);
+  assert.equal(d.avisos.length, 1);
+  assert.throws(() => lerDeck({}, base.criaturas));
+});
+test('deck: usa só o que o jogador tem e nunca repete item ou criatura', () => {
+  const { elenco, inventario } = lerDeck(deck, base.criaturas);
+  const s = criarOtimizador(base).sugerir('Goblin Bridge', { elenco, inventario, quantos: 5 });
+  for (const { time } of s.sugestoes) {
+    const itens = time.map((c) => c.equipamento?.id).filter(Boolean), ids = time.map((c) => c.origem.id);
+    assert.equal(new Set(itens).size, itens.length);
+    assert.equal(new Set(ids).size, ids.length);
+  }
+  assert.ok(s.sugestoes[0].time.some((c) => c.equipamento));
+});
+const boneco = (hp, ad, efeito) => ({ hp, armor: 0, mr: 0, adAuto: ad, apAuto: 0, intervalo: 16, efeito });
+const luta = (a, b) => simular([a], [b], { alvo: 'frente', atraso: 0 });
+test('itens: efeitos conferidos à mão', () => {
+  assert.equal(luta(boneco(100, 10, { danoVerdadeiro: 5 }), boneco(30, 0)).ticks, 16); // 15 + 15
+  assert.equal(luta(boneco(100, 10, { primeiroGolpe: 20 }), boneco(40, 0)).ticks, 16); // 30 + 10
+  assert.deepEqual([luta(boneco(100, 10, { adPorGolpe: 1, danoProprio: 1 }), boneco(33, 0))].map((r) => [r.ticks, r.vidaRestante]), [[32, 97]]); // 10 + 11 + 12
+  assert.equal(luta(boneco(100, 10), boneco(10, 10, { reducao: 5 })).ticks, 16); // 5 + 5
+});
+test('Amulet of Loss: segura 80 ticks e depois morre', () => {
+  const r = luta(boneco(10, 1, { imortalTicks: 80 }), boneco(1000, 10));
+  assert.deepEqual([r.venceu, r.ticks], [false, 80]);
+  assert.equal(luta(boneco(10, 50, { imortalTicks: 80 }), boneco(200, 10)).venceu, true);
 });

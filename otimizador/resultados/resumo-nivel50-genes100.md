@@ -2,7 +2,7 @@
 
 Critério: **rank**. Vencer em todos os cenários, depois mais pontos de rank, depois mais folga e menos ticks.
 Elenco hipotético: toda criatura obtenível com ataque comum, no nível 50, com 100% de genes e sem equipamento.
-São estimativas sem tabuleiro, habilidades nem efeitos de item. Leia SUPOSICOES.md e confira no Sandbox do jogo.
+São estimativas sem tabuleiro nem habilidades. Leia SUPOSICOES.md e confira no Sandbox do jogo.
 
 36 de 59 mapas avaliados têm um time que vence em todos os cenários.
 Confiança "baixa": os inimigos têm habilidade com dano escalável ou itens que o modelo ignora.

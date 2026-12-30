@@ -14,6 +14,7 @@ for (const c of ler('criaturas.json').criaturas) {
   criaturas[c.nome] = {
     base: { hp: a('vida'), ad: a('ataque'), ap: a('poder_habilidade'), armor: a('armadura'), mr: a('resistencia_magica') },
     ataquesPorSegundo: c.velocidade_ataque, escalaAD: c.escala_ad ?? '', escalaAP: c.escala_ap ?? '',
+    distancia: c.papeis.includes('Ranged'), venenosa: c.venenosa === true,
     obtenivel: c.situacao === 'obtenivel', fonte: pagina(c),
   };
 }

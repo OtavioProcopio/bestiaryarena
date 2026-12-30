@@ -1,0 +1,15 @@
+{
+ "formato": "bestiary-deck/1",
+ "observacao": "Dados inventados, só para testar a leitura.",
+ "criaturas": [
+  { "id": "a", "nome": "Orc Spearman", "exp": 426250, "genes": { "hp": 14, "ad": 14, "ap": 14, "armor": 14, "magicResist": 14 } },
+  { "id": "b", "nome": "Wolf", "exp": 242750, "genes": { "hp": 12, "ad": 18, "ap": 9, "armor": 15, "magicResist": 8 } },
+  { "id": "c", "nome": "Poison Spider", "exp": 200000, "genes": { "hp": 17, "ad": 16, "ap": 5, "armor": 11, "magicResist": 13 } },
+  { "id": "d", "nome": "Bear", "exp": 60000, "genes": { "hp": 10, "ad": 10, "ap": 10, "armor": 10, "magicResist": 10 } }
+ ],
+ "equipamentos": [
+  { "id": "x", "nome": "Fire Axe", "tier": 2, "stat": "hp" },
+  { "id": "y", "nome": "Ice Rapier", "tier": 1, "stat": "ad" },
+  { "id": "z", "nome": "Boots of Haste", "tier": 3, "stat": "hp" }
+ ]
+}

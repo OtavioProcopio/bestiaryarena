@@ -3,30 +3,35 @@ import { parseArgs } from 'node:util';
 import { carregarBase } from './dados.js';
 import { criarOtimizador, elencoPadrao } from './otimizador.js';
 import { CRITERIOS } from './criterios.js';
+import { lerDeck } from './deck.js';
+import { EFEITOS } from './itens.js';
 
 const { values: o } = parseArgs({ options: {
-  mapa: { type: 'string', multiple: true }, criterio: { type: 'string', default: 'rank' }, elenco: { type: 'string' },
+  mapa: { type: 'string', multiple: true }, criterio: { type: 'string', default: 'rank' }, deck: { type: 'string' },
   nivel: { type: 'string', default: '25' }, genes: { type: 'string', default: '14' }, tier: { type: 'string', default: '0' },
   quantos: { type: 'string', default: '3' }, resumo: { type: 'boolean' }, ajuda: { type: 'boolean' },
 } });
 if (o.ajuda) {
-  console.log('Uso: node src/cli.js [--resumo] [--mapa "Sewers"] [--criterio C] [--elenco arquivo.json | --nivel 25 --genes 14 --tier 0] [--quantos 3]\nCritérios:');
+  console.log('Uso: node src/cli.js [--resumo] [--mapa "Sewers"] [--criterio C] [--deck deck.json | --nivel 25 --genes 14 --tier 0] [--quantos 3]\nCritérios:');
   for (const [k, c] of Object.entries(CRITERIOS)) console.log(`  ${k}: ${c.descricao}`);
   process.exit(0);
 }
 const base = carregarBase();
-const elenco = o.elenco ? JSON.parse(readFileSync(o.elenco, 'utf8')) : elencoPadrao(base.criaturas, { nivel: +o.nivel, genes: +o.genes, tier: +o.tier });
+const { elenco, inventario, avisos } = o.deck
+  ? lerDeck(JSON.parse(readFileSync(o.deck, 'utf8')), base.criaturas)
+  : { elenco: elencoPadrao(base.criaturas, { nivel: +o.nivel, genes: +o.genes, tier: +o.tier }), inventario: [], avisos: [] };
 const ot = criarOtimizador(base);
 const nomes = o.mapa ?? Object.keys(base.mapas);
 const pct = (r) => `${Math.round(r.taxaVitoria * 100)}%`;
-const formatar = (time) => time.map((c) => c.nome + (c.equipamento ? ` (+${{ ad: 'ataque', hp: 'vida', ap: 'habilidade' }[c.equipamento.atributo]})` : '')).join(' → ');
+const formatar = (time) => time.map((c) => c.nome + (o.deck ? ` nv ${c.nivel}` : '') + (c.equipamento ? ` (${c.equipamento.nome ? `${c.equipamento.nome} T${c.equipamento.tier}${EFEITOS[c.equipamento.nome] ? '' : '*'}, ` : ''}+${{ ad: 'ataque', hp: 'vida', ap: 'habilidade' }[c.equipamento.atributo]})` : '')).join(' → ');
 const folga = (r) => (r.folga < 0 ? 'não vence sempre' : r.folga >= 100 ? '100 ou mais' : r.folga);
-const resultados = nomes.map((n) => ot.sugerir(n, { elenco, criterio: o.criterio, quantos: o.resumo ? 1 : +o.quantos }));
+const resultados = nomes.map((n) => ot.sugerir(n, { elenco, inventario, criterio: o.criterio, quantos: o.resumo ? 1 : +o.quantos }));
 const sim = resultados.filter((s) => s.avaliavel), nao = resultados.filter((s) => !s.avaliavel);
 
 console.log(`# Sugestões de time\n\nCritério: **${o.criterio}**. ${CRITERIOS[o.criterio].descricao}`);
-console.log(o.elenco ? `Elenco: ${o.elenco}.` : `Elenco hipotético: toda criatura obtenível com ataque comum, no nível ${o.nivel}, com ${+o.genes * 5}% de genes e ${+o.tier ? `um item de tier ${o.tier} cada` : 'sem equipamento'}.`);
-console.log('São estimativas sem tabuleiro, habilidades nem efeitos de item. Leia SUPOSICOES.md e confira no Sandbox do jogo.\n');
+console.log(o.deck ? `Seu deck: ${elenco.length} criaturas e ${inventario.length} itens lidos. O asterisco marca item cujo efeito especial não entra na conta.` : `Elenco hipotético: toda criatura obtenível com ataque comum, no nível ${o.nivel}, com ${+o.genes * 5}% de genes e ${+o.tier ? `um item de tier ${o.tier} cada` : 'sem equipamento'}.`);
+console.log('São estimativas sem tabuleiro nem habilidades. Leia SUPOSICOES.md e confira no Sandbox do jogo.\n');
+if (avisos.length) console.log(`Avisos do deck:\n${avisos.map((a) => `- ${a}`).join('\n')}\n`);
 
 if (o.resumo) {
   const linha = (s) => { const { time, r } = s.sugestoes[0]; const n = s.cegos.habilidades.length + s.cegos.itens.length;

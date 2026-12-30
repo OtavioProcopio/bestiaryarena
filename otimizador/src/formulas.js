@@ -24,3 +24,15 @@ export const BONUS_TIER = {
   1: { hp: 20, ad: 1, ap: 2 }, 2: { hp: 40, ad: 2, ap: 5 }, 3: { hp: 60, ad: 4, ap: 10 },
   4: { hp: 90, ad: 6, ap: 15 }, 5: { hp: 120, ad: 8, ap: 20 },
 };
+
+// wiki: Experience Formula (expAtLevel). Confere com a tabela da página Experience.
+export function expNoNivel(nivel) {
+  const inclinacao = nivel * (nivel > 50 ? 8 + (nivel - 50) : 0.00970941 * Math.pow(1.14111, nivel) + 1);
+  const r = Math.round(inclinacao * (nivel - 1) * 562.5);
+  return r - (r % 250);
+}
+export function nivelPorExp(exp) {
+  let n = 1;
+  while (n < 100 && expNoNivel(n + 1) <= exp) n++;
+  return n;
+}

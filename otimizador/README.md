@@ -8,11 +8,15 @@ node src/cli.js                                  # todos os mapas, com detalhes
 node src/cli.js --resumo                         # uma linha por mapa
 node src/cli.js --mapa "Goblin Bridge" --criterio velocidade
 node src/cli.js --nivel 50 --genes 20 --tier 5   # elenco hipotético
-node src/cli.js --elenco dados/elenco-exemplo.json   # as suas criaturas
+node src/cli.js --deck deck.json                 # as suas criaturas e itens
 npm test
 ```
 
 **Leia [SUPOSICOES.md](SUPOSICOES.md) antes de confiar num resultado.** O modelo não tem tabuleiro nem habilidades. Use a lista para escolher o que testar no Sandbox do jogo.
+
+## Seu deck
+
+`--deck` lê um arquivo no formato `bestiary-deck/1`, que o mod vai exportar. `dados/deck-exemplo.json` mostra o formato com dados inventados. O programa calcula o nível pela XP, usa os genes reais e distribui os itens sem repetir nenhum. Um asterisco marca item cujo efeito especial não entra na conta.
 
 ## Critério
 
@@ -23,6 +27,8 @@ Também existem `velocidade`, `seguranca` e `xpPorMinuto`. Para criar outro, acr
 ## Arquivos
 
 - `src/formulas.js`: só fórmulas publicadas na wiki.
+- `src/deck.js`: leitura do deck exportado.
+- `src/itens.js`: efeitos de item simulados.
 - `src/simulador.js`: o combate, com as suposições marcadas.
 - `src/criterios.js`: os critérios.
 - `src/otimizador.js`: a busca.
