@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.6.0';
+  const VERSION = '0.6.1';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -147,6 +147,7 @@
   let epoch = 0; // PARAR aumenta este número e invalida tudo o que está em andamento
   let nextCallAt = 0;
   let busy = false; // uma tarefa por vez
+  let doing = ''; // o que ela está fazendo agora, para mostrar na janela principal
 
   const checkEpoch = (mine) => { if (mine !== epoch) throw new Halt('Parado.'); };
 
@@ -196,8 +197,9 @@
 
   // Executa uma tarefa por vez e devolve true se ela terminou bem.
   async function runTask(name, fn) {
-    if (busy) { log('Aguarde: outra tarefa está em andamento.', 'warn'); return false; }
+    if (busy) { log('Aguarde: ' + (doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
     busy = true;
+    doing = name;
     const mine = epoch;
     try {
       if (!player()) throw new Halt('Estado do jogo indisponível.');
@@ -1187,7 +1189,7 @@
     const s = readState();
     const room = roomNow();
     if (!s?.map || !room) { log('Escolha um mapa no jogo antes.', 'warn'); return false; }
-    if (busy) { log('Aguarde: outra tarefa está em andamento.', 'warn'); return false; }
+    if (busy) { log('Aguarde: ' + (doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
     try { engine(); } catch (error) {
       log('Motor de batalha do jogo indisponível. Usando a estimativa.', 'warn');
       calculate(s.map, goal, list, status);
@@ -1308,7 +1310,7 @@
         if (!room) return;
         gotoRoom(room.id);
         log('Fase ' + roomName(room.id) + ': procurando um time...');
-        const { teams } = await searchTeams(room.id, 'seguranca', () => {}, mine);
+        const { teams } = await searchTeams(room.id, 'seguranca', (percent) => { doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine);
         const team = teams[0];
         if (percentOf(team) < cfg.clearChance) {
           stuck.set(room.id, percentOf(team));
@@ -1323,6 +1325,7 @@
           placeTeam(team, 'manual');
           log(roomName(room.id) + ', tentativa ' + n + ' (' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
           battles++;
+          doing = 'fase ' + roomName(room.id) + ': lutando';
           won = await fightOnce(mine);
         }
         if (won && !(await waitFor(() => player().rooms?.[room.id], 10000, mine))) throw new Halt('Venci, mas o jogo não registrou a fase. Recarregue a página.');
@@ -1431,6 +1434,7 @@
     if (!rooms.length) throw new Halt('Nenhum mapa aberto tem ' + speciesName(m) + ' como inimigo.');
     const seconds = Math.max(5, Math.round(cfg.teamSeconds / 4));
     for (const [i, { room }] of rooms.slice(0, 15).entries()) {
+      doing = 'treino: testando ' + roomName(room.id);
       status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + Math.min(15, rooms.length) + ')...');
       const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, must: forExp ? m : null });
       if (!teams.length || teams[0].vitoria < 0.9) continue;
@@ -1670,7 +1674,7 @@
   function refresh() {
     const line = windows.main?.querySelector('.strip div');
     if (!line) return;
-    const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.sell && 'venda', run.phase !== 'idle' && 'batalha', testing ? 'teste no sandbox' : busy && 'executando', worker && 'calculando'].filter(Boolean);
+    const active = [auto.potion && 'poção', auto.fuse && 'juntar', auto.sell && 'venda', run.phase !== 'idle' && 'batalha', testing ? 'teste no sandbox' : busy && doing, worker && 'calculando'].filter(Boolean);
     line.textContent = active.length ? 'Ativo: ' + active.join(', ') : 'Parado';
     line.className = active.length ? 'on' : 'off';
     const list = windows.status?.querySelector('.list');
