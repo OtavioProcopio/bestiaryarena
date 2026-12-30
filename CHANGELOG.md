@@ -1,5 +1,10 @@
 # Versões
 
+## 0.17.0
+- Melhores criaturas: ranking geral de força, medido no motor do jogo e igual para qualquer conta, e a sequência que rende mais na conta aberta.
+- Roteiro: o passo de evoluir segue essa sequência. Se você ainda não tem a criatura, ele manda caçar a primeira.
+- Masterizar em fila segue a mesma ordem.
+
 ## 0.16.0
 - Roteiro: criatura com 100% de genes, ou a que a trilha do despertar pede, ganha um passo próprio para farmar as cópias ou treinar, com o mapa, as vitórias e a stamina esperadas.
 - Juntando cópias, o time leva junto quem ainda precisa de XP, se continuar vencendo com folga.

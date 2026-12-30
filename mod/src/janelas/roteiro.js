@@ -8,6 +8,7 @@ import { openGroup } from './grupo.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openMastery } from './maestria.js';
+import { openRanking } from './ranking.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
@@ -25,7 +26,7 @@ const reading = (name, fn) => {
     return null;
   }
 };
-const OPEN = { maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
+const OPEN = { ranking: () => openRanking(), maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), group: openGroup, items: openItems, clear: askClear, dice: () => openDice() };
 
 function card(icon, title, why, action) {
   const row = make('div', 'step');

@@ -15,6 +15,7 @@ import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openMastery } from './maestria.js';
 import { openTeams, worker } from './melhor-time.js';
+import { openRanking } from './ranking.js';
 import { openAwaken, openPlan, openShop } from './roteiro.js';
 import { openShiny } from './shiny.js';
 import { cfg, defaults, saveConfig } from '../nucleo/config.js';
@@ -60,6 +61,7 @@ const MENUS = {
     ['Despertar e runas...', openAwaken, undefined, 'star-tier-awaken'],
     null,
     ['Melhor time...', () => openTeams(), undefined, 'autosetup'],
+    ['Melhores criaturas...', openRanking, undefined, 'star-tier-4'],
     ['Masterizar criatura...', () => openMastery(), undefined, 'star-tier-4'],
     ['Treinar em grupo...', openGroup, undefined, 'creature'],
     ['Rodar stats (dados)...', () => openDice(), undefined, 'mini-dicemanipulator'],
@@ -143,7 +145,7 @@ export function buildMain() {
   const group = (label, ...nodes) => { const g = make('div', 'group'); g.append(make('span', '', label), ...nodes); return g; };
   tools.append(
     group('Automáticos', toggle('stamina3', 'potion'), toggle('summonscroll3', 'fuse'), toggle('summonscroll5', 'open'), toggle('goldpile', 'sell'), toggle('daycare', 'care'), toggle('up', 'evolve'), toggle('quest', 'quest')),
-    group('Caça', tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), tool('creature', 'Treinar em grupo', openGroup), tool('star-tier-4', 'Masterizar criatura', () => openMastery())),
+    group('Caça', tool('boosted-map', 'Farmar o boosted', farmBoosted), tool('map', 'Zerar fases', askClear), tool('creature', 'Treinar em grupo', openGroup), tool('star-tier-4', 'Melhores criaturas', openRanking)),
     group('Coleção', tool('mini-dicemanipulator', 'Rodar stats (dados)', () => openDice()), tool('equips', 'Melhorar itens', openItems), tool('shiny-star', 'Caça a shiny', openShiny)),
     group('Bot', tool('graph', 'Dados', () => openData()), tool('upgrades', 'Configurações', () => openSettings()))
   );

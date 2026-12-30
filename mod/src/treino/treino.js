@@ -11,7 +11,9 @@ import { estado, run } from '../nucleo/estado.js';
 import { bestiary, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, exclusive } from '../nucleo/tarefas.js';
+import { lockedText } from './copias.js';
 import { masteryList, missingText, planOf, upgradeTier } from './maestria.js';
+import { sequence } from './ranking.js';
 
 // Inimigo acima do nível 50 conta como 50 (conferido em 12 batalhas reais: Dragon 500 e Corym 120/170).
 export const xpLevels = (roomId) => globalThis.state.utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).reduce((sum, v) => sum + Math.min(50, v.level || 0), 0);
@@ -29,22 +31,6 @@ function trainingRooms(plan) {
   });
   for (const x of rooms) x.value = forExp ? (x.seen?.wins ? x.seen.xpWon / x.seen.wins : x.levels * XP_PER_LEVEL) / x.room.staminaCost : x.same;
   return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
-}
-
-// Onde caem as cópias que faltam e quanto deve custar, em média. spare: as que os dados já resolvem. null = nenhum mapa aberto.
-export function copyCost(plan) {
-  const dice = copyTiers().length > 0;
-  const spare = dice ? Math.min(plan.missing, rollable(plan).length) : 0;
-  const [best] = dropSpots(plan.m.gameId, dice ? null : plan.rarity);
-  if (!best?.open) return { dice, spare, best: null };
-  const wins = Math.ceil((plan.missing - spare) / best.chance);
-  return { dice, spare, best, wins, stamina: wins * best.room.staminaCost };
-}
-
-// Diz onde a espécie cai entre os mapas ainda fechados.
-export function lockedText(plan) {
-  const closed = dropSpots(plan.m.gameId, plan.rarity || null).filter((x) => !x.open).slice(0, 3).map((x) => roomName(x.room.id));
-  return closed.length ? ' Cai também em: ' + closed.join(', ') + ' (ainda fechado). Use Zerar fases para abrir.' : '';
 }
 
 async function findTraining(plan, status, mine) {
@@ -106,9 +92,14 @@ export async function train(id, status, mine) {
 }
 
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
-// id null = fila: sempre a criatura mais perto de evoluir, pulando as que não têm como avançar.
+// id null = fila: segue a sequência do ranking (as que você já tem), pulando as que não têm como avançar.
 export async function masterFully(id, status, mine) {
   try { await masterLoop(id, status, mine); } finally { estado.farming = null; }
+}
+// Quem já está pronta sobe na hora; depois vale a ordem do ranking, e no fim as que não estão nele.
+function nextInLine(skipped) {
+  const list = masteryList().filter((x) => !skipped.has(x.m.id));
+  return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
 }
 async function masterLoop(id, status, mine) {
   const skipped = new Set();
@@ -118,7 +109,7 @@ async function masterLoop(id, status, mine) {
   let spot = null; // reaproveita o mapa enquanto a meta for a mesma
   for (;;) {
     checkEpoch(mine);
-    const plan = id === null ? masteryList().find((x) => !skipped.has(x.m.id)) : planOf(id);
+    const plan = id === null ? nextInLine(skipped) : planOf(id);
     if (!plan) throw new Halt(id === null ? 'Nenhuma outra criatura tem como avançar agora.' : 'Criatura não encontrada.');
     const name = speciesName(plan.m);
     if (plan.done) return log(name + ' MASTERIZADA: nível ' + plan.level + ', tier ' + plan.tier + '!', 'good');

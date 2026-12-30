@@ -10,7 +10,9 @@ import { genesOf, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runQuick, runTask } from '../nucleo/tarefas.js';
 import { masteryList, missingText, title, upgradeTier } from '../treino/maestria.js';
-import { copyCost, lockedText, masterFully, train } from '../treino/treino.js';
+import { copyCost, lockedText } from '../treino/copias.js';
+import { sequence } from '../treino/ranking.js';
+import { masterFully, train } from '../treino/treino.js';
 
 // Onde caem as cópias que faltam e quanto deve custar, em média.
 function copyOdds(x) {
@@ -92,8 +94,8 @@ export function openMastery(selected) {
     }
     const end = make('div', 'end');
     const queue = make('button', 'btn', 'Todas em fila', () => {
-      confirmAction('Masterizar em fila', 'Vou sempre na criatura mais perto de evoluir: treino, junto cópias e subo o tier, uma depois da outra. Gasta stamina' + (cfg.diceCopies ? ', dados (até ' + cfg.diceMax + ') nas repetidas' : '') + ' e CONSOME cópias repetidas sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
-        [...plans.slice(0, 6).map((x) => creatureLine(x.m, title(x) + ': ' + missingText(x))), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => runTask('Masterizar em fila', (mine) => masterFully(null, say, mine)).then(() => say('Parou. Veja o log.')));
+      confirmAction('Masterizar em fila', 'Vou na ordem da sequência das melhores criaturas: treino, junto cópias e subo o tier, uma depois da outra. Gasta stamina' + (cfg.diceCopies ? ', dados (até ' + cfg.diceMax + ') nas repetidas' : '') + ' e CONSOME cópias repetidas sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
+        [...sequence().filter((x) => x.plan && !x.blocked).slice(0, 6).map(({ plan }) => creatureLine(plan.m, title(plan) + ': ' + missingText(plan))), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => runTask('Masterizar em fila', (mine) => masterFully(null, say, mine)).then(() => say('Parou. Veja o log.')));
     });
     end.append(extra, up, go, all, queue);
     body.append(row, hero, meter, odds, list, status, end);
