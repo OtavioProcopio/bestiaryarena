@@ -24,7 +24,7 @@ O tamanho máximo do time é deduzido: a maior pontuação possível é `2 × ti
 | S4 | Alvo dos inimigos: testamos a frente, espalhado e o mais fraco. Os aliados atacam sempre o primeiro vivo. | Observar uma batalha de Goblin Bridge |
 | S5 | **Não há tabuleiro.** A wiki não publica em texto as casas, as posições dos inimigos nem o alcance. "Frente → trás" é só a ordem em que o time recebe golpes, e não uma casa. O tempo de caminhada é trocado por um atraso de 0 ou 16 ticks. | Extrair o mapa do estado do jogo |
 | S6 | O bônus do item soma depois do cálculo de nível e genes. | Comparar o atributo com e sem item |
-| S7 | Inimigos têm 100% de genes. Só o ataque do Rat de Sewers confirma isso. | Inspecionar um inimigo |
+| S7 | Inimigos têm 100% de genes, a menos que o arquivo do jogo informe outros. Só o ataque do Rat de Sewers confirma isso. | Inspecionar um inimigo |
 | S8 | A batalha é perdida depois de 4 minutos. O número é nosso; a wiki só diz que existe um limite. | Ver o limite no jogo |
 | S9 | Atalho de busca: só as 12 melhores criaturas sozinhas entram nos times. Até 3 criaturas, testa todas as ordens; de 4 em diante, amplia só os 8 melhores times menores. Pode perder o melhor time. | Aumentar `filtro` e `feixe` em `src/otimizador.js` |
 | S12 | Entram 9 efeitos de item que a wiki descreve com números: Fire Axe, Ice Rapier, Giant Sword, Ratana, Amulet of Loss, White Skull, Twin Axe, Amazon Helmet e Glass of Goo. Supomos que o valor é igual em todos os tiers quando a página não diz o contrário, que Glass of Goo dobra só o bônus do próprio item e que Amulet of Loss conta a criatura como viva se a batalha acabar antes dos 5 s. Os outros itens dão só o bônus de atributo. | Testar cada item no Sandbox |

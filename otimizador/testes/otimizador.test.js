@@ -5,7 +5,7 @@ import { carregarBase } from '../src/dados.js';
 import { criarOtimizador, elencoPadrao } from '../src/otimizador.js';
 import { criarCombatente, simular, CENARIOS } from '../src/simulador.js';
 import { readFileSync } from 'node:fs';
-import { lerDeck } from '../src/deck.js';
+import { lerDeck, aplicarMapas } from '../src/deck.js';
 const base = carregarBase();
 
 test('atributos: Rat nível 10 com genes 20 tem 39 de ataque, como na página Armor', () => {
@@ -94,4 +94,16 @@ test('Amulet of Loss: segura 80 ticks e depois morre', () => {
   const r = luta(boneco(10, 1, { imortalTicks: 80 }), boneco(1000, 10));
   assert.deepEqual([r.venceu, r.ticks], [false, 80]);
   assert.equal(luta(boneco(10, 50, { imortalTicks: 80 }), boneco(200, 10)).venceu, true);
+});
+
+test('mapas do jogo substituem os da wiki só quando vêm completos', () => {
+  const inimigo = { nome: 'Rat', level: 12, tileIndex: 70, genes: { hp: 5, ad: 5, ap: 5, armor: 5, magicResist: 5 }, equip: { nome: 'Fire Axe', tier: 1, stat: 'ad' } };
+  const m = (x) => ({ tipo: null, maxTeamSize: 2, staminaCost: 3, inimigos: [inimigo], ...x });
+  const r = aplicarMapas(base, { mapas: [m({ nome: 'Sewers' }), m({ nome: 'Goblin Bridge', maxTeamSize: null }), m({ nome: 'The Behemoth Quest', tipo: 'multi' }), m({ nome: 'Wheat Field', inimigos: [{ ...inimigo, level: null }] })] });
+  assert.equal(r.trocados, 1);
+  assert.equal(r.base.mapas.Sewers.maxTime, 2);
+  assert.equal(r.base.mapas.Sewers.inimigos[0].genes.mr, 5);
+  for (const n of ['Goblin Bridge', 'The Behemoth Quest', 'Wheat Field']) assert.equal(r.base.mapas[n], base.mapas[n]);
+  assert.equal(base.mapas.Sewers.maxTime, 1);
+  assert.equal(criarOtimizador(r.base).sugerir('Sewers', { elenco: elencoPadrao(base.criaturas) }).avaliavel, true);
 });

@@ -1,6 +1,7 @@
 import { criarCombatente, simular, temAutoAtaque, CENARIOS } from './simulador.js';
 import { pontosDeRank, xpMedio, TICKS_POR_SEGUNDO } from './formulas.js';
 import { CRITERIOS, comparar } from './criterios.js';
+import { EFEITOS } from './itens.js';
 
 const FOLGA_MAX = 100;
 
@@ -40,6 +41,7 @@ export function pontosCegos(mapa, criaturas) {
   for (const e of mapa.inimigos) {
     if (['spell', 'both'].some((x) => criaturas[e.criatura].escalaAP === x || criaturas[e.criatura].escalaAD === x)) magia.add(e.criatura);
     for (const q of e.equipamentos ?? []) item.add(q);
+    if (e.equipamento && !EFEITOS[e.equipamento.nome]) item.add(e.equipamento.nome);
   }
   return { habilidades: [...magia], itens: [...item] };
 }
@@ -49,7 +51,7 @@ export function criarOtimizador({ criaturas, mapas }) {
   const inimigosDe = (mapa, extra) => {
     const chave = `${mapa.nome}|${extra}`;
     if (!cache.has(chave))
-      cache.set(chave, mapa.inimigos.map((e) => criarCombatente(criaturas, { criatura: e.criatura, nivel: e.nivel + extra })));
+      cache.set(chave, mapa.inimigos.map((e) => criarCombatente(criaturas, { criatura: e.criatura, nivel: e.nivel + extra, genes: e.genes, equipamento: e.equipamento })));
     return cache.get(chave);
   };
   const venceTudo = (time, inimigos) => CENARIOS.every((c) => simular(time, inimigos, c).venceu);

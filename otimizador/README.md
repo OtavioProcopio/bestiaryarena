@@ -16,7 +16,7 @@ npm test
 
 ## Seu deck
 
-`--deck` lê um arquivo no formato `bestiary-deck/1`, que o mod vai exportar. `dados/deck-exemplo.json` mostra o formato com dados inventados. O programa calcula o nível pela XP, usa os genes reais e distribui os itens sem repetir nenhum. Um asterisco marca item cujo efeito especial não entra na conta.
+`--deck` lê um arquivo no formato `bestiary-deck/1`, que o mod vai exportar. `dados/deck-exemplo.json` mostra o formato com dados inventados. O programa calcula o nível pela XP, usa os genes reais e distribui os itens sem repetir nenhum. Quando o arquivo traz os mapas completos, eles substituem os da wiki, com genes, itens e posições reais dos inimigos (as posições ainda não entram na simulação). Um asterisco marca item cujo efeito especial não entra na conta.
 
 ## Critério
 

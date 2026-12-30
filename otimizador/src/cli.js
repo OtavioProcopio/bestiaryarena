@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { carregarBase } from './dados.js';
 import { criarOtimizador, elencoPadrao } from './otimizador.js';
 import { CRITERIOS } from './criterios.js';
-import { lerDeck } from './deck.js';
+import { lerDeck, aplicarMapas } from './deck.js';
 import { EFEITOS } from './itens.js';
 
 const { values: o } = parseArgs({ options: {
@@ -16,10 +16,16 @@ if (o.ajuda) {
   for (const [k, c] of Object.entries(CRITERIOS)) console.log(`  ${k}: ${c.descricao}`);
   process.exit(0);
 }
-const base = carregarBase();
+let base = carregarBase();
+const arquivo = o.deck ? JSON.parse(readFileSync(o.deck, 'utf8')) : null;
 const { elenco, inventario, avisos } = o.deck
-  ? lerDeck(JSON.parse(readFileSync(o.deck, 'utf8')), base.criaturas)
+  ? lerDeck(arquivo, base.criaturas)
   : { elenco: elencoPadrao(base.criaturas, { nivel: +o.nivel, genes: +o.genes, tier: +o.tier }), inventario: [], avisos: [] };
+let mapasDoJogo = 0;
+if (arquivo) {
+  const r = aplicarMapas(base, arquivo);
+  base = r.base; mapasDoJogo = r.trocados; avisos.push(...r.avisos);
+}
 const ot = criarOtimizador(base);
 const nomes = o.mapa ?? Object.keys(base.mapas);
 const pct = (r) => `${Math.round(r.taxaVitoria * 100)}%`;
@@ -29,7 +35,7 @@ const resultados = nomes.map((n) => ot.sugerir(n, { elenco, inventario, criterio
 const sim = resultados.filter((s) => s.avaliavel), nao = resultados.filter((s) => !s.avaliavel);
 
 console.log(`# Sugestões de time\n\nCritério: **${o.criterio}**. ${CRITERIOS[o.criterio].descricao}`);
-console.log(o.deck ? `Seu deck: ${elenco.length} criaturas e ${inventario.length} itens lidos. O asterisco marca item cujo efeito especial não entra na conta.` : `Elenco hipotético: toda criatura obtenível com ataque comum, no nível ${o.nivel}, com ${+o.genes * 5}% de genes e ${+o.tier ? `um item de tier ${o.tier} cada` : 'sem equipamento'}.`);
+console.log(o.deck ? `Seu deck: ${elenco.length} criaturas e ${inventario.length} itens lidos. Mapas com dados do próprio jogo: ${mapasDoJogo}; os demais usam a wiki. O asterisco marca item cujo efeito especial não entra na conta.` : `Elenco hipotético: toda criatura obtenível com ataque comum, no nível ${o.nivel}, com ${+o.genes * 5}% de genes e ${+o.tier ? `um item de tier ${o.tier} cada` : 'sem equipamento'}.`);
 console.log('São estimativas sem tabuleiro nem habilidades. Leia SUPOSICOES.md e confira no Sandbox do jogo.\n');
 if (avisos.length) console.log(`Avisos do deck:\n${avisos.map((a) => `- ${a}`).join('\n')}\n`);
 

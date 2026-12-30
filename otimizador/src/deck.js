@@ -19,3 +19,33 @@ export function lerDeck(deck, criaturas) {
   }
   return { elenco, inventario, avisos };
 }
+
+// Troca os dados de mapa da wiki pelos do próprio jogo, quando vieram completos.
+// Mapas "multi" (vários andares) ficam com a wiki, porque o time e os inimigos mudam por andar.
+export function aplicarMapas(base, deck) {
+  const mapas = { ...base.mapas }, avisos = [], semPar = [];
+  let trocados = 0;
+  for (const m of deck.mapas ?? []) {
+    if (m.tipo === 'multi' || !m.nome || !m.inimigos?.length || !(m.maxTeamSize >= 1)) continue;
+    if (m.inimigos.some((i) => !i.nome || !Number.isFinite(i.level))) continue;
+    if (!mapas[m.nome]) semPar.push(m.nome);
+    const inimigos = m.inimigos.map((i) => {
+      const g = i.genes, r = { criatura: i.nome, nivel: i.level, casa: i.tileIndex };
+      if (g && ['hp', 'ad', 'ap', 'armor', 'magicResist'].every((k) => Number.isFinite(g[k])))
+        r.genes = { hp: g.hp, ad: g.ad, ap: g.ap, armor: g.armor, mr: g.magicResist };
+      const e = i.equip;
+      if (e?.nome) {
+        if (e.tier >= 1 && e.tier <= 5 && ['hp', 'ad', 'ap'].includes(e.stat)) r.equipamento = { nome: e.nome, tier: e.tier, atributo: e.stat };
+        else r.equipamentos = [e.nome];
+      }
+      return r;
+    });
+    mapas[m.nome] = {
+      ...(mapas[m.nome] ?? { regiao: 'região não informada', formacoes: 1, dicaWiki: null }), nome: m.nome, inimigos, doJogo: true,
+      maxTime: m.maxTeamSize, maxRank: 2 * m.maxTeamSize - 1, stamina: m.staminaCost ?? mapas[m.nome]?.stamina ?? null,
+    };
+    trocados++;
+  }
+  if (semPar.length) avisos.push(`Mapas que só existem no arquivo do jogo: ${semPar.join(', ')}.`);
+  return { base: { ...base, mapas }, avisos, trocados };
+}
