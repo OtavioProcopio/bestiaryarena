@@ -64,6 +64,7 @@ export const CSS = `
   select { padding: 2px; background: #fff; color: #000; border: 1px solid #7f8bab; }
   .dot { width: 10px; height: 10px; flex: none; border: 1px solid #666; border-radius: 50%; background: #c9c6be; } .dot.good { background: #4caf3a; } .dot.bad { background: #d23a2a; } .step .need { color: #8a1c10; } .grow { flex: 1; align-self: center; }
   .here { padding: 5px 7px; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; font-weight: bold; }
+  .path { margin-bottom: 7px; line-height: 1.5; } .path div { font-weight: normal; } .near-list { height: 110px; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
   .card { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 2px 6px; padding: 7px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; cursor: pointer; }
   .card input { position: absolute; opacity: 0; width: 1px; } .card b { font-size: 12px; font-weight: bold; } .card span { grid-column: 2; color: #555; } .card .ico { width: 18px; height: 18px; }

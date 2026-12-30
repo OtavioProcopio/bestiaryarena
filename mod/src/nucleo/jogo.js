@@ -67,7 +67,7 @@ export const rarityOf = (genes) => (genes >= 80 ? 5 : genes >= 70 ? 4 : genes >=
 export function creatureText(m) {
   const genes = genesOf(m);
   const color = RARITY_NAMES[rarityOf(genes)];
-  const level = globalThis.state.utils.expToCurrentLevel?.(m.exp);
+  const level = Number.isFinite(m.exp) ? globalThis.state.utils.expToCurrentLevel?.(m.exp) : null; // o que acabou de cair vem sem XP
   return speciesName(m) + (m.shiny ? ' SHINY' : '') + ' tier ' + (m.tier ?? 0) + (level ? ' nv ' + level : '') + ', genes ' + (genes ?? '?') + '%' + (color ? ' (' + color + ')' : '');
 }
 // "2 poção Mini". A chave é a do inventário ("stamina1") ou a do saque da batalha ("stamina", com o tipo à parte).

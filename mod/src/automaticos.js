@@ -42,7 +42,8 @@ export function setAuto(key, on, reason) {
 }
 
 async function autoTask(key, fn) {
-  if (!(await runQuick(AUTO_NAMES[key], fn))) setAuto(key, false); // qualquer erro desliga
+  const mine = estado.epoch;
+  if (!(await runQuick(AUTO_NAMES[key], fn)) && mine === estado.epoch) setAuto(key, false); // qualquer erro desliga
 }
 
 export function runAutos(s) {
@@ -80,6 +81,7 @@ export function runAutos(s) {
     const left = cfg.sellLimit - (count.sold - autoStart.sell);
     if (left <= 0) return setAuto('sell', false, 'Limite de vendas atingido.');
     const fresh = new Set(player().monsters.map((m) => String(m.id)).filter((id) => !knownIds.has(id) && !estado.handRolled.has(id)));
+    if (estado.hunting) for (const m of player().monsters) if (m.gameId === estado.hunting) fresh.delete(String(m.id));
     const { keep, mastered } = herdNeeds();
     const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
     // Espécie que já chegou ao tier 4 não precisa mais de cópias: as novas saem com qualquer gene, até o protegido.
@@ -91,12 +93,13 @@ export function runAutos(s) {
   }
 }
 
-export function stopAll(reason) {
+// keep: os que já estavam ligados antes de um objetivo começar. Parar o objetivo não mexe neles.
+export function stopAll(reason, keep = []) {
   estado.epoch++;
   estado.farming = null;
-  for (const key of Object.keys(auto)) auto[key] = false;
+  for (const key of Object.keys(auto)) auto[key] = auto[key] && keep.includes(key);
   notify('parou');
-  log(reason || 'PARADO. Tudo desligado.', 'warn');
+  log(reason || (keep.some((key) => auto[key]) ? 'PARADO. Continuam ligadas as que já estavam: ' + keep.filter((key) => auto[key]).map((key) => AUTO_NAMES[key]).join(', ') + '. STOP de novo desliga tudo.' : 'PARADO. Tudo desligado.'), 'warn');
   const s = readState();
   if (run.phase !== 'idle' || (s && sessionActive(s))) stopBattle('Autoplay pausado.');
   notify('mudou');

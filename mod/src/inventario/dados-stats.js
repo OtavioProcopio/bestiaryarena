@@ -46,14 +46,15 @@ export function bestRoll(m, lo, hi, tiers, chosen) {
 export const canRoll = (m) => m && !m.shiny && !m.locked && !((m.tier ?? 0) > 4) && !m.awaken && genesOf(m) !== null && genesOf(m) < 100;
 
 // Um dado. Devolve a criatura como ficou.
-async function rollOnce(m, roll, mine) {
+// quiet: numa sequência de cópias, só o resumo vai para o log.
+async function rollOnce(m, roll, mine, quiet) {
   const reply = await api('inventory.diceManipulator', { rarity: roll.tier, manipStats: roll.stats, monsterId: m.id }, mine);
   const next = reply.manipulatingMonster;
   if (!next || next.id !== m.id || genesOf(next) === null) throw new Halt('Resposta inesperada do dado. Recarregue o jogo.');
   updatePlayer((prev) => ({ ...applyInventory(prev, reply.inventoryDiff, reply.questLogDiff), monsters: prev.monsters.map((x) => (x.id === m.id ? { ...x, ...next } : x)) }));
   count.dice++;
   const after = { ...m, ...next };
-  act('dado', 'Dado ' + DICE_NAMES[roll.tier] + ' em ' + speciesName(m) + ': genes de ' + genesOf(m) + '% para ' + genesOf(after) + '% (' + roll.stats.map((g) => GENE_NAMES[g] + ' ' + m[g] + '→' + after[g]).join(', ') + ').', { m: after, level: '' });
+  if (!quiet) act('dado', 'Dado ' + DICE_NAMES[roll.tier] + ' em ' + speciesName(m) + ': genes de ' + genesOf(m) + '% para ' + genesOf(after) + '% (' + roll.stats.map((g) => GENE_NAMES[g] + ' ' + m[g] + '→' + after[g]).join(', ') + ').', { m: after, level: '' });
   return after;
 }
 
@@ -67,7 +68,7 @@ export async function rollSingle(id, tier, stats, mine) {
 
 // Rola até a soma dos genes cair entre lo e hi. Devolve quantos dados gastou.
 // allowed: se devolver false, para e guarda a criatura como está. onRoll recebe cada resultado: { before, after, tier, stats }.
-export async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen } = {}) {
+export async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen, quiet } = {}) {
   let used = 0;
   for (;;) {
     const m = player().monsters.find((x) => x.id === id);
@@ -78,10 +79,17 @@ export async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => 
     if (used >= max) return { used, done: false, genes, why: 'Limite de ' + max + ' dados atingido.' };
     const roll = bestRoll(m, lo, hi, tiers, chosen);
     if (!roll) return { used, done: false, genes, why: 'Acabaram os dados que servem.' };
-    const after = await rollOnce(m, roll, mine);
+    const after = await rollOnce(m, roll, mine, quiet);
     used++;
     onRoll?.({ before: m, after, tier: roll.tier, stats: roll.stats });
   }
+}
+
+// Média de dados para uma repetida qualquer virar uma cópia desta cor. null = os dados que você tem não chegam lá.
+export function dicePerCopy(rarity) {
+  const typical = { ...Object.fromEntries(GENES.map((g) => [g, 8])), exp: 0 }; // o que mais cai fora do boosted
+  const roll = bestRoll(typical, RARITY_FROM[rarity], rarityTop(rarity), copyTiers());
+  return roll ? 1 / roll.chance : null;
 }
 
 // A conta média de dados para as cópias que faltam cabe em max e no que você tem?
@@ -121,14 +129,15 @@ export async function rollCopies(id, max, mine, { onRoll, onCopy } = {}) {
       if (!target || !copyTiers().length || used >= max) return used;
       const from = genesOf(target);
       if (!estado.busy) estado.doing = 'dados: ' + speciesName(target) + ' até ficar ' + RARITY_NAMES[plan.rarity];
-      const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, allowed: (m) => rollable(planOf(id)).some((x) => x.id === m.id) });
+      const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => rollable(planOf(id)).some((x) => x.id === m.id) });
       used += r.used;
+      const now = () => player().monsters.find((x) => x.id === target.id) ?? target;
       onCopy?.({ m: player().monsters.find((x) => x.id === target.id) ?? target, from, to: r.genes, used: r.used, how: r.kept ? 'guardada' : r.done ? 'pronta' : 'faltou' });
       // Saiu numa cor que ainda vai servir (ou melhor que a principal): guarda e segue com outra repetida.
-      if (r.kept) { log(speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[rarityOf(r.genes)] + ') com ' + r.used + ' dado(s). Guardei, porque serve para um tier mais alto.', 'good'); continue; }
-      if (!r.done) { log(speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '%, ainda sem ficar ' + RARITY_NAMES[plan.rarity] + '. ' + r.why, 'warn'); return used; }
+      if (r.kept) { act('dado', speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[rarityOf(r.genes)] + ') com ' + r.used + ' dado(s). Guardei, porque serve para um tier mais alto.', { m: now() }); continue; }
+      if (!r.done) { act('dado', speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '%, ainda sem ficar ' + RARITY_NAMES[plan.rarity] + '. ' + r.why, { m: now(), level: 'warn' }); return used; }
       made++;
-      log(speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[plan.rarity] + ') com ' + r.used + ' dado(s).', 'good');
+      act('dado', speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[plan.rarity] + ') com ' + r.used + ' dado(s).', { m: now() });
     }
   } finally {
     if (used) log('Dados: ' + used + ' usado(s), ' + made + ' cópia(s) pronta(s).');

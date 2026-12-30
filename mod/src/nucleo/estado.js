@@ -8,8 +8,10 @@ export const estado = {
   quick: false, // uma ação curta por vez, junto com a tarefa
   evolveAt: 0,
   testing: false, // teste no sandbox em curso
+  hunting: null, // espécie que você mandou farmar: a venda não leva as que caem
+  task: null, // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
   farming: null, // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
-  diceOver: false, // os dados não vão resolver esta criatura: só vale cópia que cai na cor certa
+  diceOver: false, // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
   handRolled: new Set(), // criaturas em que você rodou dados à mão: a venda automática não toca nelas
   openMenu: null // menu aberto na janela principal
 };

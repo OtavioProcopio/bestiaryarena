@@ -2,21 +2,47 @@
 import { Halt } from '../nucleo/erros.js';
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from './preparo.js';
-import { percentOf, searchTeams } from './times.js';
+import { bestSaved, percentOf, searchTeams } from './times.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { tally } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { gotoRoom, roomName } from '../nucleo/jogo.js';
+import { log } from '../nucleo/registro.js';
 
-export async function fightUntil({ room, done, what, status, mine }) {
+const TRIES = 6;
+const KNOWN_GOOD = 90; // o time guardado só dispensa a procura se ainda vencer pelo menos isto
+async function knownTeam(roomId, mine) {
+  const saved = await bestSaved(roomId, mine);
+  if (saved && percentOf(saved) >= Math.max(KNOWN_GOOD, cfg.copyChance)) return saved;
+  return (await searchTeams(roomId, 'velocidade', () => {}, mine, { quick: true })).teams[0];
+}
+// Testa os mapas do melhor para o pior e luta no primeiro em que um time vence. max: para sem erro ao chegar neste número.
+export async function farmBest({ spots, done, what, status, mine, max }) {
   await ensureRoom(mine);
-  status('Procurando um time para ' + roomName(room.id) + '...');
-  const { teams: [team] } = await searchTeams(room.id, 'velocidade', () => {}, mine, { quick: true });
+  let closest = null;
+  for (const { room } of spots.slice(0, TRIES)) {
+    status('Procurando um time para ' + roomName(room.id) + '...');
+    estado.doing = what + ': testando ' + roomName(room.id);
+    const team = await knownTeam(room.id, mine);
+    const chance = team ? percentOf(team) : 0;
+    if (chance >= cfg.copyChance) { log(what[0].toUpperCase() + what.slice(1) + ' em ' + roomName(room.id) + ' (vence ' + chance + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good'); return fightUntil({ room, team, done, what, status, mine, max }); }
+    if (!closest || chance > closest.chance) closest = { chance, name: roomName(room.id) };
+  }
+  throw new Halt(closest ? 'O melhor time vence só ' + closest.chance + '% em ' + closest.name + ' e o mínimo é ' + cfg.copyChance + '%. Não vou gastar stamina.' : 'Nenhum mapa aberto dá isto hoje.');
+}
+
+export async function fightUntil({ room, team, done, what, status, mine, max = Infinity }) {
+  if (!team) {
+    await ensureRoom(mine);
+    status('Procurando um time para ' + roomName(room.id) + '...');
+    team = await knownTeam(room.id, mine);
+  }
   if (!team || percentOf(team) < cfg.copyChance) throw new Halt('O melhor time vence só ' + (team ? percentOf(team) : 0) + '% em ' + roomName(room.id) + '. Não vou gastar stamina.');
   let battles = 0;
   let failed = 0;
   while (!done()) {
+    if (battles >= max) return battles;
     if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido (' + what + ').');
     await ensureStamina(room.staminaCost, mine, true);
     gotoRoom(room.id);

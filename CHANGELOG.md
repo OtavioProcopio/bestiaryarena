@@ -1,5 +1,14 @@
 # Versões
 
+## 0.19.0
+- Masterizar criatura: o caminho inteiro até o tier 4, tier por tier, e a escolha entre com dados e sem dados, com o custo médio de cada uma.
+- Focar nela (era "Até o máximo"): a escolhida tem vaga fixa enquanto ganha XP, e as outras vagas treinam quem precisa, se o time continuar vencendo com folga.
+- Quando o limite de dados acaba no meio, o bot segue só com as cópias que caem na cor certa.
+- Treino em grupo: 10 criaturas disputam as vagas por vez, na ordem da sequência das melhores, e quem está treinando continua até o nível máximo. O log diz por que cada uma entrou ou saiu.
+- Treinos guardados: o mapa e o time de cada treino ficam no navegador, também depois de recarregar. O próximo clique confere o time em um segundo e já começa. Se algo mudou, a conta é refeita com a batalha rodando, e o time só é trocado se aparecer um melhor.
+- Farmar e zerar fases usam primeiro o time já calculado do mapa.
+- Log: criatura que acabou de cair não aparece mais como nível 99.
+
 ## 0.18.1
 - Masterizar não gasta mais dados logo que a criatura sobe de tier. A ordem agora é treinar no mapa onde ela cai, caçar o que faltar e só então rolar, com o nível no máximo do tier e repetidas que bastem para fechar as cópias da cor pedida.
 

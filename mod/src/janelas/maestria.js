@@ -2,15 +2,15 @@
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
 import { leftovers, sellCreatures } from '../inventario/venda.js';
-import { confirmAction, creatureLine, face, make, openPanel } from './base.js';
-import { cfg } from '../nucleo/config.js';
+import { button, confirmAction, creatureLine, face, ico, make, openPanel } from './base.js';
+import { cfg, saveConfig } from '../nucleo/config.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
-import { big, pct } from '../nucleo/formato.js';
-import { genesOf, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { big, pct, shortExp } from '../nucleo/formato.js';
+import { genesOf, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runQuick, runTask } from '../nucleo/tarefas.js';
 import { masteryList, missingText, title, upgradeTier } from '../treino/maestria.js';
-import { copyCost, lockedText } from '../treino/copias.js';
+import { copyCost, lockedText, pathCost, pathOf } from '../treino/copias.js';
 import { sequence } from '../treino/ranking.js';
 import { masterFully, train } from '../treino/treino.js';
 
@@ -24,6 +24,16 @@ function copyOdds(x) {
   if (!best) return 'Nenhum mapa aberto dá cópias.' + lockedText(x) + better;
   return (dice ? 'Com dados, qualquer uma que cair serve' + (spare ? ' e ' + spare + ' já dá(ão) para rolar' : '') + ': ' : 'Cópia ' + name + ': ') + pct(best.chance) + ' a cada vitória em ' + roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + '. Em média ' + big(wins) + ' vitórias, ' + big(stamina) + ' de stamina.' + better;
 }
+
+// Os dois jeitos de juntar as cópias, cada um com o custo médio do caminho inteiro.
+function wayText(c, dice) {
+  if (!c.missing) return 'Você já tem todas as cópias.';
+  if (dice && c.dice === null) return 'Você não tem dados que sirvam.';
+  if (c.stamina === null) return 'Nenhum mapa aberto dá esta criatura.';
+  return (c.wins ? '~' + big(c.wins) + ' vitórias, ~' + big(c.stamina) + ' de stamina' : 'Sem gastar stamina') + (dice ? ', ~' + big(c.dice) + ' dados.' : ', nenhum dado.');
+}
+const pathLine = (s) => (s.need ? 'Tier ' + s.tier + ' para ' + (s.tier + 1) + ': ' : 'Tier 4: ') + (s.xp ? shortExp(s.xp) + ' de XP até o nível ' + s.cap : 'nível ' + s.cap + ' ok') +
+  (s.need ? ', ' + s.have + ' de ' + s.need + ' cópias ' + RARITY_NAMES[s.rarity] + 's' : '');
 
 export function openMastery(selected) {
   let plans;
@@ -40,7 +50,20 @@ export function openMastery(selected) {
     const meter = make('div', 'meter');
     const odds = make('p', 'off');
     const status = make('p', 'off');
-    const list = make('div', 'list teams');
+    const list = make('div', 'list teams near-list');
+    const path = make('div', 'here path');
+    const ways = make('div', 'cards');
+    const wayNotes = [1, 0].map((dice) => {
+      const card = make('label', 'card');
+      const input = make('input');
+      Object.assign(input, { type: 'radio', name: 'dados', value: dice, checked: cfg.diceCopies === dice });
+      input.addEventListener('change', () => { cfg.diceCopies = dice; saveConfig(); show(); });
+      const note = make('span');
+      card.append(input, ico(dice ? 'mini-dicemanipulator' : 'monster-list'), make('b', '', dice ? 'Com dados' : 'Sem dados'), note);
+      ways.append(card);
+      return [note, dice];
+    });
+    const diceHave = () => Array.from({ length: cfg.diceCopyTier }, (_, i) => stock('diceManipulator' + (i + 1))).reduce((a, b) => a + b, 0);
     const up = make('button', 'btn', 'Subir tier', () => {
       const x = current();
       const ids = x.copies.map((c) => c.id);
@@ -55,10 +78,10 @@ export function openMastery(selected) {
       if (!ok) say('Parou. Veja o log.');
       return ok;
     };
-    const go = make('button', 'btn', 'Treinar', () => start('Treinar', train));
-    const all = make('button', 'btn', 'Até o máximo', () => {
+    const go = make('button', 'btn', 'Só treinar', () => start('Treinar', train));
+    const all = button('btn go', 'star-tier-4', 'Focar nela', () => {
       const x = current();
-      confirmAction('Masterizar até o máximo', 'Vou treinar ' + speciesName(x.m) + ', juntar cópias e subir o tier em sequência, até o nível 50. Gasta stamina' + (cfg.diceCopies ? ', dados (até ' + cfg.diceMax + ') nas repetidas' : '') + ' e CONSOME cópias de ' + speciesName(x.m) + ' sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
+      confirmAction('Focar em ' + speciesName(x.m), 'Vou treinar ' + speciesName(x.m) + ' com vaga fixa no time, caçar as cópias dela e subir o tier em sequência, até o nível 50. As outras vagas treinam quem precisa de XP. Gasta stamina' + (cfg.diceCopies ? ', dados (até ' + cfg.diceMax + ') nas repetidas' : '') + ' e CONSOME cópias de ' + speciesName(x.m) + ' sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
         ['Agora: ' + missingText(x), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => start('Masterizar', masterFully).then((ok) => { if (ok) openMastery(x.m.id); }));
     });
     const extra = make('button', 'btn', 'Vender sobras', () => {
@@ -79,7 +102,10 @@ export function openMastery(selected) {
       fill.style.width = Math.round(100 * Math.min(1, Math.max(0, (m.exp - floor) / Math.max(1, goalExp - floor)))) + '%';
       meter.replaceChildren(fill);
       hero.replaceChildren(face(m.gameId, genesOf(m), m.shiny), info);
-      odds.textContent = copyOdds(x);
+      odds.textContent = 'Agora: ' + copyOdds(x);
+      const costs = wayNotes.map(([note, dice]) => { const c = pathCost(x, dice); note.textContent = wayText(c, dice); return c; });
+      const short = cfg.diceCopies && costs[0].dice > Math.min(cfg.diceMax, diceHave());
+      path.replaceChildren(...pathOf(x).map((s) => make('div', '', pathLine(s))), ...(short ? [make('div', 'off', 'Você tem ' + big(diceHave()) + ' dados que servem, e o limite por vez é ' + cfg.diceMax + ' (Configurações, Dados). Quando acabar, sigo sem dados.')] : []));
       info.textContent = title(x) + ': ' + missingText(x) + '.' + (x.need ? ' Cópias ' + RARITY_NAMES[x.rarity] + 's: ' + x.copies.length + ' de ' + x.need + '.' : '');
       up.disabled = !x.ready;
       go.disabled = x.ready;
@@ -97,8 +123,8 @@ export function openMastery(selected) {
       confirmAction('Masterizar em fila', 'Vou na ordem da sequência das melhores criaturas: treino, junto cópias e subo o tier, uma depois da outra. Gasta stamina' + (cfg.diceCopies ? ', dados (até ' + cfg.diceMax + ') nas repetidas' : '') + ' e CONSOME cópias repetidas sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.',
         [...sequence().filter((x) => x.plan && !x.blocked).slice(0, 6).map(({ plan }) => creatureLine(plan.m, title(plan) + ': ' + missingText(plan))), 'Limite: ' + cfg.masterBattles + ' batalhas'], 'Começar', () => runTask('Masterizar em fila', (mine) => masterFully(null, say, mine)).then(() => say('Parou. Veja o log.')));
     });
-    end.append(extra, up, go, all, queue);
-    body.append(row, hero, meter, odds, list, status, end);
+    end.append(extra, up, queue, go, all);
+    body.append(row, hero, meter, path, make('p', 'off', 'Como juntar as cópias (custo médio até o tier 4; vale também para a evolução automática):'), ways, odds, list, status, end);
     show();
   });
 }

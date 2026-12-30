@@ -1,7 +1,7 @@
 // Fila de tarefas: uma longa por vez, ações curtas junto, e STOP cancelando tudo.
 import { Halt } from './erros.js';
 import { notify } from './avisos.js';
-import { estado, run } from './estado.js';
+import { count, estado, run } from './estado.js';
 import { player } from './jogo.js';
 import { log } from './registro.js';
 
@@ -40,18 +40,25 @@ export async function exclusive(mine, fn) {
 // já está no mapa e fica protegido, então o resto do inventário pode ser cuidado.
 export const herdFree = () => !estado.busy || run.phase !== 'idle';
 
-export async function runTask(name, fn) {
+// extra: { goal, keep, left } quando é um objetivo (veja objetivos/objetivos.js).
+export async function runTask(name, fn, extra = {}) {
   if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
   estado.busy = true;
   estado.doing = name;
   const mine = estado.epoch;
+  const task = estado.task = { name, began: Date.now(), count: { ...count }, say: '', ...extra };
+  const end = (ok, why) => { task.ended = { ok, why, at: Date.now(), count: { ...count } }; };
+  notify('mudou');
   try {
     if (!player()) throw new Halt('Estado do jogo indisponível.');
     await fn(mine);
+    end(true, '');
     return true;
   } catch (error) {
     if (!(error instanceof Halt)) console.error('[BestiaryBot NG]', error);
-    if (mine === estado.epoch) log(name + ': ' + (error instanceof Halt ? error.message : 'erro inesperado, veja o console.'), 'bad');
+    const why = error instanceof Halt ? error.message : 'erro inesperado, veja o console.';
+    end(false, mine === estado.epoch ? why : 'Você parou.');
+    if (mine === estado.epoch) log(name + ': ' + why, 'bad');
     return false;
   } finally {
     estado.busy = false;

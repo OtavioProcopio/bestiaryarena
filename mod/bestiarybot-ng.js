@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.18.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.19.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.18.1";
+      VERSION = "0.19.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -100,19 +100,19 @@
       throw new Halt("Motor de batalha do jogo não encontrado.");
     };
     if (!chunks?.push) fail();
-    let load;
+    let load2;
     const probe = [["bestiarybot-" + Math.random()], {}, (x) => {
-      load = x;
+      load2 = x;
     }];
     chunks.push(probe);
     if (chunks.indexOf(probe) !== -1) chunks.splice(chunks.indexOf(probe), 1);
-    if (!load?.m) fail();
+    if (!load2?.m) fail();
     const text = (fn) => Function.prototype.toString.call(fn);
     const find = (words, valid) => {
-      for (const [id, factory] of Object.entries(load.m)) {
+      for (const [id, factory] of Object.entries(load2.m)) {
         const code = text(factory);
         if (!words.every((w) => code.includes(w))) continue;
-        const found = load(id);
+        const found = load2(id);
         if (valid(found)) return found;
       }
       return fail();
@@ -170,17 +170,17 @@
         tileIndex: tile,
         equip: e ? { gameId: e.gameId, tier: e.tier, stat: e.stat, id: e.id } : null
       }))].sort((a, b) => Number(b.villain) - Number(a.villain) || a.tileIndex - b.tileIndex);
-      const world = new World({ seed, floor: 0, maxDurationTicks: place2.maxTicks, perfMode: true, sandbox: true });
+      const world2 = new World({ seed, floor: 0, maxDurationTicks: place2.maxTicks, perfMode: true, sandbox: true });
       let winner = null;
       let off;
       try {
-        world.setupGameMap(place2.roomId, place2.file);
-        for (const piece of pieces) world.spawnMonster({ ...piece, genes: { ...piece.genes } }).tags.add("playerMonster");
-        const foes = [...world.grid.actors].filter((a) => a.villany.wasSpawnVillain && !a.ignoreForGameEndCondition);
-        off = world.onGameEnd.once((side) => {
+        world2.setupGameMap(place2.roomId, place2.file);
+        for (const piece of pieces) world2.spawnMonster({ ...piece, genes: { ...piece.genes } }).tags.add("playerMonster");
+        const foes = [...world2.grid.actors].filter((a) => a.villany.wasSpawnVillain && !a.ignoreForGameEndCondition);
+        off = world2.onGameEnd.once((side) => {
           winner = side;
         });
-        world.onGameStart.publish();
+        world2.onGameStart.publish();
         const hpOf = () => foes.reduce((sum, a) => sum + (a.hp.isAlive ? a.hp.getPercent() * a.hp.max : 0), 0);
         let hp = hpOf();
         let damage = 0;
@@ -191,23 +191,23 @@
         };
         for (let i = 0; !winner; i++) {
           if (i > place2.maxTicks + 1e3) throw new Halt("A simulação não terminou.");
-          world.tickEngine._advanceTick();
+          world2.tickEngine._advanceTick();
           if (i % DAMAGE_EVERY === 0) measure();
         }
         measure();
         let alive = 0;
-        for (const a of world.grid.actors) if (!a.villany.wasSpawnVillain && a.hp.isAlive && a.tags.has("playerMonster")) alive++;
+        for (const a of world2.grid.actors) if (!a.villany.wasSpawnVillain && a.hp.isAlive && a.tags.has("playerMonster")) alive++;
         const won = winner === "nonVillains";
         return {
           won,
           alive,
-          ticks: world.tickEngine.getCurrentTick(),
+          ticks: world2.tickEngine.getCurrentTick(),
           foesLeft: hp + damage ? hp / (hp + damage) : 0,
-          rank: won ? ranks.yk({ aliveCount: alive, maxTeamSize: place2.maxTeam, playerTeamSize: team.length }) + world.calculateExtraRankPoints() : 0
+          rank: won ? ranks.yk({ aliveCount: alive, maxTeamSize: place2.maxTeam, playerTeamSize: team.length }) + world2.calculateExtraRankPoints() : 0
         };
       } finally {
         off?.();
-        world.unsubscribeTickEngine?.();
+        world2.unsubscribeTickEngine?.();
       }
     }
     engineCache = { arena, fight, caps, rarity: (genes) => rarity(genes) ?? 0 };
@@ -297,7 +297,7 @@
         ]
       };
       CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade" };
+      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", goalOff: "", farmWhat: "criatura", farmCreature: 0, farmItem: 0, farmCount: 1 };
       for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
@@ -329,10 +329,14 @@
         evolveAt: 0,
         testing: false,
         // teste no sandbox em curso
+        hunting: null,
+        // espécie que você mandou farmar: a venda não leva as que caem
+        task: null,
+        // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
         farming: null,
         // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
         diceOver: false,
-        // os dados não vão resolver esta criatura: só vale cópia que cai na cor certa
+        // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
         handRolled: /* @__PURE__ */ new Set(),
         // criaturas em que você rodou dados à mão: a venda automática não toca nelas
         openMenu: null
@@ -390,7 +394,7 @@
   function creatureText(m) {
     const genes = genesOf(m);
     const color = RARITY_NAMES[rarityOf(genes)];
-    const level2 = globalThis.state.utils.expToCurrentLevel?.(m.exp);
+    const level2 = Number.isFinite(m.exp) ? globalThis.state.utils.expToCurrentLevel?.(m.exp) : null;
     return speciesName(m) + (m.shiny ? " SHINY" : "") + " tier " + (m.tier ?? 0) + (level2 ? " nv " + level2 : "") + ", genes " + (genes ?? "?") + "%" + (color ? " (" + color + ")" : "");
   }
   function stockText(key, amount, type) {
@@ -542,7 +546,7 @@
       estado.quick = false;
     }
   }
-  async function runTask(name, fn) {
+  async function runTask(name, fn, extra = {}) {
     if (estado.busy) {
       log("Aguarde: " + (estado.doing || "outra tarefa") + " em andamento. STOP cancela.", "warn");
       return false;
@@ -550,13 +554,21 @@
     estado.busy = true;
     estado.doing = name;
     const mine = estado.epoch;
+    const task = estado.task = { name, began: Date.now(), count: { ...count }, say: "", ...extra };
+    const end = (ok, why) => {
+      task.ended = { ok, why, at: Date.now(), count: { ...count } };
+    };
+    notify("mudou");
     try {
       if (!player()) throw new Halt("Estado do jogo indisponível.");
       await fn(mine);
+      end(true, "");
       return true;
     } catch (error) {
       if (!(error instanceof Halt)) console.error("[BestiaryBot NG]", error);
-      if (mine === estado.epoch) log(name + ": " + (error instanceof Halt ? error.message : "erro inesperado, veja o console."), "bad");
+      const why = error instanceof Halt ? error.message : "erro inesperado, veja o console.";
+      end(false, mine === estado.epoch ? why : "Você parou.");
+      if (mine === estado.epoch) log(name + ": " + why, "bad");
       return false;
     } finally {
       estado.busy = false;
@@ -645,7 +657,7 @@
     teams.sort((a, b) => b.vitoria - a.vitoria || (a.ticks ?? Infinity) - (b.ticks ?? Infinity));
     return teams[0] ?? null;
   }
-  async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null } = {}) {
+  async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [] } = {}) {
     const sim = engine();
     const p = deck ? { ...player(), ...deck } : player();
     const place2 = sim.arena(roomId);
@@ -710,11 +722,11 @@
     const KEEP = 12;
     let best = [];
     const group = (t) => t.map((x) => x.m.id).sort().join("+");
-    const keyOf = (t) => t.map((x) => x.m.id + "/" + (x.e?.id ?? "") + "/" + x.tile).sort().join("+");
+    const keyOf2 = (t) => t.map((x) => x.m.id + "/" + (x.e?.id ?? "") + "/" + x.tile).sort().join("+");
     const tried = /* @__PURE__ */ new Set();
     async function consider(team) {
-      if (!legal(team) || tried.has(keyOf(team))) return;
-      tried.add(keyOf(team));
+      if (!legal(team) || tried.has(keyOf2(team))) return;
+      tried.add(keyOf2(team));
       const first = await score(team, seeds.slice(0, 1));
       const bar = best.find((x) => x.group === group(team))?.points ?? (best.length < KEEP ? -1 : best[best.length - 1].points);
       if (first.points < bar - 60) return;
@@ -726,7 +738,7 @@
     }
     const byId = (list, id) => list.find((x) => String(x.id) === String(id));
     const onBoard = roomNow()?.id === roomId ? (contextOf("board").boardConfig || []).filter((b) => b.type === "player").map((b) => ({ monsterId: b.databaseId, equipId: b.equipId, tileIndex: b.tileIndex })) : [];
-    for (const setup of [onBoard, p.boardConfigs?.[roomId + "-0"] || [], ...loadTeams()[roomId] || []]) {
+    for (const setup of [onBoard, p.boardConfigs?.[roomId + "-0"] || [], ...loadTeams()[roomId] || [], ...starts]) {
       const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
       if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place2.tiles.includes(x.tile))) await consider(team);
     }
@@ -1256,7 +1268,7 @@
     if (tier < 4) {
       plan.rarity = tier + 2;
       plan.need = 5 - tier;
-      plan.copies = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && sim.rarity(genesOf(x)) === plan.rarity && genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b)).slice(0, plan.need);
+      plan.copies = copiesOf(m, plan.rarity, inUse).slice(0, plan.need);
     }
     plan.missing = plan.need - plan.copies.length;
     plan.done = tier === 4 && !expLeft;
@@ -1301,7 +1313,7 @@
     for (const x of consumed) if (data2.sacrificedIds.includes(x.id)) act("consumo", "Consumiu " + creatureText(x) + " para subir " + speciesName(m) + " ao tier " + data2.nextTier + ".", { m: x, level: "" });
     act("tier", speciesName(m) + " subiu para o tier " + data2.nextTier + "! Novo nível máximo: " + (engine().caps[data2.nextTier] ?? "?") + "." + (Number(data2.goldDiff) < 0 ? " Custou " + -data2.goldDiff + " gold." : ""), { m });
   }
-  var COPY_EFFORT, complete, title, planOf;
+  var COPY_EFFORT, complete, copiesOf, title, planOf;
   var init_maestria = __esm({
     "mod/src/treino/maestria.js"() {
       init_erros();
@@ -1314,6 +1326,7 @@
       init_servidor();
       COPY_EFFORT = [0, 1, 2, 5, 12, 30];
       complete = (m) => genesOf(m) === 100;
+      copiesOf = (m, rarity, inUse = inUseIds(player())) => player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity && genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
       title = (x) => speciesName(x.m) + " nv " + x.level + " ★" + x.tier + " (" + genesOf(x.m) + "%)";
       planOf = (id) => {
         const m = player()?.monsters.find((x) => x.id === id);
@@ -1349,14 +1362,14 @@
     }
     return best;
   }
-  async function rollOnce(m, roll, mine) {
+  async function rollOnce(m, roll, mine, quiet) {
     const reply = await api("inventory.diceManipulator", { rarity: roll.tier, manipStats: roll.stats, monsterId: m.id }, mine);
     const next = reply.manipulatingMonster;
     if (!next || next.id !== m.id || genesOf(next) === null) throw new Halt("Resposta inesperada do dado. Recarregue o jogo.");
     updatePlayer((prev) => ({ ...applyInventory(prev, reply.inventoryDiff, reply.questLogDiff), monsters: prev.monsters.map((x) => x.id === m.id ? { ...x, ...next } : x) }));
     count.dice++;
     const after = { ...m, ...next };
-    act("dado", "Dado " + DICE_NAMES[roll.tier] + " em " + speciesName(m) + ": genes de " + genesOf(m) + "% para " + genesOf(after) + "% (" + roll.stats.map((g) => GENE_NAMES[g] + " " + m[g] + "→" + after[g]).join(", ") + ").", { m: after, level: "" });
+    if (!quiet) act("dado", "Dado " + DICE_NAMES[roll.tier] + " em " + speciesName(m) + ": genes de " + genesOf(m) + "% para " + genesOf(after) + "% (" + roll.stats.map((g) => GENE_NAMES[g] + " " + m[g] + "→" + after[g]).join(", ") + ").", { m: after, level: "" });
     return after;
   }
   async function rollSingle(id, tier, stats, mine) {
@@ -1365,7 +1378,7 @@
     if (!stock("diceManipulator" + tier)) throw new Halt("Acabaram os dados deste tipo.");
     return { before, after: await rollOnce(before, { tier, stats }, mine), tier, stats };
   }
-  async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen } = {}) {
+  async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen, quiet } = {}) {
     let used = 0;
     for (; ; ) {
       const m = player().monsters.find((x) => x.id === id);
@@ -1376,10 +1389,15 @@
       if (used >= max) return { used, done: false, genes, why: "Limite de " + max + " dados atingido." };
       const roll = bestRoll(m, lo, hi, tiers, chosen);
       if (!roll) return { used, done: false, genes, why: "Acabaram os dados que servem." };
-      const after = await rollOnce(m, roll, mine);
+      const after = await rollOnce(m, roll, mine, quiet);
       used++;
       onRoll?.({ before: m, after, tier: roll.tier, stats: roll.stats });
     }
+  }
+  function dicePerCopy(rarity) {
+    const typical = { ...Object.fromEntries(GENES.map((g) => [g, 8])), exp: 0 };
+    const roll = bestRoll(typical, RARITY_FROM[rarity], rarityTop(rarity), copyTiers());
+    return roll ? 1 / roll.chance : null;
   }
   function diceFits(plan, max) {
     const roll = copyTiers().length && bestRoll(rollable(plan)[0] ?? { ...Object.fromEntries(GENES.map((g) => [g, 8])) }, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers());
@@ -1403,19 +1421,20 @@
         if (!target || !copyTiers().length || used >= max) return used;
         const from = genesOf(target);
         if (!estado.busy) estado.doing = "dados: " + speciesName(target) + " até ficar " + RARITY_NAMES[plan.rarity];
-        const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, allowed: (m) => rollable(planOf(id)).some((x) => x.id === m.id) });
+        const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => rollable(planOf(id)).some((x) => x.id === m.id) });
         used += r.used;
+        const now = () => player().monsters.find((x) => x.id === target.id) ?? target;
         onCopy?.({ m: player().monsters.find((x) => x.id === target.id) ?? target, from, to: r.genes, used: r.used, how: r.kept ? "guardada" : r.done ? "pronta" : "faltou" });
         if (r.kept) {
-          log(speciesName(target) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[rarityOf(r.genes)] + ") com " + r.used + " dado(s). Guardei, porque serve para um tier mais alto.", "good");
+          act("dado", speciesName(target) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[rarityOf(r.genes)] + ") com " + r.used + " dado(s). Guardei, porque serve para um tier mais alto.", { m: now() });
           continue;
         }
         if (!r.done) {
-          log(speciesName(target) + " foi de " + from + "% para " + r.genes + "%, ainda sem ficar " + RARITY_NAMES[plan.rarity] + ". " + r.why, "warn");
+          act("dado", speciesName(target) + " foi de " + from + "% para " + r.genes + "%, ainda sem ficar " + RARITY_NAMES[plan.rarity] + ". " + r.why, { m: now(), level: "warn" });
           return used;
         }
         made++;
-        log(speciesName(target) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[plan.rarity] + ") com " + r.used + " dado(s).", "good");
+        act("dado", speciesName(target) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[plan.rarity] + ") com " + r.used + " dado(s).", { m: now() });
       }
     } finally {
       if (used) log("Dados: " + used + " usado(s), " + made + " cópia(s) pronta(s).");
@@ -1576,7 +1595,7 @@
   function roomPlan() {
     const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
     const plans = new Map(masteryList().map((p) => [p.m.gameId, p]));
-    return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && plans.get(m.gameId)?.m.id !== m.id).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
+    return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && plans.get(m.gameId)?.m.id !== m.id).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
   }
   async function squeeze(id, mine) {
     const found = roomPlan().find((x) => x.m.id === id && x.action === "espremer");
@@ -1698,6 +1717,46 @@
     }
   });
 
+  // mod/src/batalha/memoria.js
+  function remember(key, roomId, team, sign, info = {}) {
+    const setup = team.criaturas.map((c, i) => ({ monsterId: c.id, equipId: c.item?.id ?? null, tileIndex: team.casas[i] }));
+    const all = { ...load(), [key]: { roomId, setup, sign, info, em: Date.now() } };
+    const kept = Object.entries(all).sort((a, b) => b[1].em - a[1].em).slice(0, MOST);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept)));
+    } catch (_) {
+    }
+  }
+  async function recall(key, min, mine) {
+    const x = load()[key];
+    const room = x && openRooms().find((r) => r.id === x.roomId);
+    if (!room) return null;
+    const p = player();
+    const team = x.setup.map((b) => ({ m: p.monsters.find((m) => m.id === b.monsterId), e: b.equipId ? p.equips.find((e) => e.id === b.equipId) : null, tile: b.tileIndex }));
+    if (!team.every((t) => t.m && t.e !== void 0 && !inDaycareNow(t.m.id))) return null;
+    const rated = await rateTeam(room.id, team, mine, FINAL_SEEDS);
+    return percentOf(rated) >= min ? { room, team: rated, sign: x.sign, info: x.info } : null;
+  }
+  var KEY, MOST, load, world, setupsOf;
+  var init_memoria = __esm({
+    "mod/src/batalha/memoria.js"() {
+      init_constantes();
+      init_jogo();
+      init_times();
+      KEY = STORE_KEY + "-treinos";
+      MOST = 60;
+      load = () => {
+        try {
+          return JSON.parse(localStorage.getItem(KEY)) || {};
+        } catch (_) {
+          return {};
+        }
+      };
+      world = () => [player().equips.length, player().equips.reduce((n, e) => n + (e.tier || 0), 0), openRooms().length, contextOf("daily")?.boostedMap?.roomId ?? ""].join("/");
+      setupsOf = (prefix) => Object.entries(load()).filter(([key]) => key.startsWith(prefix)).map(([, x]) => x);
+    }
+  });
+
   // mod/src/historico/chances.js
   function geneOdds(level2, boosted) {
     const best = boosted ? 5 : level2 < 30 ? 0 : Math.min(5, Math.floor((level2 - 30) / 5) + 1);
@@ -1763,6 +1822,41 @@
     const wins = Math.ceil((plan.missing - spare) / best.chance);
     return { dice, spare, best, wins, stamina: wins * best.room.staminaCost };
   }
+  function pathOf(plan) {
+    const { caps } = engine();
+    const { expAtLevel } = globalThis.state.utils;
+    return Array.from({ length: 5 - plan.tier }, (_, i) => {
+      const tier = plan.tier + i;
+      const xp = Math.max(0, expAtLevel(caps[tier]) - Math.max(plan.m.exp, i ? expAtLevel(caps[tier - 1]) : 0));
+      const need = tier < 4 ? 5 - tier : 0;
+      return { tier, cap: caps[tier], xp, need, rarity: tier + 2, have: need ? Math.min(need, copiesOf(plan.m, tier + 2).length) : 0 };
+    });
+  }
+  function pathCost(plan, withDice) {
+    const saved = cfg.diceCopies;
+    cfg.diceCopies = Number(withDice);
+    try {
+      const lack = pathOf(plan).filter((x) => x.need > x.have).map((x) => ({ rarity: x.rarity, n: x.need - x.have }));
+      const missing = lack.reduce((sum, x) => sum + x.n, 0);
+      if (!missing) return { missing, room: null, wins: 0, stamina: 0, dice: 0 };
+      let dice = 0;
+      if (withDice) for (const x of lack) {
+        const each = dicePerCopy(x.rarity);
+        dice = each === null || dice === null ? null : dice + x.n * each;
+      }
+      const boosted = contextOf("daily")?.boostedMap?.roomId;
+      const bodies = withDice ? Math.max(0, missing - rollable(plan).length) : 0;
+      const spots = dropSpots(plan.m.gameId).filter((x) => x.open).map((x) => {
+        const foes = globalThis.state.utils.getBoardMonstersFromRoomId(x.room.id).filter((v) => v.villain !== false && v.gameId === plan.m.gameId);
+        const color = (rarity) => foes.reduce((sum, v) => sum + geneOdds(v.level || 0, x.room.id === boosted)[rarity], 0) / (foes.length || 1);
+        const wins = withDice ? bodies / x.chance : Math.max(...lack.map((l) => l.n / (x.chance * color(l.rarity))));
+        return { room: x.room, wins: Math.ceil(wins), stamina: Math.ceil(wins) * x.room.staminaCost };
+      }).filter((x) => Number.isFinite(x.wins)).sort((a, b) => a.stamina - b.stamina);
+      return { missing, room: null, wins: null, stamina: bodies || !withDice ? null : 0, ...spots[0], dice: dice === null ? null : Math.ceil(dice) };
+    } finally {
+      cfg.diceCopies = saved;
+    }
+  }
   function closedText(gameId, rarity = null) {
     const closed = dropSpots(gameId, rarity).filter((x) => !x.open).slice(0, 3).map((x) => roomName(x.room.id));
     return closed.length ? " Cai também em: " + closed.join(", ") + " (ainda fechado). Use Zerar fases para abrir." : "";
@@ -1770,9 +1864,12 @@
   var lockedText;
   var init_copias = __esm({
     "mod/src/treino/copias.js"() {
+      init_motor();
       init_chances();
       init_dados_stats();
+      init_config();
       init_jogo();
+      init_maestria();
       lockedText = (plan) => closedText(plan.m.gameId, plan.rarity || null);
     }
   });
@@ -2031,6 +2128,21 @@
     for (const x of rooms) x.value = forExp ? (x.seen?.wins ? x.seen.xpWon / x.seen.wins : x.levels * XP_PER_LEVEL) / x.room.staminaCost : x.same;
     return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
   }
+  async function lastTraining(plan, mine) {
+    const forExp = plan.expLeft > 0;
+    if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
+    const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
+    if (!old || old.sign !== signOf(plan) || forExp && !old.team.criaturas.some((c) => c.id === plan.m.id)) return null;
+    const needy = new Set(masteryList().filter((x) => x.expLeft).map((x) => x.m.id));
+    return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
+  }
+  async function pickTraining(plan, status, mine) {
+    const old = await lastTraining(plan, mine);
+    if (old) return old;
+    const spot = await findTraining(plan, status, mine);
+    remember(keyOf(plan), spot.room.id, spot.team, signOf(plan), { same: spot.same });
+    return spot;
+  }
   async function findTraining(plan, status, mine) {
     const { m } = plan;
     const forExp = plan.expLeft > 0;
@@ -2039,34 +2151,35 @@
     const rooms = trainingRooms(plan);
     if (!forExp && bestiary()?.full) throw new Stuck("Bestiário cheio: as cópias de " + name + " se perderiam. Venda as sobras antes.");
     if (!rooms.length) throw new Stuck("Nenhum mapa aberto dá " + name + "." + lockedText(plan));
-    const learners = new Map(forExp ? [] : masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
+    const learners = new Map(masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
     let closest = null;
     for (const [i, { room, same: same2 }] of rooms.entries()) {
       estado.doing = "treino: testando " + roomName(room.id);
       status("Testando " + roomName(room.id) + " (" + (i + 1) + " de " + rooms.length + ")...");
       const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same2 || !forExp ? 1 : 4)));
-      if (!forExp && learners.size) {
+      if (learners.size > Number(forExp)) {
         const group = await searchTeams(room.id, "velocidade", () => {
-        }, mine, { seconds: Math.max(1, Math.round(seconds / 3)), quick: true, learners });
+        }, mine, { seconds: Math.max(1, Math.round(seconds / 3)), quick: true, learners, must: forExp ? m : null });
         const value = (t) => t.criaturas.reduce((sum, c) => sum + (learners.get(c.id) || 0), 0);
-        const [team] = group.teams.filter((t) => percentOf(t) >= cfg.masterChance && value(t)).sort((a, b) => value(b) - value(a));
-        if (team) return { room, team, forExp, learning: team.criaturas.filter((c) => learners.has(c.id)).length };
+        const [team] = group.teams.filter((t) => percentOf(t) >= cfg.masterChance && t.criaturas.some((c) => c.id !== m.id && learners.has(c.id))).sort((a, b) => value(b) - value(a));
+        if (team) return { room, team, forExp, same: same2, along: team.criaturas.filter((c) => c.id !== m.id && learners.has(c.id)).map((c) => c.nome) };
       }
       const { teams } = await searchTeams(room.id, "velocidade", () => {
       }, mine, { seconds, quick: true, must: forExp ? m : null });
       if (!teams.length) continue;
-      if (percentOf(teams[0]) >= (forExp ? cfg.masterChance : cfg.copyChance)) return { room, team: teams[0], forExp };
+      if (percentOf(teams[0]) >= (forExp ? cfg.masterChance : cfg.copyChance)) return { room, team: teams[0], forExp, same: same2, along: [] };
       if (!closest || teams[0].vitoria > closest.vitoria) closest = { ...teams[0], name: roomName(room.id) };
     }
     throw new Stuck("Nenhum time vence com segurança para " + (forExp ? "treinar " : "juntar cópias de ") + name + (closest ? ". O mais perto foi " + closest.name + ", com " + percentOf(closest) + "%." : "."));
   }
-  async function beginTraining(id, { room, team, forExp, learning }, status, mine, max) {
+  async function beginTraining(id, { room, team, forExp, same: same2, along }, status, mine, max) {
     const latest = planOf(id);
     if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
     const name = speciesName(latest.m);
     gotoRoom(room.id);
     placeTeam(team, "autoplay");
-    log("Treino de " + name + " em " + roomName(room.id) + " (vence " + percentOf(team) + "%) para " + (forExp ? "ganhar XP" : "juntar cópias" + (learning ? ", com " + learning + " ganhando XP junto" : "")) + ".", "good");
+    const others = along.length ? " As outras vagas treinam " + along.join(", ") + "." : "";
+    log((forExp ? "Treinando " + name : "Caçando cópias de " + name) + " em " + roomName(room.id) + " (vence " + percentOf(team) + "%)" + (forExp && same2 ? ", onde ela também cai" : "") + "." + (forExp && latest.missing && copyTiers().length ? " Dados só depois do nível " + latest.cap + ", para fechar as " + latest.missing + " cópias " + RARITY_NAMES[latest.rarity] + "s que faltarem." : "") + (forExp ? "" : " Ela já está no nível " + latest.cap + ", o máximo do tier, e não ganharia XP agora.") + others, "good");
     status("Treinando em " + roomName(room.id) + ". STOP pausa.");
     estado.doing = "treino de " + name + " em " + roomName(room.id);
     await readyToFight(room.id, team, mine);
@@ -2081,7 +2194,7 @@
     const plan = planOf(id);
     if (!plan) throw new Halt("Criatura não encontrada.");
     if (plan.ready || plan.done) throw new Halt(speciesName(plan.m) + " " + missingText(plan) + ". Não precisa treinar.");
-    if (!await beginTraining(id, await findTraining(plan, status, mine), status, mine)) throw new Halt(speciesName(plan.m) + " já chegou na meta: " + missingText(planOf(id)) + ".");
+    if (!await beginTraining(id, await pickTraining(plan, status, mine), status, mine)) throw new Halt(speciesName(plan.m) + " já chegou na meta: " + missingText(planOf(id)) + ".");
   }
   async function masterFully(id, status, mine) {
     try {
@@ -2122,12 +2235,15 @@
       if (plan.missing && !plan.expLeft && diceCloses(plan, diceLeft)) {
         const spent = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
         diceLeft -= spent;
+        if (diceLeft <= 0) {
+          log("Limite de " + cfg.diceMax + " dados atingido. Daqui em diante só conto cópia que cair na cor certa.", "warn");
+        }
         if (spent) continue;
       }
       if (battles >= cfg.masterBattles) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido. Ainda " + missingText(plan) + ".");
       if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
         try {
-          spot = { ...await findTraining(plan, status, mine), id: plan.m.id, noDice };
+          spot = { ...await pickTraining(plan, status, mine), id: plan.m.id, noDice };
         } catch (error) {
           if (id !== null || !(error instanceof Stuck)) throw error;
           skipped.add(plan.m.id);
@@ -2151,17 +2267,19 @@
       if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
     }
   }
-  var xpLevels, XP_PER_LEVEL;
+  var xpLevels, XP_PER_LEVEL, keyOf, signOf;
   var init_treino = __esm({
     "mod/src/treino/treino.js"() {
       init_erros();
       init_autoplay();
       init_preparo();
+      init_memoria();
       init_times();
       init_batalhas();
       init_chances();
       init_dados_stats();
       init_config();
+      init_constantes();
       init_estado();
       init_jogo();
       init_registro();
@@ -2171,12 +2289,44 @@
       init_ranking();
       xpLevels = (roomId) => globalThis.state.utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).reduce((sum, v) => sum + Math.min(50, v.level || 0), 0);
       XP_PER_LEVEL = 562.5;
+      keyOf = (plan) => "criatura:" + plan.m.id + (plan.expLeft ? ":xp" : ":copias");
+      signOf = (plan) => world() + "/" + plan.tier + "/" + copyTiers().length;
     }
   });
 
   // mod/src/treino/grupo.js
-  async function findGroup(status, mine) {
-    const list = learnersNow();
+  function groupOrder() {
+    const place2 = new Map(sequence().filter((x) => x.plan).map((x, i) => [x.plan.m.id, i + 1]));
+    return learnersNow().map((x) => {
+      const ready = !!x.need && !x.missing;
+      const xp = "falta " + shortExp(x.expLeft) + " de XP até o nível " + x.cap;
+      const at = place2.get(x.m.id);
+      return { x, ready, at: at ?? Infinity, why: ready ? "já tem as cópias do tier " + (x.tier + 1) + ", " + xp : (at ? "nº " + at + " da sua sequência, " : "fora do ranking, ") + xp };
+    }).sort((a, b) => Number(b.ready) - Number(a.ready) || a.at - b.at || a.x.expLeft - b.x.expLeft);
+  }
+  async function lastGroup(mine) {
+    const old = await recall("grupo", cfg.masterChance, mine);
+    if (!old) return null;
+    const needy = new Set(learnersNow().map((x) => x.m.id));
+    const ids = old.team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
+    if (!ids.length) return null;
+    const seen = roomStats().get(old.room.id);
+    return { room: old.room, team: old.team, ids, count: ids.length, seen: !!seen?.wins, xp: seen?.wins ? seen.xpWon / seen.wins : xpLevels(old.room.id) * XP_PER_LEVEL, fresh: old.sign === signNow() };
+  }
+  async function findGroup(status, mine, before) {
+    const best = await pickGroup(status, mine, before);
+    remember("grupo", best.room.id, best.team, signNow());
+    return { ...best, fresh: true };
+  }
+  async function pickGroup(status, mine, before) {
+    const order = groupOrder().map((g) => g.x);
+    if (order.length > FIRST) {
+      const best = await searchGroup(order.slice(0, FIRST), status, mine, before);
+      if (best) return best;
+    }
+    return searchGroup(order, status, mine, before, true);
+  }
+  async function searchGroup(list, status, mine, before, last3) {
     if (!list.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
     const ids = new Set(list.map((x) => x.m.id));
     const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
@@ -2188,22 +2338,59 @@
     }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
     for (const [i, x] of rooms.entries()) {
-      if (best && x.top * 1.5 <= best.gain) break;
+      if (best && x.top * 2 <= best.gain) break;
       estado.doing = "treino em grupo: testando " + roomName(x.room.id);
       status("Testando " + roomName(x.room.id) + " (" + (i + 1) + " de até " + rooms.length + ")..." + (best ? " Melhor até agora: " + roomName(best.room.id) + ", com " + best.count + " aprendendo." : ""));
       const { teams } = await searchTeams(x.room.id, "velocidade", () => {
-      }, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids });
+      }, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids, starts: setupsOf("grupo:" + x.room.id).map((s) => s.setup) });
+      if (teams[0] && percentOf(teams[0]) >= cfg.masterChance) remember("grupo:" + x.room.id, x.room.id, teams[0], "");
       for (const team of teams) {
         const count2 = team.criaturas.filter((c) => ids.has(c.id)).length;
-        const value = team.criaturas.reduce((sum, c) => sum + (ids.has(c.id) ? ready.has(c.id) ? 1.5 : 1 : 0), 0);
+        const value = team.criaturas.reduce((sum, c) => sum + (ids.has(c.id) ? (ready.has(c.id) ? 1.5 : 1) * (before.has(c.id) ? 1.3 : 1) : 0), 0);
         const gain = team.vitoria * value * x.xp / x.room.staminaCost;
         if (count2 && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count: count2, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
       }
     }
-    if (!best) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais levando criaturas que precisam de XP.");
+    if (!best && last3) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais levando criaturas que precisam de XP.");
     return best;
   }
+  function tellChanges(before, ids) {
+    const why = new Map(groupOrder().map((g) => [g.x.m.id, g.why]));
+    const named = (id) => {
+      const m = player().monsters.find((x) => x.id === id);
+      return m && speciesName(m) + " nv " + globalThis.state.utils.expToCurrentLevel(m.exp);
+    };
+    for (const id of before) {
+      if (ids.includes(id) || planOf(id)?.expLeft === 0) continue;
+      log("Saiu " + (named(id) ?? "uma criatura que não está mais no bestiário") + (!named(id) ? "" : inDaycareNow(id) ? ": foi para a creche" : ": outro time rende mais agora") + ".");
+    }
+    for (const id of ids) if (!before.has(id)) log("Entrou " + named(id) + ": " + why.get(id) + ".");
+  }
+  function refine(spot, mine, before) {
+    const later = { next: null, busy: true };
+    const same2 = (t) => t.criaturas.map((c) => c.id).sort().join();
+    const doing = estado.doing;
+    findGroup(() => {
+      estado.doing = doing + " (procurando um melhor)";
+    }, mine, before).then((best) => {
+      estado.doing = doing;
+      if (best.room.id !== spot.room.id || same2(best.team) !== same2(spot.team)) later.next = best;
+    }).catch(() => {
+      estado.doing = doing;
+    }).finally(() => {
+      later.busy = false;
+    });
+    return later;
+  }
   async function trainGroup(status, mine) {
+    let later = null;
+    let again = false;
+    const better = () => {
+      const n = later?.next;
+      if (n) later = null;
+      return n && n.ids.every((id) => planOf(id)?.expLeft && !inDaycareNow(id)) ? n : null;
+    };
+    let training = /* @__PURE__ */ new Set();
     let battles = 0;
     let failed = 0;
     let total = 0;
@@ -2213,7 +2400,10 @@
         const left = cfg.masterBattles - battles;
         if (left <= 0) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido.");
         await ensureRoom(mine);
-        const spot = await findGroup(status, mine);
+        const spot = better() ?? (again ? null : await lastGroup(mine)) ?? await findGroup(status, mine, training);
+        again = false;
+        tellChanges(training, spot.ids);
+        training = new Set(spot.ids);
         const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
         while (missing() === spot.ids.length && battles < cfg.masterBattles) {
           await ensureStamina(spot.room.staminaCost, mine, true);
@@ -2235,7 +2425,11 @@
             const s = roomStats().get(spot.room.id);
             return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8;
           };
-          await startBattle(() => missing() < spot.ids.length || worse(), cfg.masterBattles - battles);
+          if (!spot.fresh && !later?.busy) {
+            later = refine(spot, mine, training);
+            spot.fresh = true;
+          }
+          await startBattle(() => missing() < spot.ids.length || worse() || !!later?.next, cfg.masterBattles - battles);
           if (run.phase === "idle") throw new Halt("O treino não começou.");
           await sessionEnd(spot.room.staminaCost, mine);
           const fought = tally.fights - before.fights || run.runs;
@@ -2245,8 +2439,10 @@
           if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
           if (worse()) {
             log(roomName(spot.room.id) + " rende menos XP do que o previsto. Vou recalcular.", "warn");
+            again = true;
             break;
           }
+          if (later?.next) break;
         }
         for (const id of spot.ids) {
           const x = planOf(id);
@@ -2257,12 +2453,13 @@
       if (battles) log("Treino em grupo: " + battles + " batalha(s), " + big(total) + " de XP somada.", "good");
     }
   }
-  var learnersNow;
+  var learnersNow, FIRST, signNow;
   var init_grupo = __esm({
     "mod/src/treino/grupo.js"() {
       init_erros();
       init_autoplay();
       init_preparo();
+      init_memoria();
       init_times();
       init_batalhas();
       init_espaco();
@@ -2272,8 +2469,11 @@
       init_jogo();
       init_registro();
       init_maestria();
+      init_ranking();
       init_treino();
       learnersNow = () => masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).sort((a, b) => a.expLeft - b.expLeft);
+      FIRST = 10;
+      signNow = () => world() + "|" + learnersNow().map((x) => x.m.id + ":" + x.tier + ":" + Math.floor(x.level / 5)).sort().join();
     }
   });
 
@@ -2488,15 +2688,23 @@
   });
 
   // mod/src/batalha/farmar.js
-  async function fightUntil({ room, done, what, status, mine }) {
-    await ensureRoom(mine);
-    status("Procurando um time para " + roomName(room.id) + "...");
-    const { teams: [team] } = await searchTeams(room.id, "velocidade", () => {
-    }, mine, { quick: true });
+  async function knownTeam(roomId, mine) {
+    const saved = await bestSaved(roomId, mine);
+    if (saved && percentOf(saved) >= Math.max(KNOWN_GOOD, cfg.copyChance)) return saved;
+    return (await searchTeams(roomId, "velocidade", () => {
+    }, mine, { quick: true })).teams[0];
+  }
+  async function fightUntil({ room, team, done, what, status, mine, max = Infinity }) {
+    if (!team) {
+      await ensureRoom(mine);
+      status("Procurando um time para " + roomName(room.id) + "...");
+      team = await knownTeam(room.id, mine);
+    }
     if (!team || percentOf(team) < cfg.copyChance) throw new Halt("O melhor time vence só " + (team ? percentOf(team) : 0) + "% em " + roomName(room.id) + ". Não vou gastar stamina.");
     let battles = 0;
     let failed = 0;
     while (!done()) {
+      if (battles >= max) return battles;
       if (battles >= cfg.masterBattles) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido (" + what + ").");
       await ensureStamina(room.staminaCost, mine, true);
       gotoRoom(room.id);
@@ -2515,6 +2723,7 @@
     }
     return battles;
   }
+  var KNOWN_GOOD;
   var init_farmar = __esm({
     "mod/src/batalha/farmar.js"() {
       init_erros();
@@ -2526,6 +2735,8 @@
       init_config();
       init_estado();
       init_jogo();
+      init_registro();
+      KNOWN_GOOD = 90;
     }
   });
 
@@ -2696,7 +2907,8 @@
     notify("mudou");
   }
   async function autoTask(key, fn) {
-    if (!await runQuick(AUTO_NAMES[key], fn)) setAuto(key, false);
+    const mine = estado.epoch;
+    if (!await runQuick(AUTO_NAMES[key], fn) && mine === estado.epoch) setAuto(key, false);
   }
   function runAutos(s) {
     if (estado.quick || !s || !player() || Date.now() < estado.nextCallAt) return;
@@ -2734,6 +2946,9 @@
       const left = cfg.sellLimit - (count.sold - autoStart.sell);
       if (left <= 0) return setAuto("sell", false, "Limite de vendas atingido.");
       const fresh = new Set(player().monsters.map((m) => String(m.id)).filter((id) => !knownIds.has(id) && !estado.handRolled.has(id)));
+      if (estado.hunting) {
+        for (const m of player().monsters) if (m.gameId === estado.hunting) fresh.delete(String(m.id));
+      }
       const { keep, mastered } = herdNeeds();
       const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
       if (!ids.length && cfg.sellMastered && mastered.size) {
@@ -2743,12 +2958,12 @@
       if (ids.length) return autoTask("sell", (mine) => sellCreatures(ids, left, mine, void 0, "genes abaixo de " + cfg.sellBelow + "% e sem uso como cópia"));
     }
   }
-  function stopAll(reason) {
+  function stopAll(reason, keep = []) {
     estado.epoch++;
     estado.farming = null;
-    for (const key of Object.keys(auto)) auto[key] = false;
+    for (const key of Object.keys(auto)) auto[key] = auto[key] && keep.includes(key);
     notify("parou");
-    log(reason || "PARADO. Tudo desligado.", "warn");
+    log(reason || (keep.some((key) => auto[key]) ? "PARADO. Continuam ligadas as que já estavam: " + keep.filter((key) => auto[key]).map((key) => AUTO_NAMES[key]).join(", ") + ". STOP de novo desliga tudo." : "PARADO. Tudo desligado."), "warn");
     const s = readState();
     if (run.phase !== "idle" || s && sessionActive(s)) stopBattle("Autoplay pausado.");
     notify("mudou");
@@ -3034,6 +3249,7 @@
   select { padding: 2px; background: #fff; color: #000; border: 1px solid #7f8bab; }
   .dot { width: 10px; height: 10px; flex: none; border: 1px solid #666; border-radius: 50%; background: #c9c6be; } .dot.good { background: #4caf3a; } .dot.bad { background: #d23a2a; } .step .need { color: #8a1c10; } .grow { flex: 1; align-self: center; }
   .here { padding: 5px 7px; background: #f7f6f3; border: 1px solid #c5c1b8; border-radius: 3px; font-weight: bold; }
+  .path { margin-bottom: 7px; line-height: 1.5; } .path div { font-weight: normal; } .near-list { height: 110px; }
   .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
   .card { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 2px 6px; padding: 7px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; cursor: pointer; }
   .card input { position: absolute; opacity: 0; width: 1px; } .card b { font-size: 12px; font-weight: bold; } .card span { grid-column: 2; color: #555; } .card .ico { width: 18px; height: 18px; }
@@ -3562,10 +3778,10 @@
         if (battles >= cfg.clearBattles) throw new Halt("Limite de " + cfg.clearBattles + " batalhas atingido.");
         gotoRoom(room.id);
         log("Fase " + roomName(room.id) + ": procurando um time...");
-        const { teams } = await searchTeams(room.id, "seguranca", (percent) => {
+        const saved = await bestSaved(room.id, mine);
+        const team = saved && percentOf(saved) >= Math.max(90, cfg.clearChance) ? saved : (await searchTeams(room.id, "seguranca", (percent) => {
           estado.doing = "fase " + roomName(room.id) + ": time " + percent + "%";
-        }, mine);
-        const team = teams[0];
+        }, mine)).teams[0];
         if (percentOf(team) < cfg.clearChance) {
           stuck.set(room.id, percentOf(team));
           tooHard.add(room.id);
@@ -3997,7 +4213,7 @@
   function openGroup() {
     let list;
     try {
-      list = learnersNow();
+      list = groupOrder();
     } catch (error) {
       return log("Treino em grupo: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
     }
@@ -4005,7 +4221,7 @@
     openPanel("group", "Treinar em grupo", (body) => {
       const status = make("p", "off");
       const box = make("div", "list teams");
-      box.append(make("div", "head", list.length + " precisam de XP"), ...list.map((x) => creatureLine(x.m, title(x) + ": " + shortExp(x.expLeft) + " até o nível " + x.cap)));
+      box.append(make("div", "head", list.length + " precisam de XP"), ...list.map(({ x, why }) => creatureLine(x.m, title(x) + ": " + why)));
       const go = button("btn calc", "fight", "Começar", async () => {
         const ok = await runTask("Treino em grupo", (mine) => trainGroup((text) => {
           status.textContent = text;
@@ -4023,7 +4239,6 @@
       init_base();
       init_configuracoes();
       init_config();
-      init_formato();
       init_registro();
       init_tarefas();
       init_grupo();
@@ -4804,6 +5019,12 @@
     if (!best) return "Nenhum mapa aberto dá cópias." + lockedText(x) + better;
     return (dice ? "Com dados, qualquer uma que cair serve" + (spare ? " e " + spare + " já dá(ão) para rolar" : "") + ": " : "Cópia " + name + ": ") + pct(best.chance) + " a cada vitória em " + roomName(best.room.id) + (best.boosted ? " (boosted)" : "") + ". Em média " + big(wins) + " vitórias, " + big(stamina) + " de stamina." + better;
   }
+  function wayText(c, dice) {
+    if (!c.missing) return "Você já tem todas as cópias.";
+    if (dice && c.dice === null) return "Você não tem dados que sirvam.";
+    if (c.stamina === null) return "Nenhum mapa aberto dá esta criatura.";
+    return (c.wins ? "~" + big(c.wins) + " vitórias, ~" + big(c.stamina) + " de stamina" : "Sem gastar stamina") + (dice ? ", ~" + big(c.dice) + " dados." : ", nenhum dado.");
+  }
   function openMastery(selected) {
     let plans;
     try {
@@ -4827,7 +5048,24 @@
       const meter = make("div", "meter");
       const odds = make("p", "off");
       const status = make("p", "off");
-      const list = make("div", "list teams");
+      const list = make("div", "list teams near-list");
+      const path = make("div", "here path");
+      const ways = make("div", "cards");
+      const wayNotes = [1, 0].map((dice) => {
+        const card2 = make("label", "card");
+        const input = make("input");
+        Object.assign(input, { type: "radio", name: "dados", value: dice, checked: cfg.diceCopies === dice });
+        input.addEventListener("change", () => {
+          cfg.diceCopies = dice;
+          saveConfig();
+          show();
+        });
+        const note = make("span");
+        card2.append(input, ico(dice ? "mini-dicemanipulator" : "monster-list"), make("b", "", dice ? "Com dados" : "Sem dados"), note);
+        ways.append(card2);
+        return [note, dice];
+      });
+      const diceHave = () => Array.from({ length: cfg.diceCopyTier }, (_, i) => stock("diceManipulator" + (i + 1))).reduce((a, b) => a + b, 0);
       const up = make("button", "btn", "Subir tier", () => {
         const x = current();
         const ids = x.copies.map((c) => c.id);
@@ -4848,12 +5086,12 @@
         if (!ok) say("Parou. Veja o log.");
         return ok;
       };
-      const go = make("button", "btn", "Treinar", () => start("Treinar", train));
-      const all = make("button", "btn", "Até o máximo", () => {
+      const go = make("button", "btn", "Só treinar", () => start("Treinar", train));
+      const all = button("btn go", "star-tier-4", "Focar nela", () => {
         const x = current();
         confirmAction(
-          "Masterizar até o máximo",
-          "Vou treinar " + speciesName(x.m) + ", juntar cópias e subir o tier em sequência, até o nível 50. Gasta stamina" + (cfg.diceCopies ? ", dados (até " + cfg.diceMax + ") nas repetidas" : "") + " e CONSOME cópias de " + speciesName(x.m) + " sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com " + cfg.protectGenes + "% de genes ou mais.",
+          "Focar em " + speciesName(x.m),
+          "Vou treinar " + speciesName(x.m) + " com vaga fixa no time, caçar as cópias dela e subir o tier em sequência, até o nível 50. As outras vagas treinam quem precisa de XP. Gasta stamina" + (cfg.diceCopies ? ", dados (até " + cfg.diceMax + ") nas repetidas" : "") + " e CONSOME cópias de " + speciesName(x.m) + " sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com " + cfg.protectGenes + "% de genes ou mais.",
           ["Agora: " + missingText(x), "Limite: " + cfg.masterBattles + " batalhas"],
           "Começar",
           () => start("Masterizar", masterFully).then((ok) => {
@@ -4883,7 +5121,14 @@
         fill.style.width = Math.round(100 * Math.min(1, Math.max(0, (m.exp - floor) / Math.max(1, goalExp - floor)))) + "%";
         meter.replaceChildren(fill);
         hero.replaceChildren(face(m.gameId, genesOf(m), m.shiny), info);
-        odds.textContent = copyOdds(x);
+        odds.textContent = "Agora: " + copyOdds(x);
+        const costs = wayNotes.map(([note, dice]) => {
+          const c = pathCost(x, dice);
+          note.textContent = wayText(c, dice);
+          return c;
+        });
+        const short = cfg.diceCopies && costs[0].dice > Math.min(cfg.diceMax, diceHave());
+        path.replaceChildren(...pathOf(x).map((s) => make("div", "", pathLine(s))), ...short ? [make("div", "off", "Você tem " + big(diceHave()) + " dados que servem, e o limite por vez é " + cfg.diceMax + " (Configurações, Dados). Quando acabar, sigo sem dados.")] : []);
         info.textContent = title(x) + ": " + missingText(x) + "." + (x.need ? " Cópias " + RARITY_NAMES[x.rarity] + "s: " + x.copies.length + " de " + x.need + "." : "");
         up.disabled = !x.ready;
         go.disabled = x.ready;
@@ -4909,11 +5154,12 @@
           () => runTask("Masterizar em fila", (mine) => masterFully(null, say, mine)).then(() => say("Parou. Veja o log."))
         );
       });
-      end.append(extra, up, go, all, queue);
-      body.append(row2, hero, meter, odds, list, status, end);
+      end.append(extra, up, queue, go, all);
+      body.append(row2, hero, meter, path, make("p", "off", "Como juntar as cópias (custo médio até o tier 4; vale também para a evolução automática):"), ways, odds, list, status, end);
       show();
     });
   }
+  var pathLine;
   var init_maestria2 = __esm({
     "mod/src/janelas/maestria.js"() {
       init_erros();
@@ -4930,6 +5176,7 @@
       init_copias();
       init_ranking();
       init_treino();
+      pathLine = (s) => (s.need ? "Tier " + s.tier + " para " + (s.tier + 1) + ": " : "Tier 4: ") + (s.xp ? shortExp(s.xp) + " de XP até o nível " + s.cap : "nível " + s.cap + " ok") + (s.need ? ", " + s.have + " de " + s.need + " cópias " + RARITY_NAMES[s.rarity] + "s" : "");
     }
   });
 

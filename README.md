@@ -88,7 +88,8 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 **Tools > Masterizar criatura** mostra quais criaturas estão mais perto de subir de tier e o que falta em cada uma. **Treinar** procura o mapa que dá mais XP por stamina com ela no time (ou onde as cópias caem) e liga o autoplay até a meta. **Subir tier** mostra as cópias que serão consumidas e pede confirmação, porque não dá para desfazer. Cópia travada, shiny, equipada, treinada, em time salvo ou na creche nunca entra. A janela também mostra a chance de cair a cópia que falta, em qual mapa e quanta stamina deve custar.
 
-- **Até o máximo** repete treino, cópias e subida de tier na criatura escolhida até o tier 4 no nível 50. Pergunta uma vez, no começo.
+- **Focar nela** repete treino, cópias e subida de tier na criatura escolhida até o tier 4 no nível 50. Ela tem vaga fixa enquanto ganha XP; as outras vagas treinam quem precisa. Pergunta uma vez, no começo.
+- **Com dados ou sem dados** escolhe como juntar as cópias e mostra o custo médio de cada jeito.
 - **Todas em fila** faz o mesmo sempre com a criatura mais perto de evoluir, e pula as que não têm como avançar.
 - **Vender sobras** lista as repetidas fracas demais para o próximo tier.
 

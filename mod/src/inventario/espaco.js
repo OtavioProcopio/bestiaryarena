@@ -40,7 +40,7 @@ function worth(m, plan, mastered) {
 export function roomPlan() {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
   const plans = new Map(masteryList().map((p) => [p.m.gameId, p]));
-  return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && plans.get(m.gameId)?.m.id !== m.id)
+  return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && plans.get(m.gameId)?.m.id !== m.id)
     .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
     .filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
 }

@@ -66,8 +66,9 @@ export async function bestSaved(roomId, mine) {
 // Procura o melhor time lutando de verdade no motor do jogo: muda criatura, item e casa e guarda o que melhora.
 // learners: ids das que precisam de XP; aí vale o time que vence levando o máximo delas.
 // deck: { monsters, equips } imaginados, para saber o que mudaria o resultado; nada disso é guardado.
+// starts: times já conhecidos, de onde a procura também parte.
 // must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem.
-export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null } = {}) {
+export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [] } = {}) {
   const sim = engine();
   const p = deck ? { ...player(), ...deck } : player();
   const place = sim.arena(roomId);
@@ -148,7 +149,7 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   // Começa também pelos times que já existem: o que está no mapa, o que você salvou e os que o bot já achou aqui.
   const byId = (list, id) => list.find((x) => String(x.id) === String(id));
   const onBoard = roomNow()?.id === roomId ? (contextOf('board').boardConfig || []).filter((b) => b.type === 'player').map((b) => ({ monsterId: b.databaseId, equipId: b.equipId, tileIndex: b.tileIndex })) : [];
-  for (const setup of [onBoard, p.boardConfigs?.[roomId + '-0'] || [], ...(loadTeams()[roomId] || [])]) {
+  for (const setup of [onBoard, p.boardConfigs?.[roomId + '-0'] || [], ...(loadTeams()[roomId] || []), ...starts]) {
     const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
     if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place.tiles.includes(x.tile))) await consider(team);
   }

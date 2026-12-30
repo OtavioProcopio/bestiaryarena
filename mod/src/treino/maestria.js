@@ -13,6 +13,10 @@ const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia
 // Genes completos: você já investiu nela, então ela passa na frente e as cópias dela são guardadas.
 export const complete = (m) => genesOf(m) === 100;
 
+// Repetidas desta cor que podem ser consumidas, das piores para as melhores.
+export const copiesOf = (m, rarity, inUse = inUseIds(player())) => player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
+  genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
+
 function mastery(m, inUse = inUseIds(player())) {
   const sim = engine();
   const tier = m.tier ?? 0;
@@ -24,9 +28,7 @@ function mastery(m, inUse = inUseIds(player())) {
   if (tier < 4) {
     plan.rarity = tier + 2;
     plan.need = 5 - tier;
-    plan.copies = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && sim.rarity(genesOf(x)) === plan.rarity &&
-      genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))
-      .sort((a, b) => genesOf(a) - genesOf(b)).slice(0, plan.need);
+    plan.copies = copiesOf(m, plan.rarity, inUse).slice(0, plan.need);
   }
   plan.missing = plan.need - plan.copies.length;
   plan.done = tier === 4 && !expLeft;

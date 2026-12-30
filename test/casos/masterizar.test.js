@@ -13,7 +13,7 @@ test('masterizar: sugere a mais perto e sobe o tier só com as cópias mostradas
 });
 test('masterizar: treina com a criatura no time e para ao chegar na meta', {}, async (h) => {
   await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters[0].exp = 40; });
-  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Treinar'); await h.says('Autoplay iniciado', 15000);
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Só treinar'); await h.says('Autoplay iniciado', 15000);
   const b = await board(h); assert(b.allies.some((a) => a.databaseId === 'slime')); await h.page.evaluate(() => { game.ctx.player.monsters[0].exp = 45; }); await h.says('Meta atingida'); assert.equal((await board(h)).starts, 1);
 }, { teamSeconds: 4 });
 test('masterizar até o máximo: treina, junta as cópias, sobe o tier e termina', {}, async (h) => {
@@ -21,7 +21,7 @@ test('masterizar até o máximo: treina, junta as cópias, sobe o tier e termina
     const p = game.ctx.player; p.monsters[0].exp = 44; let n = 0; // cada batalha vencida dá 1 de XP e uma amarela
     setInterval(() => { if (game.ctx.gameTimer.state === 'victory' && n < game.battles) { n = game.battles; game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters.map((m) => (m.id === 'slime' ? { ...m, exp: Math.min(m.exp + 3, m.tier === 4 ? 50 : 45) } : m)), mon('drop' + n, 1, 16.4, { exp: 5 })] }; } if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50);
   });
-  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Até o máximo'); assert.equal((await board(h)).starts, 0); await h.click('Começar');
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Focar nela'); assert.equal((await board(h)).starts, 0); await h.click('Começar');
   await h.says('Rat MASTERIZADA: nível 50, tier 4', 45000); const calls = await h.calls(); assert.equal(calls.length, 1); assert.equal(calls[0][1].sacrificingMonsterIds.length, 2); assert(!calls[0][1].sacrificingMonsterIds.includes('trancada'));
 }, { teamSeconds: 1 });
 test('masterizar: vende só as sobras que não servem mais', {}, async (h) => {
@@ -35,7 +35,7 @@ test('fila: sobe a que está pronta e pula a que não tem como avançar', {}, as
 }, { teamSeconds: 1, masterBattles: 1 });
 test('fila: sem stamina, espera voltar e continua sozinha', { stamina: 2 }, async (h) => {
   await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters = game.ctx.player.monsters.filter((m) => m.id === 'slime'); game.ctx.player.monsters[0].exp = 40; });
-  await h.menu('Tools', 'Masterizar criatura...'); await h.click('Até o máximo'); await h.click('Começar'); await h.says('Stamina 2 de 3', 15000); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
+  await h.menu('Tools', 'Masterizar criatura...'); await h.click('Focar nela'); await h.click('Começar'); await h.says('Stamina 2 de 3', 15000); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
   await h.page.evaluate(() => { game.stamina = 30; game.draw(); }); await h.says('Autoplay iniciado'); assert.equal((await board(h)).starts, 1); await h.click('STOP');
 }, { teamSeconds: 1 });
 test('grupo: leva a principal de cada espécie que precisa de XP, não as cópias', {}, async (h) => {
@@ -61,16 +61,49 @@ test('evolução: completa as cópias com dados e nunca mexe em trancada nem em 
 test('grupo: no limite de poções, espera a stamina em vez de parar', { stamina: 0, player: { inventory: { stamina1: 9 } } }, async (h) => {
   await useEngine(h); await herd(h); await h.menu('Options', 'Poção automática'); await h.page.waitForFunction(() => game.stamina > 0); await h.page.evaluate(() => { game.stamina = 0; game.draw(); }); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); await h.says('Espero voltar', 15000);
 }, { teamSeconds: 1, potionLimit: 1, potionBelow: 5 });
+test('focar: mostra o caminho inteiro e o custo com e sem dados, e lembra a escolha', { player: { inventory: { diceManipulator1: 900 } } }, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters = game.ctx.player.monsters.filter((m) => m.id !== 'roxa'); });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime');
+  assert.deepEqual(await h.page.locator('.path div').allTextContents(), ['Tier 3 para 4: nível 45 ok, 1 de 2 cópias amarelas', 'Tier 4: 1 mil de XP até o nível 50']);
+  const text = () => h.page.locator('.card span').allTextContents(); const [com, sem] = await text();  assert(/^~\d+ vitórias, ~\d+ de stamina, ~\d+ dados\.$/.test(com), com); assert(/nenhum dado/.test(sem), sem);
+  const wins = (s) => { const [, n, k] = /~([\d.]+)( mil)? vit/.exec(s); return Number(n.replace('.', '')) * (k ? 1000 : 1); }; assert(wins(com) < wins(sem), com + ' | ' + sem);
+  await h.page.locator('.card', { hasText: 'Sem dados' }).click(); assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).diceCopies), 0); assert.equal((await h.calls()).length, 0);
+});
+test('focar: a escolhida fica fixa no time e a outra vaga treina quem precisa', {}, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 40; });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Focar nela'); await h.click('Começar'); await h.says('Treinando Rat em Sewers (vence 100%), onde ela também cai. As outras vagas treinam Bear.', 15000);
+  await h.says('Autoplay iniciado'); assert.deepEqual((await board(h)).allies.map((a) => a.databaseId).sort(), ['slime', 'urso']); await h.click('STOP');
+}, { teamSeconds: 4 });
+test('focar: se os dados não cabem no limite, caça a cor certa sem gastar', { player: { inventory: { diceManipulator1: 900 } }, dice: 1 }, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.push(mon('ruim', 1, 9, { exp: 5, tier: 0 })); });
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Focar nela'); await h.click('Começar'); await h.says('Caçando cópias de Rat', 20000);
+  assert.equal((await h.calls()).filter((c) => c[0] === 'inventory.diceManipulator').length, 0); await h.click('STOP');
+}, { teamSeconds: 1, diceMax: 2 });
+test('grupo: diz por que cada uma entrou e só troca quem chegou ao máximo', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 29, tier: 0 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = [];
+    setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); });
+  await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); await h.says(/Entrou Bear nv 29: .*falta 1 mil de XP até o nível 30/, 20000); await h.says('Entrou Rat nv 5'); await h.says('Autoplay iniciado');
+  await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; }); await h.says('Bear chegou ao nível 30', 15000); await h.page.waitForTimeout(4000);
+  const log = await h.page.locator('.log').innerText(); assert.equal(log.split('Entrou Rat').length, 2); assert(!log.includes('Saiu')); await h.click('STOP');
+}, { teamSeconds: 1 });
 test('masterizar: treina primeiro e só usa dados com o nível no máximo do tier', { player: { inventory: { diceManipulator1: 900 } }, dice: 17 }, async (h) => {
   await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 40; game.ctx.player.monsters.push(mon('ruim', 1, 9, { exp: 5, tier: 0 })); });
-  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Até o máximo'); await h.click('Começar'); await h.says('Autoplay iniciado', 15000);
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Focar nela'); await h.click('Começar'); await h.says('Autoplay iniciado', 15000);
   await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
   await h.page.evaluate(() => { setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 45; });
   await h.says('subiu para o tier 4', 20000); assert.equal((await h.calls())[0][0], 'inventory.diceManipulator'); await h.click('STOP');
 }, { teamSeconds: 1 });
 test('masterizar: sem repetidas que bastem, caça antes de gastar dados', { player: { inventory: { diceManipulator1: 900 } }, dice: 17 }, async (h) => {
   await useEngine(h); await herd(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [...p.monsters.filter((m) => !['am1', 'am2', 'roxa'].includes(m.id)), mon('ruim', 1, 9, { exp: 5, tier: 0 })]; });
-  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Até o máximo'); await h.click('Começar'); await h.says('Autoplay iniciado', 15000);
+  await h.menu('Tools', 'Masterizar criatura...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Focar nela'); await h.click('Começar'); await h.says('Autoplay iniciado', 15000);
   await h.page.waitForTimeout(1500); assert.equal((await h.calls()).length, 0); await h.click('STOP');
 }, { teamSeconds: 1 });
+test('grupo: o segundo clique e a página recarregada começam pelo último treino, sem procurar de novo', {}, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 40; });
+  const again = async () => { await h.page.evaluate(() => { game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; game.ctx.board.gameStarted = false; }); await h.menu('Tools', 'Treinar em grupo...'); await h.click('Começar'); };
+  await again(); await h.says('Autoplay iniciado', 20000); await h.click('STOP'); await h.says('PARADO'); await h.page.waitForTimeout(2500);
+  assert(await h.page.evaluate(() => !!JSON.parse(localStorage.getItem('bestiarybot-ng-treinos')).grupo));
+  await h.load(); const t0 = Date.now(); await again(); await h.says('Autoplay iniciado', 6000);
+  assert(Date.now() - t0 < 6000); assert(!(await h.page.locator('.log').innerText()).includes('Testando')); await h.click('STOP');
+}, { teamSeconds: 30 });
 };

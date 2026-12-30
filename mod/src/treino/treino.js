@@ -2,11 +2,13 @@
 import { Halt, Stuck } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
+import { recall, remember, world } from '../batalha/memoria.js';
 import { percentOf, searchTeams } from '../batalha/times.js';
 import { roomStats, tally } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
 import { bodiesMissing, copyTiers, diceCloses, diceFits, rollCopies } from '../inventario/dados-stats.js';
 import { cfg } from '../nucleo/config.js';
+import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
 import { bestiary, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
@@ -33,6 +35,24 @@ function trainingRooms(plan) {
   return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
 }
 
+// A conta vale enquanto a meta, os itens e os mapas forem os mesmos.
+const keyOf = (plan) => 'criatura:' + plan.m.id + (plan.expLeft ? ':xp' : ':copias');
+const signOf = (plan) => world() + '/' + plan.tier + '/' + copyTiers().length;
+async function lastTraining(plan, mine) {
+  const forExp = plan.expLeft > 0;
+  if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
+  const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
+  if (!old || old.sign !== signOf(plan) || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
+  const needy = new Set(masteryList().filter((x) => x.expLeft).map((x) => x.m.id));
+  return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
+}
+async function pickTraining(plan, status, mine) {
+  const old = await lastTraining(plan, mine);
+  if (old) return old;
+  const spot = await findTraining(plan, status, mine);
+  remember(keyOf(plan), spot.room.id, spot.team, signOf(plan), { same: spot.same });
+  return spot;
+}
 async function findTraining(plan, status, mine) {
   const { m } = plan;
   const forExp = plan.expLeft > 0;
@@ -41,38 +61,40 @@ async function findTraining(plan, status, mine) {
   const rooms = trainingRooms(plan);
   if (!forExp && bestiary()?.full) throw new Stuck('Bestiário cheio: as cópias de ' + name + ' se perderiam. Venda as sobras antes.');
   if (!rooms.length) throw new Stuck('Nenhum mapa aberto dá ' + name + '.' + lockedText(plan));
-  const learners = new Map(forExp ? [] : masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
+  // As outras vagas do time vão para quem ainda precisa de XP. Quem já tem as cópias vale mais: evolui e libera as vagas delas.
+  const learners = new Map(masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
   let closest = null;
   for (const [i, { room, same }] of rooms.entries()) {
     estado.doing = 'treino: testando ' + roomName(room.id);
     status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + rooms.length + ')...');
     // Mapa onde a espécie cai merece mais tempo de procura: costuma ser o único.
     const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same || !forExp ? 1 : 4)));
-    // Juntando cópias, o time pode levar junto quem ainda precisa de XP, se continuar vencendo com folga.
-    if (!forExp && learners.size) {
-      const group = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds: Math.max(1, Math.round(seconds / 3)), quick: true, learners });
-      // Quem já tem as cópias vale mais: no nível máximo ela sobe de tier e libera as vagas delas.
+    // O time leva junto quem ainda precisa de XP, se continuar vencendo com folga. Treinando, a escolhida é fixa.
+    if (learners.size > Number(forExp)) {
+      const group = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds: Math.max(1, Math.round(seconds / 3)), quick: true, learners, must: forExp ? m : null });
       const value = (t) => t.criaturas.reduce((sum, c) => sum + (learners.get(c.id) || 0), 0);
-      const [team] = group.teams.filter((t) => percentOf(t) >= cfg.masterChance && value(t)).sort((a, b) => value(b) - value(a));
-      if (team) return { room, team, forExp, learning: team.criaturas.filter((c) => learners.has(c.id)).length };
+      const [team] = group.teams.filter((t) => percentOf(t) >= cfg.masterChance && t.criaturas.some((c) => c.id !== m.id && learners.has(c.id))).sort((a, b) => value(b) - value(a));
+      if (team) return { room, team, forExp, same, along: team.criaturas.filter((c) => c.id !== m.id && learners.has(c.id)).map((c) => c.nome) };
     }
     const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, must: forExp ? m : null });
     if (!teams.length) continue;
-    if (percentOf(teams[0]) >= (forExp ? cfg.masterChance : cfg.copyChance)) return { room, team: teams[0], forExp };
+    if (percentOf(teams[0]) >= (forExp ? cfg.masterChance : cfg.copyChance)) return { room, team: teams[0], forExp, same, along: [] };
     if (!closest || teams[0].vitoria > closest.vitoria) closest = { ...teams[0], name: roomName(room.id) };
   }
   throw new Stuck('Nenhum time vence com segurança para ' + (forExp ? 'treinar ' : 'juntar cópias de ') + name +
     (closest ? '. O mais perto foi ' + closest.name + ', com ' + percentOf(closest) + '%.' : '.'));
 }
 
-async function beginTraining(id, { room, team, forExp, learning }, status, mine, max) {
+async function beginTraining(id, { room, team, forExp, same, along }, status, mine, max) {
   // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
   const latest = planOf(id);
   if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
   const name = speciesName(latest.m);
   gotoRoom(room.id);
   placeTeam(team, 'autoplay');
-  log('Treino de ' + name + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%) para ' + (forExp ? 'ganhar XP' : 'juntar cópias' + (learning ? ', com ' + learning + ' ganhando XP junto' : '')) + '.', 'good');
+  const others = along.length ? ' As outras vagas treinam ' + along.join(', ') + '.' : '';
+  log((forExp ? 'Treinando ' + name : 'Caçando cópias de ' + name) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%)' + (forExp && same ? ', onde ela também cai' : '') + '.' + (forExp && latest.missing && copyTiers().length ? ' Dados só depois do nível ' + latest.cap + ', para fechar as ' + latest.missing + ' cópias ' + RARITY_NAMES[latest.rarity] + 's que faltarem.' : '') +
+    (forExp ? '' : ' Ela já está no nível ' + latest.cap + ', o máximo do tier, e não ganharia XP agora.') + others, 'good');
   status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
   estado.doing = 'treino de ' + name + ' em ' + roomName(room.id);
   await readyToFight(room.id, team, mine);
@@ -88,7 +110,7 @@ export async function train(id, status, mine) {
   const plan = planOf(id);
   if (!plan) throw new Halt('Criatura não encontrada.');
   if (plan.ready || plan.done) throw new Halt(speciesName(plan.m) + ' ' + missingText(plan) + '. Não precisa treinar.');
-  if (!(await beginTraining(id, await findTraining(plan, status, mine), status, mine))) throw new Halt(speciesName(plan.m) + ' já chegou na meta: ' + missingText(planOf(id)) + '.');
+  if (!(await beginTraining(id, await pickTraining(plan, status, mine), status, mine))) throw new Halt(speciesName(plan.m) + ' já chegou na meta: ' + missingText(planOf(id)) + '.');
 }
 
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
@@ -127,11 +149,12 @@ async function masterLoop(id, status, mine) {
     if (plan.missing && !plan.expLeft && diceCloses(plan, diceLeft)) {
       const spent = await exclusive(mine, () => rollCopies(plan.m.id, diceLeft, mine));
       diceLeft -= spent;
+      if (diceLeft <= 0) { log('Limite de ' + cfg.diceMax + ' dados atingido. Daqui em diante só conto cópia que cair na cor certa.', 'warn'); }
       if (spent) continue;
     }
     if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
     if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
-      try { spot = { ...(await findTraining(plan, status, mine)), id: plan.m.id, noDice }; } catch (error) {
+      try { spot = { ...(await pickTraining(plan, status, mine)), id: plan.m.id, noDice }; } catch (error) {
         if (id !== null || !(error instanceof Stuck)) throw error;
         skipped.add(plan.m.id);
         log('Pulei ' + name + ': ' + error.message, 'warn');
