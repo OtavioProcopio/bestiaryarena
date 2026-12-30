@@ -61,7 +61,11 @@ Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
 
 ## Melhor time
 
-**Tools > Melhor time** lê suas criaturas e itens direto do jogo e sugere times para o mapa aberto ou para todos (alguns minutos; STOP cancela). O cálculo roda no seu navegador e não envia nada. É uma estimativa: ainda não considera habilidades nem posição no mapa, então confira no sandbox. O mod só sugere; quem monta o time e equipa os itens é você. Detalhes em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
+**Tools > Melhor time** lê suas criaturas e itens direto do jogo e sugere times para o mapa aberto ou para todos (alguns minutos; STOP cancela). O cálculo roda no seu navegador e não envia nada. É uma estimativa: ainda não considera habilidades nem posição no mapa. O mod só sugere; quem monta o time e equipa os itens é você.
+
+**Testar no sandbox** luta 3 vezes com cada time sugerido para o mapa aberto, no sandbox do próprio jogo (precisa estar desbloqueado). Não gasta stamina nem itens, STOP interrompe, e o mapa volta como estava. Nos mapas de vários andares, testa só o primeiro.
+
+Detalhes em [otimizador/SUPOSICOES.md](otimizador/SUPOSICOES.md).
 
 ## Desenvolvimento
 
