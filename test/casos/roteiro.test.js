@@ -6,7 +6,7 @@ module.exports = (test) => {
 const empty = (h) => h.page.evaluate(() => { Object.assign(game.ctx.player, { boardConfigs: {}, daycareSlots: [], equips: [] }); game.ctx.board.boardConfig = []; });
 
 test('roteiro: pega o que é de graça e troca a task, sem gastar nada', { player: { exp: 800, lastLevelReward: 2, dust: 0, monsterContainerTierGold: 2, monsterContainerTierCoin: 0,
-  questLog: { seashell: { streak: 1, readyAt: 0 }, task: { rank: 3, points: 1, gameId: 1, killCount: 30, resetAt: 0 }, xmas: { tokens: 5, tokensBank: 7, kills: 0, tokensSpent: 0 } } } }, async (h) => {
+  questLog: { seashell: { streak: 1, readyAt: 0 }, task: { rank: 3, points: 1, gameId: 1, killCount: 30, resetAt: 0 }, xmas: { pass: true, tokens: 5, tokensBank: 7, kills: 0, tokensSpent: 0 } } } }, async (h) => {
   await useEngine(h); await empty(h); await h.menu('Tools', 'Roteiro...'); assert(/Pegar 4 recompensas/.test(await h.page.locator('.steps').innerText())); assert.equal((await h.calls()).length, 0);
   await h.click('Pegar'); await h.says('Nova task: 30 Bear', 20000);
   assert.deepEqual((await h.calls()).map((c) => c[0]), ['account.redeemPlayerLevelReward', 'quest.seashell', 'quest.xmasCashoutBank', 'quest.finishHuntingTask', 'quest.setNewHuntingTask']);

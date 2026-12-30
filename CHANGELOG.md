@@ -1,5 +1,8 @@
 # Versões
 
+## 0.12.2
+- Tokens de Natal das invasões só aparecem para quem tem o passe VIP, como o jogo exige.
+
 ## 0.12.1
 - Uma recompensa recusada pelo jogo (já pega em outro aparelho) não trava as outras. Janela do roteiro maior.
 

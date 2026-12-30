@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.12.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.12.2. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, MAX_SELL_EXP, GENES, AUTO_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.12.1";
+      VERSION = "0.12.2";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -2171,7 +2171,7 @@
     if (q.seashell && q.seashell.readyAt <= Date.now()) list.push({ name: "Concha diária (sequência de " + q.seashell.streak + ")", icon: "yes", run: seashell });
     if (q.tutorial?.ready && q.tutorial.step > 7) list.push({ name: "Quest principal concluída", icon: "quest", run: (mine) => story("tutorial", mine) });
     if (q.cards?.ready) list.push({ name: "Quest de cartas concluída", icon: "quest", run: (mine) => story("cards", mine) });
-    if (q.xmas?.tokensBank > 0) list.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
+    if (q.xmas?.pass && q.xmas.tokensBank > 0) list.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
     if (q.xmas) {
       for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list.push({ name: "Natal: " + name, icon: "quest", run: (mine) => xmasQuest(call, flag2, mine) });
     }

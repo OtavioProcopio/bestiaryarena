@@ -37,6 +37,7 @@ async function story(name, mine) {
   receive(reply, setQuest(name, reply.nextState));
 }
 
+// Só quem tem o passe VIP de Natal pode sacar estes (o servidor recusa os outros).
 async function bank(mine) {
   const amount = quests().xmas.tokensBank;
   await api('quest.xmasCashoutBank', amount, mine, { vazio: true });
@@ -64,7 +65,7 @@ export function readyRewards() {
   if (q.seashell && q.seashell.readyAt <= Date.now()) list.push({ name: 'Concha diária (sequência de ' + q.seashell.streak + ')', icon: 'yes', run: seashell });
   if (q.tutorial?.ready && q.tutorial.step > 7) list.push({ name: 'Quest principal concluída', icon: 'quest', run: (mine) => story('tutorial', mine) });
   if (q.cards?.ready) list.push({ name: 'Quest de cartas concluída', icon: 'quest', run: (mine) => story('cards', mine) });
-  if (q.xmas?.tokensBank > 0) list.push({ name: q.xmas.tokensBank + ' tokens de Natal das invasões', icon: 'xmas-token', run: bank });
+  if (q.xmas?.pass && q.xmas.tokensBank > 0) list.push({ name: q.xmas.tokensBank + ' tokens de Natal das invasões', icon: 'xmas-token', run: bank });
   if (q.xmas) for (const [call, flag, name, ready] of XMAS) if (!q.xmas[flag] && ready(q.xmas)) list.push({ name: 'Natal: ' + name, icon: 'quest', run: (mine) => xmasQuest(call, flag, mine) });
   const task = taskState();
   if (task?.done) list.push({ name: 'Task de caça: ' + task.name, icon: 'quest', run: finishTask });
