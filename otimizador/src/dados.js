@@ -1,15 +1,8 @@
-// Única camada que conhece o formato dos arquivos. Para trocar de base, mude só este arquivo.
+// Única camada que conhece o formato dos arquivos. dados/base.json é gerado por src/importar.js.
 import { readFileSync } from 'node:fs';
-const ler = (f) => JSON.parse(readFileSync(new URL(`../dados/${f}`, import.meta.url), 'utf8'));
 
 export function carregarBase() {
-  const criaturas = ler('criaturas.json').criaturas;
-  const mapas = ler('mapas.json').mapas;
-  const confrontos = {};
-  for (const [nome, c] of Object.entries(ler('confrontos.json').confrontos)) {
-    const m = mapas[nome];
-    // Inversão da fórmula de rank: a pontuação máxima é 2*maxTime - 1 (vencer com 1 criatura viva).
-    confrontos[nome] = { nome, ...m, ...c, maxTime: (m.maxRank + 1) / 2 };
-  }
-  return { criaturas, mapas, confrontos };
+  const base = JSON.parse(readFileSync(new URL('../dados/base.json', import.meta.url), 'utf8'));
+  for (const [nome, m] of Object.entries(base.mapas)) m.nome = nome;
+  return base;
 }

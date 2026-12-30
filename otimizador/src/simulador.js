@@ -42,23 +42,27 @@ function escolher(vivos, regra, indice) {
 export function simular(aliados, inimigos, cenario, limite = TICKS_POR_SEGUNDO * 60 * 4 /* S8 */) {
   const montar = (lado, atraso) => lado.map((c, i) => ({ c, i, vida: c.hp, proximo: atraso }));
   const A = montar(aliados, cenario.atraso), I = montar(inimigos, 0);
-  let t = 0;
+  const vivo = (u) => u.vida > 0;
+  let vivosA = A, vivosI = I, t = 0;
   while (t <= limite) {
-    for (const [lado, outro, regra] of [[A, I, 'frente'], [I, A, cenario.alvo]]) {
-      for (const u of lado) {
-        if (u.vida <= 0 || u.proximo !== t) continue;
-        const vivos = outro.filter((x) => x.vida > 0);
+    for (const aliado of [true, false]) {
+      const regra = aliado ? 'frente' : cenario.alvo;
+      for (const u of aliado ? vivosA : vivosI) {
+        if (u.proximo !== t) continue;
+        const vivos = aliado ? vivosI : vivosA;
         if (!vivos.length) break;
         const alvo = escolher(vivos, regra, u.i);
         alvo.vida -= danoRecebido(u.c.adAuto, alvo.c.armor);
         if (cenario.apNoGolpe || !u.c.adAuto) alvo.vida -= danoRecebido(u.c.apAuto, alvo.c.mr);
         u.proximo += u.c.intervalo;
+        if (alvo.vida <= 0) { if (aliado) vivosI = vivosI.filter(vivo); else vivosA = vivosA.filter(vivo); }
       }
     }
-    const vivosA = A.filter((u) => u.vida > 0), vivosI = I.filter((u) => u.vida > 0);
     if (!vivosI.length || !vivosA.length)
       return { venceu: !vivosI.length, ticks: t, vivos: vivosA.length, vidaRestante: vivosA.reduce((s, u) => s + u.vida, 0), vidaInimiga: vivosI.reduce((s, u) => s + u.vida, 0) };
-    t = Math.min(...vivosA.map((u) => u.proximo), ...vivosI.map((u) => u.proximo));
+    t = Infinity;
+    for (const u of vivosA) if (u.proximo < t) t = u.proximo;
+    for (const u of vivosI) if (u.proximo < t) t = u.proximo;
   }
   return { venceu: false, ticks: limite, vivos: 0, vidaRestante: 0, vidaInimiga: I.reduce((s, u) => s + Math.max(0, u.vida), 0) };
 }

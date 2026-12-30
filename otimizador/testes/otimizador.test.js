@@ -29,6 +29,16 @@ test('mapa com inimigo que só usa habilidade não recebe sugestão falsa', () =
   const s = criarOtimizador(base).sugerir('Poacher Cave (Bear)', { elenco: elencoPadrao(base.criaturas) });
   assert.equal(s.avaliavel, false);
 });
+test('importação: Wolf\'s Den tem dois Wolf nível 15 e Goblin Bridge aceita 3 criaturas', () => {
+  assert.deepEqual(base.mapas["Wolf's Den"].inimigos.map((e) => [e.criatura, e.nivel]), [['Wolf', 15], ['Wolf', 15]]);
+  assert.equal(base.mapas['Goblin Bridge'].maxTime, 3);
+});
+test('nenhum time passa do limite do mapa, inclusive acima de 3', () => {
+  const elenco = elencoPadrao(base.criaturas, { nivel: 50, genes: 20 });
+  const s = criarOtimizador(base).sugerir('Katana Quest', { elenco, criterio: 'seguranca', quantos: 10 });
+  assert.ok(s.sugestoes.every((x) => x.time.length <= 5));
+  assert.ok(s.sugestoes.some((x) => x.time.length > 3));
+});
 test('trocar o critério muda a ordenação e respeita o que ele pede', () => {
   const ot = criarOtimizador(base), elenco = elencoPadrao(base.criaturas);
   const [rank, vel] = ['rank', 'velocidade'].map((criterio) => ot.sugerir('Goblin Bridge', { elenco, criterio }).sugestoes[0].r);

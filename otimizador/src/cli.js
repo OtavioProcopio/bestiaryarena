@@ -6,30 +6,42 @@ import { CRITERIOS } from './criterios.js';
 
 const { values: o } = parseArgs({ options: {
   mapa: { type: 'string', multiple: true }, criterio: { type: 'string', default: 'rank' }, elenco: { type: 'string' },
-  nivel: { type: 'string', default: '25' }, genes: { type: 'string', default: '14' }, tier: { type: 'string', default: '0' }, quantos: { type: 'string', default: '3' }, ajuda: { type: 'boolean' },
+  nivel: { type: 'string', default: '25' }, genes: { type: 'string', default: '14' }, tier: { type: 'string', default: '0' },
+  quantos: { type: 'string', default: '3' }, resumo: { type: 'boolean' }, ajuda: { type: 'boolean' },
 } });
 if (o.ajuda) {
-  console.log('Uso: node src/cli.js [--mapa "Sewers"] [--criterio C] [--elenco arquivo.json | --nivel 25 --genes 14 --tier 0] [--quantos 3]\nCritérios:');
+  console.log('Uso: node src/cli.js [--resumo] [--mapa "Sewers"] [--criterio C] [--elenco arquivo.json | --nivel 25 --genes 14 --tier 0] [--quantos 3]\nCritérios:');
   for (const [k, c] of Object.entries(CRITERIOS)) console.log(`  ${k}: ${c.descricao}`);
   process.exit(0);
 }
 const base = carregarBase();
 const elenco = o.elenco ? JSON.parse(readFileSync(o.elenco, 'utf8')) : elencoPadrao(base.criaturas, { nivel: +o.nivel, genes: +o.genes, tier: +o.tier });
 const ot = criarOtimizador(base);
-console.log(`# Sugestões de time\n\nCritério: **${o.criterio}**. ${CRITERIOS[o.criterio]?.descricao ?? ''}`);
-console.log(o.elenco ? `Elenco: ${o.elenco}.` : `Elenco hipotético: criaturas comuns no nível ${o.nivel}, ${+o.genes * 5}% de genes, ${+o.tier ? `um item de tier ${o.tier} cada` : 'sem equipamento'}.`);
-console.log('Resultados são estimativas sem tabuleiro nem habilidades. Leia SUPOSICOES.md e confira no Sandbox do jogo.\n');
-for (const nome of o.mapa ?? Object.keys(base.confrontos)) {
-  const s = ot.sugerir(nome, { elenco, criterio: o.criterio, quantos: +o.quantos });
-  const inim = s.mapa.inimigos.map((e) => `${e.criatura} ${e.nivel == null ? '(nível não informado)' : `nv ${e.nivel}`}`).join(', ');
-  console.log(`## ${nome} (${s.mapa.regiao})\n\nInimigos: ${inim}. Time máximo: ${s.mapa.maxTime}. Stamina: ${s.mapa.stamina}.\n`);
-  if (!s.avaliavel) { console.log(`Sem sugestão: ${s.motivo}\n`); continue; }
-  const sem = s.sugestoes[0]?.r.semNivel;
-  console.log(`| Time (frente → trás) | Cenários vencidos | Rank no pior caso | Ticks estimados | ${sem ? 'Vence inimigo até o nível' : 'Folga (níveis)'} |\n|---|---|---|---|---|`);
-  for (const { time, r } of s.sugestoes)
-    console.log(`| ${time.map((c) => c.nome + (c.equipamento ? ` (+${{ ad: 'ataque', hp: 'vida', ap: 'habilidade' }[c.equipamento.atributo]})` : '')).join(' → ')} | ${Math.round(r.taxaVitoria * 100)}% | ${r.rankPior} de ${s.mapa.maxRank} | ${r.ticksMelhor} a ${r.ticksPior} | ${r.folga < 0 ? 'não vence sempre' : r.folga >= 100 ? '100 ou mais' : r.folga} |`);
-  if (sem) console.log('\nVitórias, rank e ticks acima usam inimigos no nível 10 como referência.');
-  if (s.mapa.recomendacaoWiki) console.log(`\nRecomendação da wiki, para comparar: ${s.mapa.recomendacaoWiki}`);
-  if (s.ignoradas.length) console.log(`\nFora da conta por só causarem efeito via habilidade: ${s.ignoradas.join(', ')}.`);
+const nomes = o.mapa ?? Object.keys(base.mapas);
+const pct = (r) => `${Math.round(r.taxaVitoria * 100)}%`;
+const formatar = (time) => time.map((c) => c.nome + (c.equipamento ? ` (+${{ ad: 'ataque', hp: 'vida', ap: 'habilidade' }[c.equipamento.atributo]})` : '')).join(' → ');
+const folga = (r) => (r.folga < 0 ? 'não vence sempre' : r.folga >= 100 ? '100 ou mais' : r.folga);
+const resultados = nomes.map((n) => ot.sugerir(n, { elenco, criterio: o.criterio, quantos: o.resumo ? 1 : +o.quantos }));
+const sim = resultados.filter((s) => s.avaliavel), nao = resultados.filter((s) => !s.avaliavel);
+
+console.log(`# Sugestões de time\n\nCritério: **${o.criterio}**. ${CRITERIOS[o.criterio].descricao}`);
+console.log(o.elenco ? `Elenco: ${o.elenco}.` : `Elenco hipotético: toda criatura obtenível com ataque comum, no nível ${o.nivel}, com ${+o.genes * 5}% de genes e ${+o.tier ? `um item de tier ${o.tier} cada` : 'sem equipamento'}.`);
+console.log('São estimativas sem tabuleiro, habilidades nem efeitos de item. Leia SUPOSICOES.md e confira no Sandbox do jogo.\n');
+
+if (o.resumo) {
+  const linha = (s) => { const { time, r } = s.sugestoes[0]; const n = s.cegos.habilidades.length + s.cegos.itens.length;
+    return `| ${s.mapa.nome}${s.mapa.formacoes > 1 ? ' (1º andar)' : ''} | ${formatar(time)} | ${pct(r)} | ${r.rankPior} de ${s.mapa.maxRank} | ${folga(r)} | ${n ? 'baixa' : 'média'} |`; };
+  console.log(`${sim.filter((s) => s.sugestoes[0].r.taxaVitoria === 1).length} de ${sim.length} mapas avaliados têm um time que vence em todos os cenários.\nConfiança "baixa": os inimigos têm habilidade com dano escalável ou itens que o modelo ignora.\n`);
+  console.log('| Mapa | Melhor time (frente → trás) | Cenários vencidos | Rank no pior caso | Folga (níveis) | Confiança |\n|---|---|---|---|---|---|');
+  sim.forEach((s) => console.log(linha(s)));
+} else for (const s of sim) {
+  console.log(`## ${s.mapa.nome} (${s.mapa.regiao})\n\nInimigos: ${s.mapa.inimigos.map((e) => `${e.criatura} nv ${e.nivel}`).join(', ')}. Time máximo: ${s.mapa.maxTime}. Stamina: ${s.mapa.stamina}.${s.mapa.formacoes > 1 ? ` Só o 1º de ${s.mapa.formacoes} andares.` : ''}\n`);
+  console.log('| Time (frente → trás) | Cenários vencidos | Rank no pior caso | Ticks estimados | Folga (níveis) |\n|---|---|---|---|---|');
+  for (const { time, r } of s.sugestoes) console.log(`| ${formatar(time)} | ${pct(r)} | ${r.rankPior} de ${s.mapa.maxRank} | ${r.ticksMelhor} a ${r.ticksPior} | ${folga(r)} |`);
+  if (s.cegos.habilidades.length) console.log(`\nHabilidades inimigas ignoradas: ${s.cegos.habilidades.join(', ')}.`);
+  if (s.cegos.itens.length) console.log(`\nItens inimigos ignorados: ${s.cegos.itens.join(', ')}.`);
+  if (s.mapa.dicaWiki) console.log(`\nTime inicial recomendado pela [wiki](${s.mapa.fonte}): ${s.mapa.dicaWiki}.`);
+  if (s.ignoradas.length) console.log(`\nDo seu elenco, ficaram de fora por não terem ataque comum: ${[...new Set(s.ignoradas)].join(', ')}.`);
   console.log(`\n${s.testados} formações testadas.\n`);
 }
+if (nao.length) { console.log('\n## Mapas sem sugestão\n'); nao.forEach((s) => console.log(`- **${s.mapa.nome}**: ${s.motivo}`)); }
