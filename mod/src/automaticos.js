@@ -73,7 +73,8 @@ export function runAutos(s) {
   }
   if (auto.sell && Date.now() >= roomCheckAt) {
     roomCheckAt = Date.now() + 3000;
-    if (roomNeeded()) return autoTask('sell', roomTurn);
+    // Se dá para consumir cópias subindo um tier, isso vem antes de vender.
+    if (roomNeeded() && !(auto.evolve && evolveNext())) return autoTask('sell', roomTurn);
   }
   if (auto.sell) {
     const left = cfg.sellLimit - (count.sold - autoStart.sell);
@@ -92,6 +93,7 @@ export function runAutos(s) {
 
 export function stopAll(reason) {
   estado.epoch++;
+  estado.farming = null;
   for (const key of Object.keys(auto)) auto[key] = false;
   notify('parou');
   log(reason || 'PARADO. Tudo desligado.', 'warn');

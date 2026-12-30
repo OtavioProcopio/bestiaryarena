@@ -1,6 +1,6 @@
 // Roteiro, quests, loja e runas.
 const assert = require('assert');
-const { useEngine } = require('../ajuda/cenarios.js');
+const { useEngine, board } = require('../ajuda/cenarios.js');
 
 module.exports = (test) => {
 const empty = (h) => h.page.evaluate(() => { Object.assign(game.ctx.player, { boardConfigs: {}, daycareSlots: [], equips: [] }); game.ctx.board.boardConfig = []; });
@@ -38,6 +38,19 @@ test('pedras: pula quem está na creche e espera quem está lutando', { player: 
   await h.page.evaluate(() => { game.ctx.player.daycareSlots = []; game.ctx.board.gameStarted = true; game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; });
   await h.click('Atualizar'); await stones.locator('button').click(); await h.page.locator('.end button', { hasText: /^Usar$/ }).last().click(); await h.says('lutando agora'); assert.equal((await h.calls()).length, 0);
 });
+test('roteiro: criatura com 100% de genes no nível máximo manda farmar cópias, e a venda guarda as que caem', { player: { inventory: { diceManipulator1: 900 }, monsterContainerTierGold: 0, monsterContainerTierCoin: 0, questLog: {} } }, async (h) => {
+  await useEngine(h); await empty(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rat', 1, 20, { exp: 30, tier: 0 }), mon('urso', 2, 16, { exp: 25, tier: 0 }), ...Array.from({ length: 34 }, (_, i) => mon('t' + i, 2, 17, { exp: 5, locked: true }))]; });
+  await h.menu('Options', 'Venda automática'); await h.menu('Tools', 'Roteiro...'); const step = h.page.locator('.step', { hasText: 'Farmar Rat' });
+  assert(/falta\(m\) 5 cópia\(s\) verde\(s\) para o tier 1.*100% de genes.*vitórias.*14 cópias/s.test(await step.innerText()), await step.innerText()); await step.locator('button').click(); assert.equal((await board(h)).starts, 0);
+  await h.page.locator('.end button', { hasText: /^Farmar$/ }).last().click(); await h.says('juntar cópias', 20000); await h.says('Autoplay iniciado');
+  await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('cinza', 1, 8, { exp: 5, tier: 0 }), mon('lixo', 2, 7, { exp: 5, tier: 0 })] }; });
+  await h.page.waitForFunction(() => game.calls.some((c) => c[0] === 'game.sellMonster'), null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).filter((c) => c[0] === 'game.sellMonster').map((c) => c[1]), ['lixo']); await h.click('STOP');
+}, { teamSeconds: 1, freeSlots: 1 });
+test('vagas: abre primeiro consumindo cópias para subir de tier, e só o resto vende', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: {}, questLog: {} } }, async (h) => {
+  await useEngine(h); await empty(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('rat', 1, 17, { exp: 45, tier: 3 }), mon('a1', 1, 16.2, { exp: 5 }), mon('a2', 1, 16.6, { exp: 5 }), mon('urso', 2, 19, { exp: 25 }), mon('fraco', 2, 6, { exp: 5 }), mon('fraco2', 2, 7, { exp: 5 }), ...Array.from({ length: 33 }, (_, i) => mon('t' + i, 2, 17, { exp: 5, locked: true }))]; });
+  await h.menu('Tools', 'Roteiro...'); await h.click('Abrir vagas'); assert.equal((await h.calls()).length, 0); await h.page.locator('.end button', { hasText: /^Abrir vagas$/ }).last().click(); await h.says('Vendeu 1', 15000); await h.page.waitForTimeout(1500);
+  const calls = await h.calls(); assert.equal(calls[0][0], 'inventory.upgradeMonsterTier'); assert.deepEqual(calls[0][1].sacrificingMonsterIds, ['a1', 'a2']); assert.equal(calls.length, 2); assert.equal(calls[1][1], 'fraco');
+}, { freeSlots: 4 });
 test('poeira: só desencanta item parado que tem outro melhor; nunca o usado nem o par de forja', {}, async (h) => {
   await useEngine(h); await empty(h); await h.page.evaluate(() => { const e = (id, gameId, tier) => ({ id, gameId, tier, stat: 'ad' }); const p = game.ctx.player; p.dust = 0; p.monsters = [mon('rat', 1, 15, { exp: 45, tier: 4, equipId: 'a' })];
     p.equips = [e('a', 3, 2), e('par', 3, 2), e('velho', 3, 1), e('unico', 4, 1), e('alto', 5, 3), e('alto2', 5, 3)]; });

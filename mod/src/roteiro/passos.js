@@ -1,15 +1,16 @@
 // Roteiro: olha a conta inteira e diz o que vale mais a pena fazer agora, em ordem.
-import { GENE_NAMES } from '../nucleo/constantes.js';
+import { GENE_NAMES, RARITY_NAMES } from '../nucleo/constantes.js';
 import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips } from '../inventario/itens.js';
 import { bodiesMissing, copyTiers } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
 import { pendingRooms } from '../batalha/fases.js';
 import { loadMaps, loadTeams } from '../batalha/times.js';
 import { cfg } from '../nucleo/config.js';
-import { big } from '../nucleo/formato.js';
+import { big, pct } from '../nucleo/formato.js';
 import { contextOf, genesOf, hasFlag, hasFlagB, itemName, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
 import { learnersNow } from '../treino/grupo.js';
-import { masteryList, title, upgradeTier } from '../treino/maestria.js';
+import { complete, copiesToTop, masteryList, title, upgradeTier } from '../treino/maestria.js';
+import { copyCost, lockedText, masterFully } from '../treino/treino.js';
 import { huntSpot, huntTask, taskState } from './caca.js';
 import { quests } from './conta.js';
 import { BLANK_GOLD, awakenList, sealedFor, stonesFor, usableRunes, useAvarice, useBlank, useRunes, useStones } from './despertar.js';
@@ -23,6 +24,22 @@ const STORY = {
   20: 'recuperar uma criatura no Caldeirão Monstruoso', 21: 'levar um Bear ao nível 50', 22: 'deixar um Bear com 100% de genes', 23: 'chegar aos andares vermelhos da Honeyflower Tower',
   24: 'despertar um Bear', 25: 'injetar uma selada no Bear com o Dr. Mefistófeles', 26: 'injetar um Gazer em qualquer criatura'
 };
+
+function farmStep(x) {
+  const name = speciesName(x.m);
+  const top = copiesToTop(x);
+  const about = (complete(x.m) ? 'Já está com 100% de genes' : 'É a que a trilha do despertar pede') + ' e no nível ' + x.level + (x.expLeft ? '' : ', o máximo do tier ' + x.tier) + '. ';
+  const cost = x.missing ? copyCost(x) : null;
+  const where = !cost ? '' : cost.spare >= x.missing ? 'Os dados resolvem as cópias com as repetidas que você já tem. '
+    : cost.best ? 'As cópias caem em ' + roomName(cost.best.room.id) + ': ' + pct(cost.best.chance) + ' por vitória, em média ' + big(cost.wins) + ' vitórias e ' + big(cost.stamina) + ' de stamina. '
+    : 'Nenhum mapa aberto dá ' + name + '.' + lockedText(x) + ' ';
+  const go = !x.missing || x.expLeft || cost.best || cost.spare >= x.missing;
+  return {
+    id: 'farmar', icon: 'creature', title: x.expLeft ? 'Treinar ' + name + ' até o nível ' + x.cap + ' e subir de tier' : 'Farmar ' + name + ': falta(m) ' + x.missing + ' cópia(s) ' + RARITY_NAMES[x.rarity] + '(s) para o tier ' + (x.tier + 1),
+    why: about + where + (top > 0 ? 'Até o tier 4, o que libera o nível 50, são ' + top + ' cópias.' : ''),
+    ...(go ? { action: { label: x.expLeft ? 'Treinar' : 'Farmar', long: true, text: 'Vou farmar e treinar ' + name + ' em sequência, até o tier 4 no nível 50. Gasta stamina' + (cfg.diceCopies ? ', dados (até ' + cfg.diceMax + ') nas repetidas' : '') + ' e CONSOME cópias de ' + name + ' sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com ' + cfg.protectGenes + '% de genes ou mais.', lines: [title(x), 'Limite: ' + cfg.masterBattles + ' batalhas'], run: (mine, status) => masterFully(x.m.id, status, mine) } } : {})
+  };
+}
 
 // Cada passo: { id, icon, title, why, action: { label, text, lines, long, run } } ou { open } para abrir uma janela do bot.
 export function nextSteps() {
@@ -42,11 +59,15 @@ export function nextSteps() {
 
   const free = slotsFree();
   if (free !== null && free < cfg.freeSlots) {
-    const out = roomPlan().slice(0, Math.max(cfg.freeSlots - free, 1));
-    const target = free + out.length;
+    // Primeiro consome: quem está pronta sobe de tier e libera as vagas das cópias. Só o que faltar sai como sobra.
+    const up = plans.filter((x) => x.ready);
+    const eaten = up.reduce((sum, x) => sum + x.need, 0);
+    const used = new Set(up.flatMap((x) => x.copies.map((c) => c.id)));
+    const out = roomPlan().filter((x) => !used.has(x.m.id)).slice(0, Math.max(cfg.freeSlots - free - eaten, eaten ? 0 : 1));
+    const opens = eaten + out.length;
     add(free ? 88 : 98, { id: 'vagas', icon: 'creature', title: free ? 'Só ' + free + ' vaga(s) no bestiário' : 'Bestiário cheio: o que cai se perde',
-      why: out.length ? 'Dá para abrir ' + out.length + ' vaga(s) com as sobras que menos fazem falta.' : 'Não há sobra segura para tirar. Suba tiers, ou venda à mão as criaturas que não quer.',
-      ...(out.length ? { action: { label: 'Abrir vagas', text: 'Destino de cada uma, da que menos vale para a que mais vale:', lines: out.map((x) => (x.action === 'espremer' ? 'Espremer (+10 de poeira): ' : 'Vender: ') + speciesName(x.m) + ' ' + genesOf(x.m) + '%, ' + x.why), run: (mine) => makeRoom(target, mine, out.length) } } : {}) });
+      why: opens ? 'Dá para abrir ' + opens + ' vaga(s)' + (eaten ? ', ' + eaten + ' delas consumindo cópias para subir de tier.' : ' com as sobras que menos fazem falta.') : 'Não há sobra segura para tirar. Suba tiers, ou venda à mão as criaturas que não quer.',
+      ...(opens ? { action: { label: 'Abrir vagas', text: 'O que acontece com cada uma. Não dá para desfazer:', lines: [...up.map((x) => 'Subir ' + speciesName(x.m) + ' para o tier ' + (x.tier + 1) + ', consumindo ' + x.copies.map((c) => genesOf(c) + '%').join(', ')), ...out.map((x) => (x.action === 'espremer' ? 'Espremer (+10 de poeira): ' : 'Vender: ') + speciesName(x.m) + ' ' + genesOf(x.m) + '%, ' + x.why)], run: async (mine) => { for (const x of up) await upgradeTier(x.m.id, x.copies.map((c) => c.id), mine); if (out.length) await makeRoom(slotsFree() + out.length, mine, out.length); } } } : {}) });
   }
 
   // Pedra do saber em quem só espera XP: evolui na hora e libera as vagas das cópias.
@@ -80,6 +101,10 @@ export function nextSteps() {
     if (runes.length && (next.path || next.tier >= 2) && next.runesMissing === 0) add(83, { id: 'runas', icon: 'rune-ar', title: 'Deixar ' + name + ' com 100% de genes', why: 'As runas que faltam você já tem: ' + runes.map((r) => r.amount + ' de ' + GENE_NAMES[r.gene]).join(' e ') + '.',
       action: { label: 'Usar runas', text: 'As runas são gastas nesta criatura. Não dá para desfazer.', lines: [title({ ...next, level: globalThis.state.utils.expToCurrentLevel(next.m.exp) }), ...runes.map((r) => r.amount + ' runa(s) de ' + GENE_NAMES[r.gene])], run: (mine) => useRunes(next.m.id, mine) } });
   }
+
+  // Criatura em que você já investiu (100% de genes) ou a que a trilha do despertar pede: falta cópia, vai farmar; falta XP, vai treinar.
+  const star = plans.filter((x) => x.tier < 4 && !x.ready && (complete(x.m) || (next?.path && next.m.id === x.m.id))).sort((a, b) => Number(b.m.id === next?.m.id) - Number(a.m.id === next?.m.id) || a.effort - b.effort)[0];
+  if (star) add(86, farmStep(star));
 
   // Loja: só gold. A primeira da lista é a que mais ajuda agora.
   const shop = missingUpgrades();

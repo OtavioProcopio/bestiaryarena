@@ -8,6 +8,7 @@ export const estado = {
   quick: false, // uma ação curta por vez, junto com a tarefa
   evolveAt: 0,
   testing: false, // teste no sandbox em curso
+  farming: null, // principal para a qual o bot está juntando cópias agora: a venda não leva as repetidas dela
   handRolled: new Set(), // criaturas em que você rodou dados à mão: a venda automática não toca nelas
   openMenu: null // menu aberto na janela principal
 };

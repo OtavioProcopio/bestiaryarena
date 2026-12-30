@@ -1,5 +1,12 @@
 # Versões
 
+## 0.16.0
+- Roteiro: criatura com 100% de genes, ou a que a trilha do despertar pede, ganha um passo próprio para farmar as cópias ou treinar, com o mapa, as vitórias e a stamina esperadas.
+- Juntando cópias, o time leva junto quem ainda precisa de XP, se continuar vencendo com folga.
+- Vagas: com a evolução automática ligada, primeiro consome as cópias que já sobem alguém de tier; só depois vende sobra.
+- Enquanto farma uma espécie, a venda automática não leva as repetidas que ainda viram cópia com dados.
+- Masterizar: genes completos passam na frente da lista e da fila.
+
 ## 0.15.0
 - Rodar stats refeito: os 5 genes com barra e valor, quantos genes cada dado roda, quais vão rodar (clique para trocar) e o resultado de cada dado. A janela continua na mesma criatura.
 - Novo botão "Rodar 1 dado", que só confirma na primeira vez de cada criatura, e "Parar" no meio de uma sequência.

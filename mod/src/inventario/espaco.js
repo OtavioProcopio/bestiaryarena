@@ -1,5 +1,6 @@
 // Vagas no bestiário: com ele cheio, tudo que cai na caça se perde. Aqui se decide o destino de cada sobra.
 import { copyTiers, rollable } from './dados-stats.js';
+import { evolveNext, evolveOne } from './evolucao.js';
 import { sellCreatures, sellable } from './venda.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
@@ -71,12 +72,16 @@ const roomLimit = () => cfg.sellLimit - (count.sold - autoStart.sell);
 export const roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
 export const roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());
 
-// Antes de cada caça. Sem a venda automática, só avisa.
+// Sobe de tier tudo o que já dá: consome as cópias e libera as vagas delas.
+const consumeReady = (mine) => exclusive(mine, async () => { for (let next; (next = evolveNext());) await evolveOne(next, mine); });
+
+// Antes de cada caça: primeiro consome o que evolui alguém, depois vende sobra. Com os automáticos desligados, só avisa.
 let warned = false;
 export async function ensureRoom(mine) {
+  if (auto.evolve) await consumeReady(mine);
   if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
   const free = slotsFree();
   if (free === null || free > 0) { warned = false; return; }
-  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (auto.sell ? 'Não sobrou nada que eu possa vender sem perder cópia útil. Veja o roteiro.' : 'Ligue a Venda automática.'), 'warn');
+  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (auto.sell && auto.evolve ? 'Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
   warned = true;
 }

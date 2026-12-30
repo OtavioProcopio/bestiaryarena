@@ -1,8 +1,6 @@
 // Janela Masterizar criatura.
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
-import { dropSpots } from '../historico/chances.js';
-import { copyTiers, rollable } from '../inventario/dados-stats.js';
 import { leftovers, sellCreatures } from '../inventario/venda.js';
 import { confirmAction, creatureLine, face, make, openPanel } from './base.js';
 import { cfg } from '../nucleo/config.js';
@@ -12,20 +10,17 @@ import { genesOf, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runQuick, runTask } from '../nucleo/tarefas.js';
 import { masteryList, missingText, title, upgradeTier } from '../treino/maestria.js';
-import { lockedText, masterFully, train } from '../treino/treino.js';
+import { copyCost, lockedText, masterFully, train } from '../treino/treino.js';
 
 // Onde caem as cópias que faltam e quanto deve custar, em média.
 function copyOdds(x) {
   if (!x.missing) return x.done ? '' : 'Não falta nenhuma cópia.';
   const name = RARITY_NAMES[x.rarity];
   const better = player().monsters.some((m) => m.gameId === x.m.gameId && m.id !== x.m.id && genesOf(m) > genesOf(x.m)) ? ' Você tem outra com genes melhores que esta.' : '';
-  const dice = copyTiers().length > 0;
-  const [best] = dropSpots(x.m.gameId, dice ? null : x.rarity);
-  const spare = dice ? Math.min(x.missing, rollable(x).length) : 0;
+  const { dice, spare, best, wins, stamina } = copyCost(x);
   if (spare === x.missing) return 'Os dados resolvem as cópias que faltam com as repetidas que você já tem.' + better;
-  if (!best?.open) return 'Nenhum mapa aberto dá cópias.' + lockedText(x) + better;
-  const wins = (x.missing - spare) / best.chance;
-  return (dice ? 'Com dados, qualquer uma que cair serve' + (spare ? ' e ' + spare + ' já dá(ão) para rolar' : '') + ': ' : 'Cópia ' + name + ': ') + pct(best.chance) + ' a cada vitória em ' + roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + '. Em média ' + big(Math.ceil(wins)) + ' vitórias, ' + big(Math.ceil(wins * best.room.staminaCost)) + ' de stamina.' + better;
+  if (!best) return 'Nenhum mapa aberto dá cópias.' + lockedText(x) + better;
+  return (dice ? 'Com dados, qualquer uma que cair serve' + (spare ? ' e ' + spare + ' já dá(ão) para rolar' : '') + ': ' : 'Cópia ' + name + ': ') + pct(best.chance) + ' a cada vitória em ' + roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + '. Em média ' + big(wins) + ' vitórias, ' + big(stamina) + ' de stamina.' + better;
 }
 
 export function openMastery(selected) {

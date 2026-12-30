@@ -11,6 +11,9 @@ import { api } from '../nucleo/servidor.js';
 
 const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia, só para ordenar as sugestões
 
+// Genes completos: você já investiu nela, então ela passa na frente e as cópias dela são guardadas.
+export const complete = (m) => genesOf(m) === 100;
+
 function mastery(m, inUse = inUseIds(player())) {
   const sim = engine();
   const tier = m.tier ?? 0;
@@ -29,7 +32,7 @@ function mastery(m, inUse = inUseIds(player())) {
   plan.missing = plan.need - plan.copies.length;
   plan.done = tier === 4 && !expLeft;
   plan.ready = tier < 4 && !expLeft && !plan.missing;
-  plan.effort = expLeft / 100000 + plan.missing * COPY_EFFORT[plan.rarity];
+  plan.effort = (expLeft / 100000 + plan.missing * COPY_EFFORT[plan.rarity]) * (complete(m) ? 0.3 : 1);
   return plan;
 }
 
@@ -38,10 +41,12 @@ export function masteryList() {
   const p = player();
   const inUse = inUseIds(p);
   const main = new Map();
-  const rank = (m) => (m.tier ?? 0) * 1e10 + m.exp + genesOf(m);
+  const rank = (m) => (m.tier ?? 0) * 1e10 + (complete(m) ? 1e9 : 0) + m.exp + genesOf(m);
   for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
-  return [...main.values()].map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort);
+  return [...main.values()].map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
 }
+// Quantas cópias ainda serão pedidas até o tier 4, sem contar as que já servem para o próximo.
+export function copiesToTop(plan) { let sum = -plan.copies.length; for (let t = plan.tier; t < 4; t++) sum += 5 - t; return sum; }
 export const title = (x) => speciesName(x.m) + ' nv ' + x.level + ' ★' + x.tier + ' (' + genesOf(x.m) + '%)';
 export function missingText(x) {
   if (x.done) return 'já está no máximo antes de despertar';

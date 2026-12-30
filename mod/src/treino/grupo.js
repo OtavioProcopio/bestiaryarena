@@ -5,13 +5,11 @@ import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/p
 import { percentOf, searchTeams } from '../batalha/times.js';
 import { roomStats, tally } from '../historico/batalhas.js';
 import { ensureRoom } from '../inventario/espaco.js';
-import { evolveNext, evolveOne } from '../inventario/evolucao.js';
 import { cfg } from '../nucleo/config.js';
-import { auto, estado, run } from '../nucleo/estado.js';
+import { estado, run } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
 import { gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { exclusive } from '../nucleo/tarefas.js';
 import { masteryList, missingText, planOf } from './maestria.js';
 import { XP_PER_LEVEL, xpLevels } from './treino.js';
 
@@ -58,8 +56,7 @@ export async function trainGroup(status, mine) {
     for (;;) {
       const left = cfg.masterBattles - battles;
       if (left <= 0) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido.');
-      // Sobe quem já pode antes de escolher o time: com o tier novo, volta a ganhar XP.
-      if (auto.evolve) await exclusive(mine, async () => { for (let next; (next = evolveNext());) await evolveOne(next, mine); });
+      // Também sobe de tier quem já pode, antes de escolher o time: com o tier novo, volta a ganhar XP.
       await ensureRoom(mine);
       const spot = await findGroup(status, mine);
       const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;

@@ -5,11 +5,11 @@ import { noteEvent } from '../historico/batalhas.js';
 import { copyTiers, rollable } from './dados-stats.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { MAX_SELL_EXP } from '../nucleo/constantes.js';
-import { count } from '../nucleo/estado.js';
+import { count, estado } from '../nucleo/estado.js';
 import { bestiary, genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
-import { masteryList } from '../treino/maestria.js';
+import { complete, masteryList } from '../treino/maestria.js';
 
 // onlyIds: limita a venda a essas criaturas (usado pela venda automática).
 // below: limite de genes; as sobras da maestria usam 101, porque o critério delas é outro.
@@ -86,7 +86,8 @@ export function herdNeeds() {
   for (const plan of plans) {
     if (plan.tier >= 4) continue;
     for (const c of plan.copies) keep.add(String(c.id));
-    if ((plan.tier || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
+    const wanted = plan.m.id === estado.farming || complete(plan.m);
+    if ((plan.tier || wanted || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
   }
   return { keep, mastered };
 }

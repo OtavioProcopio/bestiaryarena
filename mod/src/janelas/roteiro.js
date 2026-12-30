@@ -7,6 +7,7 @@ import { openDice } from './dados-stats.js';
 import { openGroup } from './grupo.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
+import { openMastery } from './maestria.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
@@ -88,7 +89,7 @@ export function openAwaken() {
         x.runes.length ? 'Runas: ' + x.runes.map((r) => GENE_NAMES[r.gene] + ' ' + r.need + ' (tem ' + r.have + ')').join(', ') : 'Genes completos',
         x.xp ? big(x.xp) + ' de XP até o nível 50' : 'nível 50',
         sealedFor(x.m.gameId).length ? 'você já tem selada' : 'falta uma selada'
-      ].join('. ') + '.', runes.length ? button('btn', null, 'Usar runas', () => confirmAction('Usar runas', 'As runas são gastas nesta criatura. Não dá para desfazer.', runes.map((r) => r.amount + ' runa(s) de ' + GENE_NAMES[r.gene]), 'Usar', () => { closeWindow('awaken'); runQuick('Runas', (mine) => useRunes(x.m.id, mine)).then(openAwaken); })) : null);
+      ].join('. ') + '.', runes.length ? button('btn', null, 'Usar runas', () => confirmAction('Usar runas', 'As runas são gastas nesta criatura. Não dá para desfazer.', runes.map((r) => r.amount + ' runa(s) de ' + GENE_NAMES[r.gene]), 'Usar', () => { closeWindow('awaken'); runQuick('Runas', (mine) => useRunes(x.m.id, mine)).then(openAwaken); })) : x.xp ? button('btn', null, 'Masterizar', () => openMastery(x.m.id)) : null);
       row.replaceChild(face(x.m.gameId, genesOf(x.m), x.m.shiny), row.firstChild);
       box.append(row);
     }
