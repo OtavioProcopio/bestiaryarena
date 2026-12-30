@@ -43,7 +43,7 @@ test('roteiro: criatura com 100% de genes no nível máximo manda farmar cópias
   await h.menu('Options', 'Venda automática'); await h.menu('Tools', 'Roteiro...'); const step = h.page.locator('.step', { hasText: 'Farmar Rat' });
   assert(/falta\(m\) 5 cópia\(s\) verde\(s\) para o tier 1.*100% de genes.*vitórias.*14 cópias/s.test(await step.innerText()), await step.innerText()); await step.locator('button').click(); assert.equal((await board(h)).starts, 0);
   await h.page.locator('.end button', { hasText: /^Farmar$/ }).last().click(); await h.says('juntar cópias', 20000); await h.says('Autoplay iniciado');
-  await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('cinza', 1, 8, { exp: 5, tier: 0 }), mon('lixo', 2, 7, { exp: 5, tier: 0 })] }; });
+  await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('cinza', 1, 8, { exp: 5, tier: 0 }), mon('lixo', 2, 7, { exp: 5 })] }; });
   await h.page.waitForFunction(() => game.calls.some((c) => c[0] === 'game.sellMonster'), null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).filter((c) => c[0] === 'game.sellMonster').map((c) => c[1]), ['lixo']); await h.click('STOP');
 }, { teamSeconds: 1, freeSlots: 1 });
 test('vagas: abre primeiro consumindo cópias para subir de tier, e só o resto vende', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: {}, questLog: {} } }, async (h) => {
