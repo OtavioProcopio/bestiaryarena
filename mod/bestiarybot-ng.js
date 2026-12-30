@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '0.8.0';
+  const VERSION = '0.8.1';
   const HOST_ID = 'bestiarybot-ng';
   const OWNER = 'BestiaryBot NG';
   const STORE_KEY = 'bestiarybot-ng';
@@ -1092,7 +1092,7 @@
     input[aria-invalid=true] { background: #fcc; }
     .list { width: 300px; height: 130px; overflow: auto; padding: 4px; margin-bottom: 7px; background: #fff; border: 1px solid #7f8bab; line-height: 1.45; }
     .log { background: #000; color: #c0c0c0; } .log .good { color: #5cf25c; } .log .bad { color: #ff6b5c; } .log .warn { color: #f7d74a; }
-    .teams { width: 340px; height: 210px; user-select: text; } .teams .head { font-weight: bold; margin-top: 5px; } .teams .unit { padding-left: 14px; }
+    .teams { width: 100%; min-width: 340px; height: 210px; user-select: text; } .teams .head { font-weight: bold; margin-top: 5px; } .teams .unit { padding-left: 14px; }
     .near { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 4px; border: 0; background: none; color: #000; text-align: left; } .near.on { color: #060; font-weight: bold; } .near:hover { background: #dfe5f2; }
     select.pick { max-width: 250px; }
     select { padding: 2px; background: #fff; color: #000; border: 1px solid #7f8bab; }
@@ -1193,6 +1193,7 @@
     const main = windows.main;
     const right = main.offsetLeft + main.offsetWidth + 10;
     if (right + win.offsetWidth <= innerWidth) place(win, right, main.offsetTop);
+    else if (main.offsetLeft - win.offsetWidth - 10 >= 0) place(win, main.offsetLeft - win.offsetWidth - 10, main.offsetTop);
     else place(win, main.offsetLeft + 16, main.offsetTop + main.offsetHeight + 10);
   }
 
@@ -1839,7 +1840,7 @@
     const [best] = dropSpots(x.m.gameId, x.rarity);
     if (!best?.open) return 'Nenhum mapa aberto dá cópias.' + lockedText(x) + better;
     const wins = x.missing / best.chance;
-    return 'Cópia ' + name + ': ' + pct(best.chance) + ' por vitória em ' + roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + '. Em média ' + big(Math.ceil(wins)) + ' vitórias, ' + big(Math.ceil(wins * best.room.staminaCost)) + ' de stamina.' + better;
+    return 'Cópia ' + name + ': ' + pct(best.chance) + ' a cada vitória em ' + roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + '. Em média ' + big(Math.ceil(wins)) + ' vitórias, ' + big(Math.ceil(wins * best.room.staminaCost)) + ' de stamina.' + better;
   }
 
   function openMastery(selected) {
