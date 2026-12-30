@@ -3,7 +3,7 @@ import { Halt } from '../nucleo/erros.js';
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight } from './preparo.js';
 import { TEST_TIMEOUT_MS } from './sandbox.js';
-import { bestSaved, percentOf, searchTeams } from './times.js';
+import { bestSaved, percentOf, searchTeams, settled } from './times.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { gotoRoom, openRooms, player, roomName } from '../nucleo/jogo.js';
@@ -36,14 +36,14 @@ export async function clearRooms(mine) {
       if (!room) return;
       if (battles >= cfg.clearBattles) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
       gotoRoom(room.id);
-      log('Fase ' + roomName(room.id) + ': procurando um time...');
+      log('Fase ' + roomName(room.id) + ': conferindo o time...');
       const saved = await bestSaved(room.id, mine);
-      const team = saved && percentOf(saved) >= Math.max(90, cfg.clearChance) ? saved
+      const team = saved && (settled(room.id) || percentOf(saved) >= Math.max(90, cfg.clearChance)) ? saved
         : (await searchTeams(room.id, 'seguranca', (percent) => { estado.doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine)).teams[0];
       if (percentOf(team) < cfg.clearChance) {
         stuck.set(room.id, percentOf(team));
         tooHard.add(room.id);
-        log(roomName(room.id) + ': o melhor time vence só ' + percentOf(team) + '%. Pulei, sem gastar stamina.', 'warn');
+        log(roomName(room.id) + ': o melhor time vence só ' + percentOf(team) + '%. Pulei, sem gastar stamina. Procuro de novo quando a sua conta estiver mais forte.', 'warn');
         continue;
       }
       let won = false;

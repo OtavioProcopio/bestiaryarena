@@ -2,7 +2,7 @@
 import { Halt } from '../nucleo/erros.js';
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from './preparo.js';
-import { bestSaved, percentOf, searchTeams } from './times.js';
+import { bestSaved, percentOf, searchTeams, settled } from './times.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { tally } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
@@ -11,10 +11,10 @@ import { gotoRoom, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 
 const TRIES = 6;
-const KNOWN_GOOD = 90; // o time guardado só dispensa a procura se ainda vencer pelo menos isto
+const KNOWN_GOOD = 90; // abaixo disto, só procura de novo se a conta ficou mais forte desde a última vez
 async function knownTeam(roomId, mine) {
   const saved = await bestSaved(roomId, mine);
-  if (saved && percentOf(saved) >= Math.max(KNOWN_GOOD, cfg.copyChance)) return saved;
+  if (saved && (settled(roomId) || percentOf(saved) >= Math.max(KNOWN_GOOD, cfg.copyChance))) return saved;
   return (await searchTeams(roomId, 'velocidade', () => {}, mine, { quick: true })).teams[0];
 }
 // Testa os mapas do melhor para o pior e luta no primeiro em que um time vence. max: para sem erro ao chegar neste número.

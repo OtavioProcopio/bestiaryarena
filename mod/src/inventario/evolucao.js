@@ -9,7 +9,7 @@ export const evolveWait = new Map(); // criatura -> quando tentar de novo, se os
 const diceLeftAuto = () => cfg.diceMax - (count.dice - autoStart.dice);
 
 export function evolveNext() {
-  const plans = masteryList().filter((x) => x.tier < 4 && !x.expLeft);
+  const plans = masteryList({ shinies: true }).filter((x) => x.tier < 4 && !x.expLeft);
   return plans.find((x) => x.ready) ||
     plans.find((x) => diceCloses(x, diceLeftAuto()) && !(Date.now() < evolveWait.get(x.m.id))) || null;
 }

@@ -89,7 +89,8 @@ function build(goal) {
     return { name: 'Upar criaturas', left: () => { const list = learnersNow(); return { text: list.length ? list.length + ' criaturas ainda ganham XP. Mais perto: ' + speciesName(list[0].m) + ', falta ' + shortExp(list[0].expLeft) : 'Todas no nível máximo do tier' }; }, run: trainGroup };
   }
   if (goal.id == null) return { name: 'Masterizar em fila', left: () => null, run: (status, mine) => masterFully(null, status, mine) };
-  const name = speciesName(planOf(goal.id)?.m ?? {});
+  const { m: chosen = {} } = planOf(goal.id) ?? {};
+  const name = speciesName(chosen) + (chosen.shiny ? ' shiny' : '');
   return {
     name: 'Masterizar ' + name,
     left: () => { const x = planOf(goal.id); return x && { text: 'Tier ' + x.tier + ', nível ' + x.level + ': ' + missingText(x), part: Math.min(1, x.level / 50) }; },

@@ -55,7 +55,7 @@ O bot acha um time para cada fase aberta que falta e luta. As que ele não conse
 
 Toda tela de objetivo mostra o que será ligado: poção, venda, subir tier, pergaminhos e creche. Desmarque o que não quiser, e ele lembra. No fim, tudo volta ao que estava.
 
-Limites e chances mínimas ficam em **Mais opções**:
+Limites, chances mínimas e o botão **Recalcular os times do zero** ficam em **Mais opções**. Os times calculados ficam guardados, então você só precisa do botão se quiser uma procura nova:
 
 ![Mais opções](tutorial/mais-opcoes.jpg)
 

@@ -15,6 +15,7 @@ export const complete = (m) => genesOf(m) === 100;
 
 // Repetidas desta cor que podem ser consumidas, das piores para as melhores.
 export const copiesOf = (m, rarity, inUse = inUseIds(player())) => player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
+  !(m.shiny && ((x.tier ?? 0) > (m.tier ?? 0) || x.exp > m.exp)) && // a shiny nunca consome a que está mais avançada que ela
   genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
 
 function mastery(m, inUse = inUseIds(player())) {
@@ -38,17 +39,19 @@ function mastery(m, inUse = inUseIds(player())) {
 }
 
 // A melhor criatura de cada espécie, da mais perto de evoluir para a mais longe.
-export function masteryList() {
+// shinies: junta as shiny que não são a melhor da espécie. Elas evoluem por conta própria e ficam no fim.
+export function masteryList({ shinies = false } = {}) {
   const p = player();
   const inUse = inUseIds(p);
   const main = new Map();
   const rank = (m) => (m.tier ?? 0) * 1e10 + (complete(m) ? 1e9 : 0) + m.exp + genesOf(m);
   for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
-  return [...main.values()].map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
+  const plans = (list) => list.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
+  return [...plans([...main.values()]), ...(shinies ? plans(p.monsters.filter((m) => m.shiny && main.get(m.gameId) !== m)) : [])];
 }
 // Quantas cópias ainda serão pedidas até o tier 4, sem contar as que já servem para o próximo.
 export function copiesToTop(plan) { let sum = -plan.copies.length; for (let t = plan.tier; t < 4; t++) sum += 5 - t; return sum; }
-export const title = (x) => speciesName(x.m) + ' nv ' + x.level + ' ★' + x.tier + ' (' + genesOf(x.m) + '%)';
+export const title = (x) => speciesName(x.m) + (x.m.shiny ? ' SHINY' : '') + ' nv ' + x.level + ' ★' + x.tier + ' (' + genesOf(x.m) + '%)';
 export function missingText(x) {
   if (x.done) return 'já está no máximo antes de despertar';
   if (x.ready) return 'PRONTA para o tier ' + (x.tier + 1);

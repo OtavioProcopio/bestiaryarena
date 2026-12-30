@@ -1,7 +1,7 @@
 // Inicia a batalha no mapa aberto: com o time que está nele ou com o melhor, uma vez ou em autoplay.
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight } from './preparo.js';
-import { bestSaved, percentOf, searchTeams } from './times.js';
+import { bestSaved, percentOf, searchTeams, settled } from './times.js';
 import { cfg } from '../nucleo/config.js';
 import { WAIT_MS } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
@@ -31,7 +31,7 @@ export async function startHere({ best, goal, mode }, status, mine) {
     // Mapa já calculado: confere o time guardado em um segundo. Se ele não serve mais, procura outro.
     status('Conferindo o time guardado...', 0);
     team = await bestSaved(room.id, mine);
-    if (!team || percentOf(team) < Math.max(cfg.battleChance, SAVED_GOOD)) {
+    if (!team || (percentOf(team) < Math.max(cfg.battleChance, SAVED_GOOD) && !settled(room.id))) {
       const { teams } = await searchTeams(room.id, goal, (percent) => status('Procurando o melhor time: ' + percent + '%', percent), mine);
       if (!team || (teams[0]?.vitoria ?? 0) >= team.vitoria) team = teams[0];
     }

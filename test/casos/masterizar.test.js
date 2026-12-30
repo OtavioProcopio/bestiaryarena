@@ -101,4 +101,26 @@ test('grupo: o segundo clique e a página recarregada começam pelo último trei
   await h.load(); const t0 = Date.now(); await again(); await h.says('Autoplay iniciado', 6000);
   assert(Date.now() - t0 < 6000); assert(!(await h.page.locator('.log').innerText()).includes('Testando')); await h.click('STOP');
 }, { teamSeconds: 30 });
+test('shiny: aparece mesmo com a principal da espécie já masterizada, e nunca consome a mais avançada', {}, async (h) => {
+  await useEngine(h); await herd(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('pronta', 1, 17, { exp: 50, tier: 4 }), mon('brilho', 1, 10, { exp: 30, tier: 0, shiny: true }), mon('forte', 1, 10.4, { exp: 40, tier: 0 }), ...[1, 2, 3, 4].map((n) => mon('v' + n, 1, 10.2, { exp: 5, tier: 0 }))]; });
+  await h.menu('Masterizar...'); assert.deepEqual(await h.page.locator('.near').allTextContents(), ['Rat shiny']);
+  await h.page.locator('select.pick').selectOption('brilho'); assert((await h.page.locator('.near').first().getAttribute('title')).startsWith('Rat SHINY nv 30'));
+  const path = await h.page.locator('.path div').allTextContents(); assert(/4 de 5 cópias/.test(path[0]), path[0]); assert.equal((await h.calls()).length, 0);
+});
+test('grupo: item novo, nível que sobe e boosted não descartam o time guardado', {}, async (h) => {
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 36; });
+  const again = async () => { await h.page.evaluate(() => { game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; game.ctx.board.gameStarted = false; }); await h.menu('Upar...'); await h.click('Começar'); };
+  await again(); await h.says('Autoplay iniciado', 20000); await h.click('STOP'); await h.says('PARADO'); await h.page.waitForTimeout(2500);
+  await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [...(p.equips || []), { id: 'novo', gameId: 1, tier: 2, stat: 'ad' }]; p.monsters.find((m) => m.id === 'slime').exp = 42; });
+  await h.load(); await again(); await h.says('Time guardado, sem recalcular.', 6000); await h.says('Autoplay iniciado'); await h.page.waitForTimeout(3000);
+  assert(!(await h.page.locator('.log').innerText()).includes('Testando')); await h.click('STOP');
+}, { teamSeconds: 5 });
+test('grupo: quem chega ao máximo dá a vaga para a próxima, sem procurar de novo', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 29, tier: 0 }), mon('terceira', 3, 12, { exp: 9, tier: 0 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = [];
+    setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); });
+  await h.menu('Upar...'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
+  const first = (await board(h)).allies.map((a) => a.databaseId); const grown = first.find((id) => id !== 'rato'); assert(grown, String(first)); const other = ['urso', 'terceira'].find((id) => id !== grown);
+  await h.page.evaluate((id) => { game.ctx.player.monsters.find((m) => m.id === id).exp = 30; }, grown);
+  await h.says('Time guardado, sem recalcular.', 20000); await h.page.waitForFunction((id) => game.ctx.board.boardConfig.some((b) => b.databaseId === id), other); await h.click('STOP');
+}, { teamSeconds: 2 });
 };

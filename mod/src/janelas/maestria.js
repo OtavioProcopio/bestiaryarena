@@ -34,7 +34,7 @@ const pathLine = (s) => (s.need ? 'Tier ' + s.tier + ' para ' + (s.tier + 1) + '
 
 const QUEUE = 'fila';
 export function masterForm(selected) {
-  const plans = masteryList();
+  const plans = masteryList({ shinies: true });
   if (!plans.length) throw new Halt('Nenhuma criatura para masterizar.');
   const row = make('label', 'row', 'Qual');
   const pick = make('select', 'pick');
@@ -100,11 +100,12 @@ export function masterForm(selected) {
   }
   pick.addEventListener('change', show);
   // As que estão mais perto de evoluir, a um toque.
-  for (const x of plans.slice(0, 4)) {
+  const shinies = plans.filter((x) => x.m.shiny && !plans.slice(0, 4).includes(x)).slice(0, 2); // shiny sempre à mão
+  for (const x of [...plans.slice(0, 4), ...shinies]) {
     const b = make('button', 'near', null, () => { pick.value = x.m.id; show(); });
     b.dataset.id = x.m.id;
     b.title = title(x) + ': ' + missingText(x);
-    b.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), speciesName(x.m));
+    b.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), speciesName(x.m) + (x.m.shiny ? ' shiny' : ''));
     near.append(b);
   }
   one.append(hero, meter, path);

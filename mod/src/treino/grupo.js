@@ -3,7 +3,7 @@ import { Halt } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember, setupsOf, world } from '../batalha/memoria.js';
-import { percentOf, searchTeams } from '../batalha/times.js';
+import { percentOf, rateTeam, searchTeams } from '../batalha/times.js';
 import { roomStats, tally } from '../historico/batalhas.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
@@ -17,7 +17,7 @@ import { XP_PER_LEVEL, xpLevels } from './treino.js';
 
 // Cada criatura do time ganha a XP cheia da batalha, e quem já está no nível máximo do tier não ganha nada.
 // Então rende mais o time que ainda vence levando o máximo de criaturas que precisam de XP.
-export const learnersNow = () => masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).sort((a, b) => a.expLeft - b.expLeft);
+export const learnersNow = () => masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id)).sort((a, b) => a.expLeft - b.expLeft);
 
 const FIRST = 10; // quantas disputam as vagas de cada vez, para o time não ficar pulando entre todas
 
@@ -32,22 +32,40 @@ export function groupOrder() {
   }).sort((a, b) => Number(b.ready) - Number(a.ready) || a.at - b.at || a.x.expLeft - b.x.expLeft);
 }
 
-// O que valia na última conta: quem precisa de XP (com tier e nível de 5 em 5), itens e mapas.
-const signNow = () => world() + '|' + learnersNow().map((x) => x.m.id + ':' + x.tier + ':' + Math.floor(x.level / 5)).sort().join();
+const DAY = 86400000;
+const TRY_FIRST = 8; // quantas da fila provar em cada vaga que abriu
 
-// O último treino, se o time ainda vence. fresh: nada mudou desde a conta, então nem precisa refazer.
+// Quem chegou ao máximo dá a vaga para a próxima da fila, no mesmo mapa, casa e item, sem procurar tudo de novo.
+async function fillGaps(room, team, needy, mine) {
+  let best = team;
+  for (const [i, { m }] of team.pecas.entries()) {
+    if (needy.has(m.id)) continue;
+    const others = new Set(best.pecas.filter((_, j) => j !== i).map((x) => x.m.gameId));
+    const line = groupOrder().map((g) => g.x.m).filter((x) => !others.has(x.gameId)).slice(0, TRY_FIRST);
+    for (const next of line) {
+      const rated = await rateTeam(room.id, best.pecas.map((x, j) => (j === i ? { ...x, m: next } : x)), mine);
+      if (percentOf(rated) >= cfg.masterChance) { best = rated; break; }
+    }
+  }
+  return best;
+}
+
+// O último treino, se o time ainda vence. fresh: a conta ainda vale, então nem precisa refazer.
 async function lastGroup(mine) {
   const old = await recall('grupo', cfg.masterChance, mine);
   if (!old) return null;
   const needy = new Set(learnersNow().map((x) => x.m.id));
-  const ids = old.team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
+  const team = await fillGaps(old.room, old.team, needy, mine);
+  const { since = 0, count = 1 } = old.info;
+  if (team !== old.team) remember('grupo', old.room.id, team, old.sign, old.info);
+  const ids = team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
   if (!ids.length) return null;
   const seen = roomStats().get(old.room.id);
-  return { room: old.room, team: old.team, ids, count: ids.length, seen: !!seen?.wins, xp: seen?.wins ? seen.xpWon / seen.wins : xpLevels(old.room.id) * XP_PER_LEVEL, fresh: old.sign === signNow() };
+  return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen?.wins, xp: seen?.wins ? seen.xpWon / seen.wins : xpLevels(old.room.id) * XP_PER_LEVEL, fresh: old.sign === world() && ids.length >= Math.min(count, needy.size) && Date.now() - since < DAY };
 }
 async function findGroup(status, mine, before) {
   const best = await pickGroup(status, mine, before);
-  remember('grupo', best.room.id, best.team, signNow());
+  remember('grupo', best.room.id, best.team, world(), { since: Date.now(), count: best.count });
   return { ...best, fresh: true };
 }
 async function pickGroup(status, mine, before) {
@@ -140,7 +158,7 @@ export async function trainGroup(status, mine, enough = () => false) {
         gotoRoom(spot.room.id);
         placeTeam(spot.team, 'autoplay');
         const names = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + ' ' + c.nivel).join(', ');
-        log('Treino em grupo em ' + roomName(spot.room.id) + ' (vence ' + percentOf(spot.team) + '%): ' + spot.count + ' ganhando ~' + big(spot.xp) + ' de XP cada: ' + names + '.', 'good');
+        log((spot.known ? 'Time guardado, sem recalcular. ' : '') + 'Treino em grupo em ' + roomName(spot.room.id) + ' (vence ' + percentOf(spot.team) + '%): ' + spot.count + ' ganhando ~' + big(spot.xp) + ' de XP cada: ' + names + '.', 'good');
         status('Treinando ' + spot.count + ' em ' + roomName(spot.room.id) + '. STOP pausa.');
         estado.doing = 'treino em grupo em ' + roomName(spot.room.id);
         await readyToFight(spot.room.id, spot.team, mine);

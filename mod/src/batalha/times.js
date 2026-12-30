@@ -19,7 +19,20 @@ export const loadTeams = () => { try { return JSON.parse(localStorage.getItem(TE
 const MAPS_KEY = STORE_KEY + '-mapas';
 export const loadMaps = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)) || {}; } catch (_) { return {}; } };
 export function noteMap(roomId, info) {
-  try { localStorage.setItem(MAPS_KEY, JSON.stringify({ ...loadMaps(), [roomId]: { ...info, em: Date.now() } })); } catch (_) { /* sem espaço: só não lembra */ }
+  const all = loadMaps();
+  try { localStorage.setItem(MAPS_KEY, JSON.stringify({ ...all, [roomId]: { p: all[roomId]?.p, ...info, em: Date.now() } })); } catch (_) { /* sem espaço: só não lembra */ }
+}
+// Força da conta em um número: níveis das 15 melhores e tiers dos 15 melhores itens. Só cresce quando algo melhora de verdade.
+const STRONGER = 15; // quanto precisa crescer para valer procurar outro time num mapa já calculado
+function power() {
+  const { monsters, equips } = player();
+  const top = (list) => list.filter(Number.isFinite).sort((a, b) => b - a).slice(0, 15).reduce((a, b) => a + b, 0);
+  return top(monsters.map((m) => globalThis.state.utils.expToCurrentLevel(m.exp))) + 3 * top((equips || []).map((e) => e.tier || 0));
+}
+// O time deste mapa já foi procurado com a conta deste tamanho? Então o guardado é o que há de melhor.
+export const settled = (roomId) => { const p = loadMaps()[roomId]?.p; return Number.isFinite(p) && power() - p < STRONGER; };
+export function forgetMaps() {
+  try { localStorage.setItem(MAPS_KEY, JSON.stringify(Object.fromEntries(Object.entries(loadMaps()).map(([id, x]) => [id, { ...x, p: undefined }])))); } catch (_) { /* sem espaço */ }
 }
 export const FINAL_SEEDS = 20;
 export const randomSeed = () => Math.floor(Math.random() * 2147483647);
@@ -81,7 +94,8 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
     const name = speciesName(m).replace('Barrel ', '');
     if (!strongest.has(name) || power(m) > power(strongest.get(name))) strongest.set(name, m);
   }
-  if (learners) for (const m of p.monsters) if (learners.has(m.id) && !inDaycare.has(String(m.id))) strongest.set(speciesName(m).replace('Barrel ', ''), m);
+  // Entre duas da mesma espécie que precisam de XP (a principal e uma shiny), vale a primeira da ordem recebida.
+  if (learners) for (const m of [...learners.keys()].reverse().map((id) => p.monsters.find((x) => x.id === id))) if (m && !inDaycare.has(String(m.id))) strongest.set(speciesName(m).replace('Barrel ', ''), m);
   if (must) strongest.set(speciesName(must).replace('Barrel ', ''), must);
   const creatures = [...strongest.values()];
   const students = learners ? creatures.filter((m) => learners.has(m.id)) : [];
@@ -177,7 +191,7 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   if (!must && !learners && !deck && teams.length) {
     const v = percentOf(teams[0]);
     const before = loadMaps()[roomId];
-    noteMap(roomId, { v, t: teams[0].ticks, ...(v < cfg.clearChance && before?.falta && { falta: before.falta }) });
+    noteMap(roomId, { v, p: power(), t: teams[0].ticks, ...(v < cfg.clearChance && before?.falta && { falta: before.falta }) });
   }
   return { fights, maxRank: 2 * place.maxTeam - 1, teams };
 }

@@ -79,12 +79,13 @@ export function herdNeeds() {
   const room = bestiary();
   const roomy = !room || room.size - room.have > 5;
   let plans;
-  try { plans = masteryList(); } catch (_) { // sem o motor do jogo: guarda tudo que tem cor útil
+  try { plans = masteryList({ shinies: true }); } catch (_) { // sem o motor do jogo: guarda tudo que tem cor útil
     for (const m of player().monsters) if (!mastered.has(m.gameId) && genesOf(m) >= 50) keep.add(String(m.id));
     return { keep, mastered };
   }
   for (const plan of plans) {
     if (plan.tier >= 4) continue;
+    mastered.delete(plan.m.gameId); // ainda há uma shiny da espécie para subir
     for (const c of plan.copies) keep.add(String(c.id));
     const wanted = plan.m.id === estado.farming || complete(plan.m);
     if ((plan.tier || wanted || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));

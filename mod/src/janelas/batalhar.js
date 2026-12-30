@@ -1,5 +1,5 @@
 // "Batalhar para...": uma tela por objetivo, com pouca coisa para escolher e o resto em "Mais opções".
-import { lastRoom } from '../batalha/memoria.js';
+import { forgetAll, lastRoom } from '../batalha/memoria.js';
 import { pendingRooms } from '../batalha/fases.js';
 import { button, closeWindow, creatureLine, make, openPanel, tabs } from './base.js';
 import { openSettings } from './configuracoes.js';
@@ -135,7 +135,8 @@ export function openGoal(kind, choice) {
     }
     const more = make('details', 'more');
     const sum = make('summary', '', 'Mais opções');
-    more.append(sum, ...(form.more ?? []), ...MORE[kind].map(field), button('btn', 'upgrades', 'Todas as configurações', () => openSettings(SETTINGS[kind])));
+    more.append(sum, ...(form.more ?? []), ...MORE[kind].map(field),
+      button('btn', 'refresh', 'Recalcular os times do zero', () => { forgetAll(); log('Esqueci os times e mapas calculados. O próximo Começar procura tudo de novo.', 'warn'); }), button('btn', 'upgrades', 'Todas as configurações', () => openSettings(SETTINGS[kind])));
     const end = make('div', 'end stick');
     end.append(button('btn go wide', 'fight', 'Começar', () => { const goal = form.goal(); if (!goal) return; closeWindow('goal'); begin(goal); }));
     body.append(...form.nodes, make('p', 'label', 'Ligo sozinho e volto ao normal no fim'), chips, more, end);

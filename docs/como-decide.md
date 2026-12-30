@@ -6,7 +6,8 @@
 - **Farmar:** ordena os mapas pelo que rende mais por stamina e luta no primeiro em que um time vence. Gold e poeira são estimativas, que melhoram com o seu histórico.
 - **Farmar poções:** as batalhas devolvem poção na proporção da stamina gasta, igual em qualquer mapa. Por isso ele prioriza as recompensas: task de caça, nível, concha e quests, e treina entre uma task e outra.
 - **Zerar mapas:** pula as fases em que o time vence menos de 60% na simulação e tenta até 3 vezes. Raids e mapas de vários andares ficam de fora.
-- **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora; se algo mudou, a conta é refeita com a batalha rodando.
+- **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora, sem procurar de novo. A conta só é refeita ao abrir um mapa, quando o time guardado para de vencer, uma vez por dia no Upar (com a batalha rodando) ou no botão **Recalcular os times do zero**, em Mais opções.
+- **Shiny:** aparece em Masterizar e Upar mesmo quando você tem outra mais avançada da mesma espécie. Nunca é usada como cópia e nunca consome a que está mais avançada.
 - **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, espremer amarelas sem uso e vender o que menos serve de cópia. A melhor de cada espécie nunca sai.
 - **Roteiro:** olha a conta inteira (recompensas, quests, vagas, tiers, runas, itens, loja) e lista o que mais vale a pena, em ordem. Nunca usa Beast Coins nem desperta criaturas sozinho.
 

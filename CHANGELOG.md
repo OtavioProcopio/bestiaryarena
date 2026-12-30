@@ -1,5 +1,12 @@
 # Versões
 
+## 0.21.3
+- Masterizar e Upar mostram também as criaturas shiny quando você tem outra mais avançada da mesma espécie. As cópias da espécie ficam guardadas enquanto a shiny não chegar ao tier 4.
+- Times calculados ficam guardados de verdade. Antes, um item que caía, um nível que subia ou o boosted do dia jogavam a conta fora. Agora só se procura de novo ao abrir um mapa, ou quando o time guardado para de vencer.
+- Upar: quem chega ao nível máximo dá a vaga para a próxima da fila, sem procurar mapa e time de novo. Uma vez por dia a conta é refeita com a batalha rodando.
+- Farmar, Zerar mapas e Iniciar batalha não procuram de novo num mapa já calculado até a conta ficar mais forte.
+- Mais opções: botão Recalcular os times do zero.
+
 ## 0.21.2
 - Instalação pelo Tampermonkey também no computador. As atualizações agora vêm da branch padrão do repositório; quem já instalou recebe a mudança sozinho.
 - Entrou a base de dados do jogo extraída da wiki, em `dados/`.

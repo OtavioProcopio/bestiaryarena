@@ -39,8 +39,15 @@ function worth(m, plan, mastered) {
 // A melhor de cada espécie, as de time, equipadas, trancadas, shiny, treinadas e com genes protegidos nunca entram.
 export function roomPlan() {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
-  const plans = new Map(masteryList().map((p) => [p.m.gameId, p]));
-  return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && plans.get(m.gameId)?.m.id !== m.id)
+  const plans = new Map();
+  const main = new Set();
+  for (const x of masteryList({ shinies: true })) {
+    main.add(x.m.id);
+    // As cópias servem à principal da espécie; à shiny, quando é ela que está sendo treinada ou a única que falta.
+    if (!plans.has(x.m.gameId) || x.m.id === estado.farming) plans.set(x.m.gameId, x);
+    if (x.tier < 4) mastered.delete(x.m.gameId);
+  }
+  return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id))
     .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
     .filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
 }

@@ -35,15 +35,16 @@ function trainingRooms(plan) {
   return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
 }
 
-// A conta vale enquanto a meta, os itens e os mapas forem os mesmos.
+// A conta vale enquanto a meta e os mapas abertos forem os mesmos.
 const keyOf = (plan) => 'criatura:' + plan.m.id + (plan.expLeft ? ':xp' : ':copias');
-const signOf = (plan) => world() + '/' + plan.tier + '/' + copyTiers().length;
+const signOf = (plan) => world() + '/' + plan.tier + '/' + (copyTiers().length > 0);
 async function lastTraining(plan, mine) {
   const forExp = plan.expLeft > 0;
   if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
   const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
   if (!old || old.sign !== signOf(plan) || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
-  const needy = new Set(masteryList().filter((x) => x.expLeft).map((x) => x.m.id));
+  const needy = new Set(masteryList({ shinies: true }).filter((x) => x.expLeft).map((x) => x.m.id));
+  log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(old.room.id) + ', sem recalcular.');
   return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
 }
 async function pickTraining(plan, status, mine) {
@@ -62,7 +63,7 @@ async function findTraining(plan, status, mine) {
   if (!forExp && bestiary()?.full) throw new Stuck('Bestiário cheio: as cópias de ' + name + ' se perderiam. Venda as sobras antes.');
   if (!rooms.length) throw new Stuck('Nenhum mapa aberto dá ' + name + '.' + lockedText(plan));
   // As outras vagas do time vão para quem ainda precisa de XP. Quem já tem as cópias vale mais: evolui e libera as vagas delas.
-  const learners = new Map(masteryList().filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
+  const learners = new Map(masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
   let closest = null;
   for (const [i, { room, same }] of rooms.entries()) {
     estado.doing = 'treino: testando ' + roomName(room.id);
@@ -113,7 +114,7 @@ export async function masterFully(id, status, mine) {
 }
 // Quem já está pronta sobe na hora; depois vale a ordem do ranking, e no fim as que não estão nele.
 function nextInLine(skipped) {
-  const list = masteryList().filter((x) => !skipped.has(x.m.id));
+  const list = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
   return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
 }
 async function masterLoop(id, status, mine) {
