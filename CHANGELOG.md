@@ -1,5 +1,11 @@
 # Versões
 
+## 0.14.0
+- Janela Meus mapas: a chance de vitória em cada mapa aberto, guardada entre sessões, e um botão para calcular os que faltam.
+- O que falta: nos mapas em que você não vence, o bot simula níveis, tiers, itens e criaturas novas, e mostra só o que muda o resultado. O roteiro também avisa dos mapas travados.
+- Iniciar batalha usa na hora o time guardado do mapa se ele ainda vencer 90% ou mais.
+- A procura mede o dano somado, então um chefe que se cura no meio da luta não parece mais intocado.
+
 ## 0.13.2
 - O roteiro não sugere mais pedra do saber para criatura que está na creche, que o jogo recusa. Se ela estiver lutando, o bot avisa em vez de tentar.
 

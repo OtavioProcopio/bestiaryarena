@@ -111,6 +111,8 @@ Subir tier, juntar itens, rodar dados, vender e usar pergaminhos funcionam na ho
 
 **Main > Dados** guarda cada batalha que terminar com o bot aberto: XP e gold por stamina de cada mapa, genes que caíram contra o esperado, melhores drops e histórico. Fica só no seu navegador (últimas 2.000 batalhas) e dá para exportar em CSV. O treino usa esses números para escolher o mapa.
 
+**Map > Meus mapas** guarda a chance de vitória em cada mapa aberto. **O que falta** simula níveis, tiers, itens e criaturas novas nos mapas em que você não vence. É uma busca curta: não achar time não prova que o mapa é impossível.
+
 **Tools > Caça a shiny** usa pergaminhos Exceptional (amarelos) até sair um: 1 em 100 cada. É o único tipo em que o jogo mostra chance de shiny, então vale juntar os outros. Em batalha é 1 em 100 mil drops, e em raid 1 em 10 mil. Fontes: descrição do item e código do jogo, e [wiki](https://bestiaryarena.wiki.gg/wiki/Shiny).
 
 ## Teste no sandbox
