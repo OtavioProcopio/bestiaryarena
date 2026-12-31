@@ -1,5 +1,6 @@
 // Janela de configurações.
 import { setAuto } from '../automaticos.js';
+import { forgetAll } from '../batalha/memoria.js';
 import { beside, button, closeWindow, ico, make, openWindow } from './base.js';
 import { CHOICES, FIELDS, cfg, saveConfig } from '../nucleo/config.js';
 import { AUTO_NAMES, YES_NO } from '../nucleo/constantes.js';
@@ -8,21 +9,22 @@ import { log } from '../nucleo/registro.js';
 
 // Uma janela só para tudo: cada parte do bot é uma aba. Nada muda antes de Salvar.
 const SECTIONS = [
+  ['allow', 'yes', 'O bot pode', 'O que ele pode fazer sozinho com as suas coisas. Dados não entram aqui: só saem no passo de masterizar em que você escolher usar.'],
+  ['account', 'quest', 'Plano', 'Vale para o plano inteiro.'],
   ['potion', 'stamina3', 'Poções', 'Usa primeiro as menores.', null, 'potion'],
   ['fuse', 'summonscroll3', 'Juntar pergaminhos', 'Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).', null, 'fuse'],
   ['scroll', 'summonscroll1', 'Usar pergaminhos', 'Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.', ['scrollWanted', 'Parar se sair'], 'open'],
   ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e guarda as cópias úteis.', ['sellNever', 'Nunca vender'], 'sell'],
   ['battle', 'autoplay', 'Batalha', null],
-  ['clear', 'map', 'Zerar fases', null],
-  ['account', 'up', 'Evoluir a conta', 'As recompensas e a task vêm primeiro; depois XP, mapas por zerar, cópias e, por fim, a porcentagem dos mapas.'],
-  ['master', 'star-tier-4', 'Masterizar', 'A evolução automática sobe o tier de quem já está no nível máximo, mesmo com batalha rodando. Só usa dados nas funções em que você liberar, em Bot > O que não pode. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.', null, 'evolve'],
+  ['clear', 'map', 'Zerar e subir mapas', null],
+  ['master', 'star-tier-4', 'Masterizar', 'A evolução automática sobe o tier de quem já está no nível máximo, mesmo com batalha rodando. Nunca usa dados sozinha. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.', null, 'evolve'],
   ['dice', 'mini-dicemanipulator', 'Dados', 'Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal.'],
   ['care', 'daycare', 'Creche', 'Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.', null, 'care'],
   ['shiny', 'shiny-star', 'Caça a shiny', 'Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro.'],
   ['team', 'autosetup', 'Melhor time', 'Mais tempo acha times melhores.']
 ];
 
-export function openSettings(first = 'potion') {
+export function openSettings(first = 'allow') {
   closeWindow('settings');
   const win = openWindow('settings', 'Configurações');
   const area = make('div', 'opts');
@@ -71,6 +73,7 @@ export function openSettings(first = 'potion') {
       section.append(row);
       texts.push({ name: textField[0], text });
     }
+    if (key === 'team') section.append(button('btn', 'autosetup', 'Esquecer os times calculados', () => { forgetAll(); log('Esqueci os times guardados. Na próxima vez, procuro tudo de novo.'); }));
     const tab = button('', icon, name, () => show(key));
     nav.append(tab);
     area.append(section);

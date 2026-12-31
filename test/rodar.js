@@ -26,27 +26,27 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
       await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
       await page.goto('https://jogo.exemplo/');
       await page.evaluate(fakeGame, opts);
-      // Os objetivos ligam automáticos sozinhos. Aqui só ligam nos testes que tratam disso (goalHelps: 1).
-      await page.evaluate((c) => localStorage.setItem('bestiarybot-ng', JSON.stringify(c)), { goalHelps: 0, ...cfg });
+      // Registro aberto, para os testes lerem, e plano vazio: quem testa o plano monta o seu (ajuda/cenarios.js, plano).
+      await page.evaluate((c) => {
+        localStorage.setItem('bestiarybot-ng', JSON.stringify(c));
+        localStorage.setItem('bestiarybot-ng-plano', JSON.stringify({ steps: [], gone: [], made: true }));
+      }, { logOpen: 1, planRefill: 0, ...cfg });
       // Mesma forma de execução usada pelo SuperMod Loader: new Function + with(context).
       const load = () => page.evaluate((src) => { new Function('context', 'with (context) {\n' + src + '\n}\nreturn context.exports;')({ exports: {} }); }, source);
       await load();
       const h = {
-        page, load,
-        click: (t) => page.locator('button.btn', { hasText: new RegExp('^' + t + '$') }).click(),
-        // Abre o item, em qualquer menu.
+        page, load, cfg: cfg ?? {},
+        click: (t) => page.locator('button.btn:visible', { hasText: new RegExp('^' + t + '$') }).last().click(),
+        // Abre o item do menu ⋯.
         menu: async (item) => {
-          for (const m of await page.locator('.menu > button').all()) {
-            await (await page.locator('.drop').count() ? m.hover() : m.click()); // com um aberto, passar o mouse já troca
-            const entry = page.locator('.drop button').filter({ has: page.getByText(item, { exact: true }) });
-            if (await entry.count()) return entry.click();
-          }
-          throw new Error('Não achei no menu: ' + item);
+          if (!(await page.locator('.drop').count())) await page.locator('.dots').click();
+          await page.locator('.drop button').filter({ has: page.getByText(item, { exact: true }) }).click();
         },
-        auto: async (key) => { await h.menu('Automáticos...'); await page.locator('.toggle[data-auto=' + key + ']').click(); await page.getByRole('dialog', { name: 'Automáticos' }).getByRole('button', { name: 'Fechar' }).click(); },
+        tab: (name) => page.locator('.tab', { hasText: name }).click(),
+        auto: async (key) => { await h.menu('Automáticos'); await page.locator('.toggle[data-auto=' + key + ']').click(); await page.getByRole('dialog', { name: 'Automáticos' }).getByRole('button', { name: 'Fechar' }).click(); },
         // Como era o Iniciar antigo: o time que está no mapa, no modo em que o jogo já está.
         fight: async () => {
-          await h.menu('Iniciar batalha...');
+          await h.menu('Iniciar batalha');
           if (!(await page.locator('.cards').count())) return;
           await page.locator('input[name=startTeam][value="0"]').check({ force: true });
           await page.locator('input[name=startMode][value="' + Number(await page.evaluate(() => game.ctx.board.mode === 'autoplay')) + '"]').check({ force: true });

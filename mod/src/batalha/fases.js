@@ -36,16 +36,19 @@ async function fightOnce(roomId, team, mine) {
   return run.last === 'victory';
 }
 
-export async function clearRooms(mine) {
+// enough: quem chamou diz a hora de parar; sem ele, vale o limite das configurações.
+export async function clearRooms(mine, enough = null) {
   const stuck = new Map(); // fases em que nenhum time serve por enquanto
   let battles = 0;
   let cleared = 0;
+  const limit = enough ? Infinity : cfg.clearBattles;
   try {
     for (;;) {
       checkEpoch(mine);
+      if (enough?.()) return;
       const room = pendingRooms().find((x) => !stuck.has(x.id));
       if (!room) return;
-      if (battles >= cfg.clearBattles) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
+      if (battles >= limit) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
       gotoRoom(room.id);
       log('Fase ' + roomName(room.id) + ': conferindo o time...');
       const saved = await bestSaved(room.id, mine);
@@ -58,8 +61,8 @@ export async function clearRooms(mine) {
         continue;
       }
       let won = false;
-      for (let n = 1; n <= cfg.clearTries && !won; n++) {
-        if (battles >= cfg.clearBattles) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
+      for (let n = 1; n <= cfg.clearTries && !won && !enough?.(); n++) {
+        if (battles >= limit) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
         await ensureStamina(room.staminaCost, mine);
         gotoRoom(room.id);
         placeTeam(team, 'manual');
@@ -68,6 +71,7 @@ export async function clearRooms(mine) {
         estado.doing = 'fase ' + roomName(room.id) + ': lutando';
         won = await fightOnce(room.id, team, mine);
       }
+      if (!won && enough?.()) return;
       if (won && !(await waitFor(() => player().rooms?.[room.id], 10000, mine))) throw new Halt('Venci, mas o jogo não registrou a fase. Recarregue a página.');
       if (won) { cleared++; tooHard.delete(room.id); log('FASE ZERADA: ' + roomName(room.id) + '!', 'good'); } else stuck.set(room.id, percentOf(team));
     }

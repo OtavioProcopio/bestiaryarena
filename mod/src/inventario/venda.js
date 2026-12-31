@@ -1,6 +1,5 @@
 // O que pode ser vendido, o que tem de ficar, e a venda.
 import { Halt } from '../nucleo/erros.js';
-import { engine } from '../batalha/motor.js';
 import { act } from '../historico/batalhas.js';
 import { openSpecies } from '../historico/chances.js';
 import { copyTiers, rollable } from './dados-stats.js';
@@ -97,13 +96,4 @@ export function herdNeeds() {
     if ((plan.tier || wanted || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
   }
   return { keep, mastered };
-}
-
-// Repetidas que a criatura principal nunca mais vai poder consumir: raridade abaixo da que ela pede agora.
-// Uma com genes melhores que a principal nunca entra.
-export function leftovers(plan) {
-  const sim = engine();
-  const ids = new Set(player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && genesOf(x) !== null &&
-    genesOf(x) <= genesOf(plan.m) && (plan.tier >= 4 || sim.rarity(genesOf(x)) < plan.rarity)).map((x) => String(x.id)));
-  return sellable(ids, 101);
 }

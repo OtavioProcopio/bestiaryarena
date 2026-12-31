@@ -5,7 +5,7 @@ import { cfg } from '../nucleo/config.js';
 import { DICE_NAMES, GENE_NAMES, GENES, MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
 import { applyInventory, genesOf, inUseIds, player, rarityOf, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
-import { can, modeNow } from '../nucleo/regras.js';
+import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { planOf } from '../treino/maestria.js';
@@ -101,14 +101,15 @@ export function diceFits(plan, max) {
 // Vale rolar agora: além de caber, as repetidas guardadas já bastam para fechar o tier.
 export const diceCloses = (plan, max) => rollable(plan).length >= plan.missing && diceFits(plan, max);
 const tiersUpTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
-// A escolha de Masterizar serve de base para as contas; nas outras funções, também conta quem liberou os dados.
-const diceOn = () => !!cfg.diceCopies || (modeNow() !== 'masterizar' && can('dice'));
-export const copyTiers = () => (diceOn() && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock('diceManipulator' + t)) : []);
+// Dados só contam quando o passo do plano manda usar. even: você pediu na janela, clicando.
+const diceOn = (even) => even || estado.dice;
+export const copyTiers = (even = false) => (diceOn(even) && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock('diceManipulator' + t)) : []);
 
 // Repetidas que podem ser roladas: nunca a principal nem as protegidas, e nunca uma que já tem a raridade certa
 // para este tier ou para os próximos.
-export function rollable(plan) {
-  if (plan.tier >= 4 || !diceOn()) return [];
+// even: conta mesmo sem os dados ligados agora: a venda guarda as que um passo com dados vai rolar, e a janela Rodar stats é você quem manda.
+export function rollable(plan, even = false) {
+  if (plan.tier >= 4 || !diceOn(even)) return [];
   const inUse = inUseIds(player());
   const free = player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && canRoll(x) && !x.equipId && !((x.tier ?? 0) > 0) &&
     genesOf(x) < cfg.protectGenes && genesOf(x) <= genesOf(plan.m) && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)));
@@ -123,17 +124,18 @@ export const bodiesMissing = (plan) => Math.max(0, plan.missing - (copyTiers().l
 // Rola as repetidas até terem a raridade que a principal pede agora. Devolve quantos dados gastou.
 // onRoll recebe cada dado, e onCopy cada cópia terminada: { m, from, to, used, how: 'pronta' | 'guardada' | 'faltou' }.
 export async function rollCopies(id, max, mine, { onRoll, onCopy } = {}) {
-  const free = () => mine?.byHand || can('dice'); // você pode proibir no meio
+  const byHand = !!mine?.byHand;
+  const free = () => byHand || can('dice'); // você pode mudar o passo no meio
   let used = 0;
   let made = 0;
   try {
     for (;;) {
       const plan = planOf(id);
-      const target = plan?.missing ? rollable(plan)[0] : null;
-      if (!target || !copyTiers().length || used >= max || !free()) return used;
+      const target = plan?.missing ? rollable(plan, byHand)[0] : null;
+      if (!target || !copyTiers(byHand).length || used >= max || !free()) return used;
       const from = genesOf(target);
       if (!estado.busy) estado.doing = 'dados: ' + speciesName(target) + ' até ficar ' + RARITY_NAMES[plan.rarity];
-      const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => free() && rollable(planOf(id)).some((x) => x.id === m.id) });
+      const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(byHand), max - used, mine, { onRoll, quiet: true, allowed: (m) => free() && rollable(planOf(id), byHand).some((x) => x.id === m.id) });
       used += r.used;
       const now = () => player().monsters.find((x) => x.id === target.id) ?? target;
       onCopy?.({ m: player().monsters.find((x) => x.id === target.id) ?? target, from, to: r.genes, used: r.used, how: r.kept ? 'guardada' : r.done ? 'pronta' : 'faltou' });

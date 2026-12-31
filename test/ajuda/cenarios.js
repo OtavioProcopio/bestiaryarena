@@ -21,7 +21,7 @@ async function useRealistic(h, withMap) {
 const boardNow = (h) => h.page.evaluate(() => ({ igual: JSON.stringify([game.ctx.board.mode, game.ctx.board.boardConfig]) === game.antes, fighting: game.ctx.board.gameStarted, stamina: game.stamina, starts: game.starts, modes: game.modes || [], calls: game.calls.length }));
 
 async function calcAndTry(h) {
-  await useRealistic(h, true); await h.menu('Melhor time...'); assert(await h.page.locator('button.try').first().isDisabled());
+  await useRealistic(h, true); await h.menu('Melhor time'); assert(await h.page.locator('button.try').first().isDisabled());
   await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor(); await h.click('Testar no sandbox');
 }
 
@@ -65,10 +65,20 @@ const herd = (h, extra) => h.page.evaluate((extra) => {
 
 const DICE = { stamina1: 0, diceManipulator1: 900, diceManipulator2: 0, diceManipulator3: 0, diceManipulator4: 0, diceManipulator5: 5 };
 
-// Tela Farmar, já no tipo pedido.
-const GROUP = { criatura: 'Criatura', selada: 'Criatura', item: 'Item', gold: 'Recurso', poeira: 'Recurso', pocoes: 'Recurso', task: 'Do dia', boosted: 'Do dia' };
-async function farm(h, kind) {
-  await h.page.locator('.tabs button', { hasText: GROUP[kind] }).click();
-  if (kind !== 'item') await h.page.locator('select[name=farmKind]').selectOption(kind);
+// Põe estes passos no plano e liga o mod de novo, como quem voltou à página. Depois é só clicar em Começar.
+// Os automáticos que o plano liga sozinho só entram com helps: true, para o teste não medir duas coisas.
+const HELPS = { allowSell: 0, allowEvolve: 0, allowPotion: 0, allowFuse: 0, allowOpen: 0, allowCare: 0 };
+async function plano(h, steps, { helps = false, start = true } = {}) {
+  await h.page.evaluate(({ steps, set }) => {
+    localStorage.setItem('bestiarybot-ng-plano', JSON.stringify({ steps: steps.map((s, i) => ({ id: 'x' + i, who: [], ...s })), gone: [], made: true }));
+    localStorage.setItem('bestiarybot-ng', JSON.stringify({ ...JSON.parse(localStorage.getItem('bestiarybot-ng')), ...set }));
+  }, { steps, set: { ...(!helps && HELPS), ...h.cfg } });
+  await h.load();
+  if (start) await h.click('Começar');
 }
-module.exports = { farm, realistic, useRealistic, boardNow, calcAndTry, useEngine, board, herd, DICE };
+const master = (id, x) => ({ do: 'masterizar', who: [id], ...x });
+const up = (who, x) => ({ do: 'upar', who: [].concat(who), ...x });
+// Depois que o autoplay para, o jogo volta sozinho ao estado inicial.
+const idle = (h) => h.page.evaluate(() => { setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); });
+const steps = (h) => h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng-plano')).steps);
+module.exports = { plano, master, up, idle, steps, realistic, useRealistic, boardNow, calcAndTry, useEngine, board, herd, DICE };

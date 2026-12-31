@@ -9,6 +9,7 @@ import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { gotoRoom, inDaycareNow, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
+import { battleCap } from '../nucleo/tarefas.js';
 
 const TRIES = 6;
 const KNOWN_GOOD = 90; // abaixo disto, só procura de novo se a conta ficou mais forte desde a última vez
@@ -53,7 +54,7 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
       team = next;
       log('Time novo em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good');
     }
-    if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido (' + what + ').');
+    if (battles >= battleCap()) throw new Halt('Limite de ' + battleCap() + ' batalhas atingido (' + what + ').');
     await ensureStamina(room.staminaCost, mine, true);
     gotoRoom(room.id, floor);
     placeTeam(team, 'autoplay', floor);
@@ -61,7 +62,7 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
     estado.doing = what + ' em ' + roomName(room.id);
     await readyToFight(room.id, team, mine, floor);
     const before = { ...tally };
-    await startBattle(() => done() || !!picker?.stale(room), Math.min(max, cfg.masterBattles) - battles);
+    await startBattle(() => done() || !!picker?.stale(room), Math.min(max, battleCap()) - battles);
     if (run.phase === 'idle') throw new Halt('A batalha não começou.');
     await sessionEnd(room.staminaCost, mine);
     const fought = tally.fights - before.fights || run.runs;

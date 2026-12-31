@@ -1,7 +1,7 @@
 // Ranking das melhores criaturas e a sequência que rende mais em cada conta.
 // A força vem de ranking-dados.js e é igual para todo mundo. O que muda de conta para conta é o quanto falta:
 // XP, cópias, mapas abertos e em que ponto do jogo você está.
-import { closedText, copyCost } from './copias.js';
+import { copyCost } from './copias.js';
 import { complete, copiesToTop, masteryList } from './maestria.js';
 import { RANKING } from './ranking-dados.js';
 import { dropSpots } from '../historico/chances.js';
@@ -49,4 +49,3 @@ export function sequence() {
   }).sort((a, b) => Number(a.blocked) - Number(b.blocked) || b.value - a.value);
 }
 
-export const whereText = (x) => closedText(x.gameId) || ' Só vem de pergaminho, invasão ou evento.';

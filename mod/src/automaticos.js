@@ -3,7 +3,7 @@ import { careWork, tendDaycare } from './inventario/creche.js';
 import { Halt } from './nucleo/erros.js';
 import { stopBattle } from './batalha/autoplay.js';
 import { roomNeeded, roomTurn, weakNeeded, weakTurn } from './inventario/espaco.js';
-import { evolveNext, evolveOne, evolveWait } from './inventario/evolucao.js';
+import { evolveNext, evolveOne } from './inventario/evolucao.js';
 import { fuseScrolls, planFusions, summon } from './inventario/pergaminhos.js';
 import { drinkPotion } from './inventario/pocoes.js';
 import { notify } from './nucleo/avisos.js';
@@ -11,7 +11,7 @@ import { cfg } from './nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES } from './nucleo/constantes.js';
 import { auto, autoStart, count, estado, run } from './nucleo/estado.js';
 import { bestiary, daycareKnown, player, readState, sessionActive, stock } from './nucleo/jogo.js';
-import { ACTIONS, MODES, can, modeNow } from './nucleo/regras.js';
+import { ACTIONS, can } from './nucleo/regras.js';
 import { log } from './nucleo/registro.js';
 import { herdFree, runQuick } from './nucleo/tarefas.js';
 import { claimAll, readyRewards } from './roteiro/recompensas.js';
@@ -30,10 +30,9 @@ export function setAuto(key, on, reason) {
     if (key === 'potion') autoStart.potion = count.potion;
     if (key === 'sell') autoStart.sell = count.sold;
     if (key === 'open') autoStart.open = count.scrolls;
-    if (key === 'evolve') { autoStart.dice = count.dice; evolveWait.clear(); }
   }
   auto[key] = on;
-  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas ' + MODES[modeNow()] + ' não pode ' + ACTIONS[key] + ': espera a função mudar. A lista fica em Bot > O que não pode.';
+  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas você não deixou o bot ' + ACTIONS[key] + ', em Configurações, O bot pode.';
   log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn');
   notify('mudou');
 }
@@ -71,7 +70,7 @@ export function runAutos(s) {
   }
   if (auto.sell && Date.now() >= roomCheckAt) {
     roomCheckAt = Date.now() + 3000;
-    if (count.sold - autoStart.sell >= cfg.sellLimit) return setAuto('sell', false, 'Limite de vendas atingido.');
+    if (!estado.focus && count.sold - autoStart.sell >= cfg.sellLimit) return setAuto('sell', false, 'Limite de vendas atingido.');
     // Com espaço sobrando não vende nada. Se dá para consumir cópias subindo um tier, isso vem antes de vender.
     try {
       const work = roomNeeded() ? roomTurn : weakNeeded() ? weakTurn : null;

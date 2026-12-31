@@ -13,9 +13,10 @@ import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
 import { auto, estado, run, testResults } from './nucleo/estado.js';
 import { findPause, humanCheckVisible, readState, sessionActive } from './nucleo/jogo.js';
 import { log } from './nucleo/registro.js';
-import { begin } from './objetivos/objetivos.js';
+import { plan, protect } from './plano/plano.js';
+import { startPlan } from './plano/rodar.js';
 
-const onOutside = (e) => { if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('menu'))) closeMenu(); };
+const onOutside = (e) => { if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('dots'))) closeMenu(); };
 // Se a janela do navegador encolher, nenhuma janela do bot pode ficar fora da tela.
 const onResize = () => { for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
 let timer = null;
@@ -25,6 +26,7 @@ function tick() {
   const s = readState();
   try { recordBattle(); } catch (error) { estado.pending = null; console.error('[BestiaryBot NG]', error); }
   watchBattle(s);
+  if (plan.steps.length) protect();
   runCare();
   runAutos(s);
   refresh();
@@ -48,13 +50,14 @@ function cleanup() {
 
 listen('log', renderLog);
 listen('mudou', refresh);
+listen('plano', refresh);
 listen('sair', cleanup);
 listen('batalha', () => windows.data?.redraw?.());
 listen('parou', () => { stopOptimizer(); closeWindow('confirm'); });
 
 // Para trocar de versão sem perder o que estava rodando: a nova recebe o que a antiga devolveu em atual().
-const now = () => { const goal = estado.busy && !estado.task?.goal?.once ? estado.task?.goal ?? null : null; return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
-const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal) begin(goal); };
+const now = () => { const goal = estado.busy ? estado.task?.goal ?? null : null; return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
+const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal) startPlan(); };
 const handle = { cleanup, testes: testResults, atual: now, retomar: resume };
 window.__bestiaryBotNG = handle;
 const style = make('style', '', CSS);

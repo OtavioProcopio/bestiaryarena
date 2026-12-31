@@ -1,21 +1,19 @@
-// Roteiro: olha a conta inteira e diz o que vale mais a pena fazer agora, em ordem.
-import { GENE_NAMES, POTION_NAMES } from '../nucleo/constantes.js';
+// Dicas: o que vale fazer na conta e o plano não faz sozinho, em ordem.
+import { GENE_NAMES } from '../nucleo/constantes.js';
 import { openSpecies } from '../historico/chances.js';
 import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips } from '../inventario/itens.js';
-import { bodiesMissing, copyTiers } from '../inventario/dados-stats.js';
+import { bodiesMissing } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
 import { pendingRooms } from '../batalha/fases.js';
 import { loadMaps, loadTeams } from '../batalha/times.js';
 import { cfg } from '../nucleo/config.js';
 import { big } from '../nucleo/formato.js';
 import { contextOf, genesOf, hasFlag, hasFlagB, itemName, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
-import { learnersNow } from '../treino/grupo.js';
 import { masteryList, title, upgradeTier } from '../treino/maestria.js';
-import { sequence, strongest } from '../treino/ranking.js';
-import { huntSpot, huntTask, taskState } from './caca.js';
+import { strongest } from '../treino/ranking.js';
+import { taskState } from './caca.js';
 import { quests } from './conta.js';
 import { BLANK_GOLD, awakenList, sealedFor, stonesFor, usableRunes, useAvarice, useBlank, useRunes, useStones } from './despertar.js';
-import { evolveStep } from './evoluir.js';
 import { missingUpgrades } from './loja.js';
 import { claimAll, readyRewards } from './recompensas.js';
 
@@ -27,7 +25,7 @@ const STORY = {
   24: 'despertar um Bear', 25: 'injetar uma selada no Bear com o Dr. Mefistófeles', 26: 'injetar um Gazer em qualquer criatura'
 };
 
-// Cada passo: { id, icon, title, why, action: { label, text, lines, long, run } } ou { open } para abrir uma janela do bot.
+// Cada passo: { id, icon, title, why, action: { label, text, lines, run } } ou { open } para abrir uma janela do bot.
 export function nextSteps() {
   const p = player();
   const steps = [];
@@ -68,13 +66,6 @@ export function nextSteps() {
   if (lost.length) add(81, { id: 'recomprar', icon: 'creature', title: 'Dá para recuperar ' + lost.map((m) => speciesName(m) + ' ' + genesOf(m) + '%').join(', '), why: 'Foi vendida e você não tem outra. No jogo, o Caldeirão Monstruoso devolve por 5 vezes o que ela rendeu' + (hasFlag('monsterSoup') ? '.' : ', e custa 15 mil de gold na loja.') + ' Ele guarda só as últimas 100.' });
 
   const task = taskState();
-  if (task?.gameId && !task.done) {
-    const spot = huntSpot(task.gameId);
-    const left = task.need - task.kills;
-    add(80, { id: 'task', icon: 'quest', title: 'Task: ' + task.name + ' ' + task.kills + '/' + task.need, why: spot ? 'Melhor mapa: ' + roomName(spot.room.id) + ', cerca de ' + big(Math.ceil(left / spot.each) * spot.room.staminaCost) + ' de stamina. Dá marca de caça, XP e 1 poção ' + POTION_NAMES[task.potion] + (quests().xmas ? ', e tokens de Natal' : '') + '.' : 'Nenhum mapa aberto tem essa criatura.',
-      ...(spot ? { action: { label: 'Caçar', long: true, run: (mine, status) => huntTask(status, mine) } } : {}) });
-  }
-
   const story = quests().tutorial;
   if (story && !story.ready && STORY[story.step]) {
     const runes = story.step === 19 && stock('runeAvarice');
@@ -92,14 +83,6 @@ export function nextSteps() {
     add(74, { id: 'despertar', icon: 'star-tier-awaken', title: 'Despertar: ' + name + ' é a mais perto', why: 'Está com ' + genesOf(next.m) + '%. Falta ' + pending.join(', ') + '.' + (next.path ? ' A trilha de quests do jogo pede justamente o Bear e devolve 50 mil de gold, runas, pedras e Gazers.' : ''), open: 'awaken' });
     if (runes.length && (next.path || next.tier >= 2) && next.runesMissing === 0) add(83, { id: 'runas', icon: 'rune-ar', title: 'Deixar ' + name + ' com 100% de genes', why: 'As runas que faltam você já tem: ' + runes.map((r) => r.amount + ' de ' + GENE_NAMES[r.gene]).join(' e ') + '.',
       action: { label: 'Usar runas', text: 'As runas são gastas nesta criatura. Não dá para desfazer.', lines: [title({ ...next, level: globalThis.state.utils.expToCurrentLevel(next.m.exp) }), ...runes.map((r) => r.amount + ' runa(s) de ' + GENE_NAMES[r.gene])], run: (mine) => useRunes(next.m.id, mine) } });
-  }
-
-  // A melhor criatura para investir agora, pelo ranking e pelo que falta nesta conta.
-  const [best, ...after] = sequence().filter((x) => !x.blocked && !x.plan?.ready);
-  if (best) {
-    const step = evolveStep(best);
-    add(86, { id: 'evoluir', icon: 'star-tier-4', ...step, why: 'É a melhor para investir agora: força ' + best.power + ', nº ' + best.place + ' do ranking. ' + step.why + (after.length ? ' Depois dela: ' + after.slice(0, 3).map((x) => x.name).join(', ') + '.' : '') });
-    add(61, { id: 'ranking', icon: 'star-tier-4', title: 'Ver a sequência completa', why: 'As melhores criaturas, na ordem que rende mais nesta conta.', open: 'ranking' });
   }
 
   // Loja: só gold. A primeira da lista é a que mais ajuda agora.
@@ -138,16 +121,12 @@ export function nextSteps() {
     const info = maps[stuck[0].id];
     add(63, { id: 'travou', icon: 'map', title: roomName(stuck[0].id) + ' travou em ' + info.v + '%', why: info.falta?.length ? 'Falta: ' + info.falta.join('; ') + '.' : info.falta === null ? 'Nem com tudo no máximo e as criaturas despertadas o bot achou um time. A posição decide; vale testar à mão.' : 'Em Meus mapas, o botão O que falta mostra o que melhorar.', open: 'maps' });
   }
-  if (rooms.length > stuck.length) add(64, { id: 'fases', icon: 'map', title: (rooms.length - stuck.length) + ' fase(s) por zerar', why: 'Próxima: ' + roomName(rooms.find((r) => !stuck.includes(r)).id) + '. Zerar abre mapas novos.', open: 'clear' });
-  const learners = learnersNow();
-  if (learners.length) add(62, { id: 'treino', icon: 'creature', title: 'Treinar em grupo', why: learners.length + ' criaturas ainda ganham XP. É o melhor uso da stamina quando não há task.', open: 'group' });
   const { boostedMap } = contextOf('daily') || {};
   if (boostedMap?.equipId && pairs.length === 0) {
     const wanted = p.equips.find((e) => teamItems.has(String(e.id)) && e.gameId === boostedMap.equipId && e.tier < 5);
     const [spot] = wanted ? itemSpots(wanted.gameId) : [];
     if (spot?.boosted) add(68, { id: 'boosted', icon: 'boosted-map', title: 'Boosted de hoje dá ' + itemName(wanted), why: 'Seu time usa esse item, e a chance hoje é maior em ' + roomName(spot.room.id) + '.', open: 'items' });
   }
-  if (copyTiers().length === 0 && plans.some((x) => !x.expLeft && x.missing)) add(40, { id: 'dados', icon: 'mini-dicemanipulator', title: 'Sem dados para acertar as cópias', why: 'Ligue o uso de dados nas cópias ou junte mais.', open: 'dice' });
   return steps.sort((a, b) => b.weight - a.weight);
 }
 

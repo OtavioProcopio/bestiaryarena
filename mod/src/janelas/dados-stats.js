@@ -24,12 +24,12 @@ function copies(refreshStock) {
   const draw = () => {
     list.replaceChildren();
     let plans = [];
-    try { plans = masteryList().filter((x) => x.missing && rollable(x).length); } catch (error) { log('Dados: ' + (error instanceof Halt ? error.message : 'erro ao ler as criaturas.'), 'bad'); }
+    try { plans = masteryList().filter((x) => x.missing && rollable(x, true).length); } catch (error) { log('Dados: ' + (error instanceof Halt ? error.message : 'erro ao ler as criaturas.'), 'bad'); }
     if (!plans.length) list.append(make('div', 'off', 'Nenhuma repetida para rolar agora.'));
     for (const x of plans) {
-      const spare = rollable(x);
+      const spare = rollable(x, true);
       const uses = Math.min(spare.length, x.missing);
-      const roll = bestRoll(spare[0], RARITY_FROM[x.rarity], rarityTop(x.rarity), copyTiers());
+      const roll = bestRoll(spare[0], RARITY_FROM[x.rarity], rarityTop(x.rarity), copyTiers(true));
       const row = make('button', 'near', null, () => {
         if (!roll) return log('Você não tem dados do tipo permitido em Configurações > Dados.', 'warn');
         confirmAction('Rodar cópias', 'Vou rolar ' + speciesName(x.m) + ' até ' + uses + ' ficar(em) ' + RARITY_NAMES[x.rarity] + '. Gasta em média ' + big(Math.ceil(uses / roll.chance)) + ' dados, no máximo ' + cfg.diceMax + '. Os genes antigos se perdem. A principal (' + genesOf(x.m) + '%) não é rolada.',

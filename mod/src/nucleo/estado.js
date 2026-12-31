@@ -12,6 +12,11 @@ export const estado = {
   hunting: null, // espécie que você mandou farmar: a venda não leva as que caem
   task: null, // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
   farming: null, // principal que o bot está masterizando agora: a venda não leva as repetidas que ainda servem
+  dice: false, // o passo atual usa dados nas cópias
+  focus: null, // criaturas do plano enquanto ele roda: elas e as que valem investir levam a XP. null = sem plano rodando
+  species: new Set(), // espécies que o plano está masterizando: as cópias úteis delas não saem
+  withDice: new Set(), // destas, também não saem as que os dados do plano vão rolar
+  step: null, // passo do plano que está rodando
   chosen: new Set(), // criaturas que você escolheu no Upar: a creche não leva
   diceOver: false, // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
   handRolled: new Set(), // criaturas em que você rodou dados à mão: a venda automática não toca nelas
@@ -25,4 +30,4 @@ export const testResults = []; // o que cada batalha deu, para calibrar o otimiz
 
 // Sempre começam desligados: recarregar a página nunca religa nada.
 export const auto = { potion: false, fuse: false, sell: false, care: false, evolve: false, open: false, quest: false };
-export const autoStart = { potion: 0, sell: 0, dice: 0, open: 0 };
+export const autoStart = { potion: 0, sell: 0, open: 0 };

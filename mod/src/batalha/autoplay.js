@@ -41,7 +41,7 @@ export async function startBattle(until = null, max = Infinity) {
   }
   Object.assign(run, { phase: 'starting', mode: s.mode, fresh: false, last: null, runs: 0 });
   run.until = until;
-  run.max = Math.min(cfg.battleMax, max);
+  run.max = estado.focus ? max : Math.min(cfg.battleMax, max); // o plano tem o limite dele
   findStart().click(); // um clique só; nunca é repetido
   const deadline = Date.now() + WAIT_MS;
   while (Date.now() < deadline) {

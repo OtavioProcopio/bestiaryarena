@@ -11,6 +11,7 @@ import { estado } from '../nucleo/estado.js';
 import { big, pct } from '../nucleo/formato.js';
 import { contextOf, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
+import { battleCap } from '../nucleo/tarefas.js';
 
 const ROOMS_TRIED = 4;
 const CLIMB_TRIES = 10; // batalhas por andar na subida
@@ -31,7 +32,7 @@ export function sealedSpots(gameId) {
 }
 
 export function sealedText({ id, amount }) {
-  if (!hasFloors()) return 'Selada só cai do ' + floorName(RED) + ' para cima. Antes, compre a melhoria Andares: menu Bot, Loja.';
+  if (!hasFloors()) return 'Selada só cai do ' + floorName(RED) + ' para cima. Antes, compre a melhoria Andares: menu ⋯, Loja de melhorias.';
   const [best] = sealedSpots(id);
   if (!best) return 'Nenhum mapa aberto dá esta selada. Um Gazer serve no lugar dela.';
   const now = reached(best.room.id);
@@ -112,7 +113,7 @@ async function lastPlan(gameId, mine) {
   return spot && old.info.floor <= ceiling(spot) ? { ...spot, floor: old.info.floor, team: old.team, win: percentOf(old.team) } : null;
 }
 
-export async function farmSealed({ gameId, amount, status, mine }) {
+export async function farmSealed({ gameId, amount, status, mine, enough = () => false }) {
   const before = new Set(sealedOf(gameId).map((m) => m.id));
   const got = () => sealedOf(gameId).filter((m) => !before.has(m.id)).length;
   const name = speciesName({ gameId });
@@ -127,12 +128,14 @@ export async function farmSealed({ gameId, amount, status, mine }) {
     const floor = reached(room.id) + 1;
     const team = await teamOn(room, floor, x.team, mine);
     if (!team || percentOf(team) < cfg.copyChance) throw new Halt('Na subida, o melhor time vence só ' + (team ? percentOf(team) : 0) + '% no ' + floorName(floor) + ' de ' + roomName(room.id) + '. Não vou gastar stamina.');
-    battles += await fightUntil({ room, floor, team, done: () => reached(room.id) >= floor, what: 'subir ao ' + floorName(floor), status, mine, max: Math.min(CLIMB_TRIES, Math.max(1, cfg.masterBattles - battles)) });
+    battles += await fightUntil({ room, floor, team, done: () => reached(room.id) >= floor || enough(), what: 'subir ao ' + floorName(floor), status, mine, max: Math.min(CLIMB_TRIES, Math.max(1, battleCap() - battles)) });
+    if (enough()) return;
     if (reached(room.id) < floor) throw new Halt('Não passei do ' + floorName(floor) + ' de ' + roomName(room.id) + '. Parei para não gastar mais stamina.');
     log(roomName(room.id) + ': venci o ' + floorName(floor) + '.', 'good');
-    if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido na subida. Comece de novo para continuar daqui.');
+    if (battles >= battleCap()) throw new Halt('Limite de ' + battleCap() + ' batalhas atingido na subida. Comece de novo para continuar daqui.');
   }
-  battles += await fightUntil({ room, floor: x.floor, team: x.team, done: () => got() >= amount, what: 'selada de ' + name, status, mine, max: cfg.masterBattles - battles });
+  battles += await fightUntil({ room, floor: x.floor, team: x.team, done: () => got() >= amount || enough(), what: 'selada de ' + name, status, mine, max: battleCap() - battles });
+  if (got() < amount && enough()) return;
   if (got() < amount) throw new Halt('Limite de ' + battles + ' batalhas: caíram ' + got() + ' de ' + amount + ' selada(s) de ' + name + '. Comece de novo para continuar.');
   log('Você conseguiu ' + got() + ' selada(s) de ' + name + ' em ' + battles + ' batalha(s).', 'good');
 }

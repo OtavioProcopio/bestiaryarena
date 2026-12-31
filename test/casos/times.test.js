@@ -1,22 +1,22 @@
 // Melhor time, motor e sandbox.
 const assert = require('assert');
-const { useRealistic, boardNow, calcAndTry, useEngine, board, farm } = require('../ajuda/cenarios');
+const { useRealistic, boardNow, calcAndTry, useEngine, board, plano } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 test('melhor time: calcula o mapa atual sem chamar o servidor', {}, async (h) => {
-  await useRealistic(h); await h.menu('Melhor time...'); await h.click('Mapa atual');
+  await useRealistic(h); await h.menu('Melhor time'); await h.click('Mapa atual');
   await h.page.getByText('Pronto. Ordem').waitFor(); const t = await h.page.locator('.teams').textContent();
   assert(t.startsWith('Sewers') && /1\. .+ nv \d+ \(\d+%\)/.test(t), t); assert.equal((await h.calls()).length, 0);
 });
 test('melhor time: todos os mapas mostra progresso e STOP cancela', {}, async (h) => {
-  await useRealistic(h); await h.menu('Melhor time...'); await h.click('Todos os mapas');
+  await useRealistic(h); await h.menu('Melhor time'); await h.click('Todos os mapas');
   await h.page.getByText(/Calculando\.\.\. \d+ de \d+/).waitFor(); await h.click('STOP'); await h.says('PARADO');
   const n = await h.page.locator('.teams div').count(); await h.page.waitForTimeout(1500); assert.equal(await h.page.locator('.teams div').count(), n);
   await h.click('Mapa atual'); await h.page.getByText('Pronto. Ordem').waitFor();
 });
 test('melhor time: avisa quando nenhuma criatura é conhecida', {}, async (h) => {
   await h.page.evaluate(() => { state.utils.getMonster = () => ({ metadata: { name: 'Inexistente' } }); });
-  await h.menu('Melhor time...'); await h.click('Mapa atual'); await h.says('nenhuma criatura');
+  await h.menu('Melhor time'); await h.click('Mapa atual'); await h.says('nenhuma criatura');
 });
 test('sandbox: testa os times sem gastar nada e devolve o mapa', {}, async (h) => {
   await calcAndTry(h); await h.page.getByText('Teste terminado').waitFor({ timeout: 25000 });
@@ -40,24 +40,24 @@ test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async
   await calcAndTry(h); await h.says('não tem o sandbox'); const b = await boardNow(h); assert.deepEqual([b.igual, b.modes.length], [true, 0]);
 });
 test('motor: acha o time e a casa certos, sem servidor, e só põe no mapa quando pedido', {}, async (h) => {
-  await useEngine(h); await h.menu('Melhor time...'); await h.page.locator('select').selectOption('velocidade'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
+  await useEngine(h); await h.menu('Melhor time'); await h.page.locator('select').selectOption('velocidade'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
   const t = await h.page.locator('.teams').textContent(); assert(/vence em 100% das simulações, rank \d de 3, 5 ticks/.test(t) && t.includes('Rat') && t.includes('casa 3'), t);
   assert.equal((await board(h)).allies[0].databaseId, 'mapa'); await h.page.locator('.teams').getByRole('button', { name: 'Usar este time' }).first().click(); await h.says('Time colocado');
   const b = await board(h); assert(!b.allies.some((a) => a.databaseId === 'creche' || a.tileIndex < 3 || a.tileIndex === 10));
   assert.deepEqual([b.mode, b.stamina, b.starts, (await h.calls()).length], ['manual', 100, 0, 0]);
 }, { teamSeconds: 2 });
 test('King of the Hill: calcula contra o time do rei atual', {}, async (h) => {
-  await useEngine(h); await h.page.evaluate(() => { game.rei = true; }); await h.menu('Melhor time...'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
+  await useEngine(h); await h.page.evaluate(() => { game.rei = true; }); await h.menu('Melhor time'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
 }, { teamSeconds: 2 });
 test('King of the Hill sem rei: explica em vez de dar erro', {}, async (h) => {
-  await useEngine(h); await h.page.evaluate(() => { game.rei = true; state.utils.getBoardMonstersFromRoomId = () => []; }); await h.menu('Melhor time...'); await h.click('Mapa atual'); await h.says('sem inimigos agora');
+  await useEngine(h); await h.page.evaluate(() => { game.rei = true; state.utils.getBoardMonstersFromRoomId = () => []; }); await h.menu('Melhor time'); await h.click('Mapa atual'); await h.says('sem inimigos agora');
 });
 test('motor: STOP cancela a procura', {}, async (h) => {
-  await useEngine(h); await h.menu('Melhor time...'); await h.click('Mapa atual'); await h.page.getByText('Lutando em memória').waitFor(); await h.click('STOP');
+  await useEngine(h); await h.menu('Melhor time'); await h.click('Mapa atual'); await h.page.getByText('Lutando em memória').waitFor(); await h.click('STOP');
   await h.page.getByText('Cálculo interrompido').waitFor(); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(500); assert.equal(await h.page.evaluate(() => lutas), n);
 }, { teamSeconds: 60 });
 test('boosted: monta o melhor time e farma', {}, async (h) => {
-  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await h.menu('Farmar...'); await farm(h, 'boosted'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); const b = await board(h);
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await plano(h, [{ do: 'boosted', amount: 5 }]); await h.says('Autoplay iniciado', 20000); const b = await board(h);
   assert.deepEqual([b.mode, b.room, b.starts], ['autoplay', 'boo', 1]);
 }, { teamSeconds: 1, battleMax: 2 });
 };

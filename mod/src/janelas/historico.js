@@ -19,7 +19,7 @@ const averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
 export function openData(first = 'mapas') {
   let current = first;
   let kind = '';
-  const win = openPanel('data', 'Dados', (body) => {
+  const win = openPanel('data', 'Histórico', (body) => {
     const sum = make('div', 'sum');
     const list = make('div', 'list wide');
     const note = make('p', 'off');

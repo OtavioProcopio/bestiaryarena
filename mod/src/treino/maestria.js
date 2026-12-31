@@ -3,7 +3,8 @@ import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
 import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
-import { MAX_SELL_EXP, RARITY_NAMES } from '../nucleo/constantes.js';
+import { estado } from '../nucleo/estado.js';
+import { MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js';
 import { shortExp } from '../nucleo/formato.js';
 import { creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
@@ -12,6 +13,8 @@ const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia
 
 // Genes completos: você já investiu nela, então ela passa na frente e as cópias dela são guardadas.
 export const complete = (m) => genesOf(m) === 100;
+// Vale investir: shiny, genes a partir da cor escolhida ou uma que você colocou no plano.
+export const invest = (m) => !!m.shiny || genesOf(m) >= RARITY_FROM[cfg.accountRarity] || !!estado.focus?.has(m.id);
 
 // Repetidas desta cor que podem ser consumidas, das piores para as melhores.
 export const copiesOf = (m, rarity, inUse = inUseIds(player())) => player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
@@ -57,8 +60,8 @@ export function missingText(x) {
   if (x.ready) return 'PRONTA para o tier ' + (x.tier + 1);
   const parts = [];
   if (x.expLeft) parts.push(shortExp(x.expLeft) + ' de XP até o nível ' + x.cap);
-  if (x.missing) parts.push(x.missing + ' cópia(s) ' + RARITY_NAMES[x.rarity]);
-  return 'falta ' + parts.join(' e ');
+  if (x.missing) parts.push(x.missing + (x.missing > 1 ? ' cópias ' + RARITY_NAMES[x.rarity] + 's' : ' cópia ' + RARITY_NAMES[x.rarity]));
+  return (!x.expLeft && x.missing > 1 ? 'faltam ' : 'falta ') + parts.join(' e ');
 }
 
 export async function upgradeTier(id, ids, mine) {

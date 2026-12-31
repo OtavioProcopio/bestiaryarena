@@ -2,7 +2,7 @@
 import { engine } from '../batalha/motor.js';
 import { dropSpots, geneOdds } from '../historico/chances.js';
 import { copyTiers, dicePerCopy, rollable } from '../inventario/dados-stats.js';
-import { cfg } from '../nucleo/config.js';
+import { estado } from '../nucleo/estado.js';
 import { contextOf, roomName } from '../nucleo/jogo.js';
 import { copiesOf } from './maestria.js';
 
@@ -31,8 +31,8 @@ export function pathOf(plan) {
 // Quanto custa, em média, juntar todas as cópias do caminho, com ou sem dados: { missing, room, wins, stamina, dice }.
 // dice null = os dados que você tem não resolvem. room null = nenhum mapa aberto dá a espécie.
 export function pathCost(plan, withDice) {
-  const saved = cfg.diceCopies;
-  cfg.diceCopies = Number(withDice); // só durante esta conta
+  const saved = estado.dice;
+  estado.dice = !!withDice; // só durante esta conta
   try {
     const lack = pathOf(plan).filter((x) => x.need > x.have).map((x) => ({ rarity: x.rarity, n: x.need - x.have }));
     const missing = lack.reduce((sum, x) => sum + x.n, 0);
@@ -49,12 +49,12 @@ export function pathCost(plan, withDice) {
       return { room: x.room, wins: Math.ceil(wins), stamina: Math.ceil(wins) * x.room.staminaCost };
     }).filter((x) => Number.isFinite(x.wins)).sort((a, b) => a.stamina - b.stamina);
     return { missing, room: null, wins: null, stamina: bodies || !withDice ? null : 0, ...spots[0], dice: dice === null ? null : Math.ceil(dice) };
-  } finally { cfg.diceCopies = saved; }
+  } finally { estado.dice = saved; }
 }
 
 // Diz onde a espécie cai entre os mapas ainda fechados.
 export function closedText(gameId, rarity = null) {
   const closed = dropSpots(gameId, rarity).filter((x) => !x.open).slice(0, 3).map((x) => roomName(x.room.id));
-  return closed.length ? ' Cai também em: ' + closed.join(', ') + ' (ainda fechado). Use Zerar fases para abrir.' : '';
+  return closed.length ? ' Cai também em: ' + closed.join(', ') + ' (ainda fechado). Zerar mapas pode abrir.' : '';
 }
 export const lockedText = (plan) => closedText(plan.m.gameId, plan.rarity || null);

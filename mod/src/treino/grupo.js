@@ -12,29 +12,35 @@ import { estado, run } from '../nucleo/estado.js';
 import { big, shortExp } from '../nucleo/formato.js';
 import { contextOf, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { masteryList, missingText, planOf } from './maestria.js';
+import { battleCap } from '../nucleo/tarefas.js';
+import { invest, masteryList, missingText, planOf } from './maestria.js';
 import { sequence } from './ranking.js';
 import { xpOf } from './xp.js';
 
 // Cada criatura do time ganha a XP cheia da batalha, e quem já está no nível máximo do tier não ganha nada.
 // Então rende mais o time que ainda vence levando o máximo de criaturas que precisam de XP.
-export const learnersNow = () => masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id)).sort((a, b) => a.expLeft - b.expLeft);
+// Com o plano rodando, as vagas do time vão só para quem vale investir.
+// anyone: as outras também, para vaga que sobraria vazia.
+export const learnersNow = (anyone = false) => masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id) && (anyone || !estado.focus || invest(x.m))).sort((a, b) => a.expLeft - b.expLeft);
 
 const FIRST = 10; // quantas disputam as vagas de cada vez, para o time não ficar pulando entre todas
 
 // Quem disputa as vagas do treino, em ordem, e por quê: primeiro quem só espera o nível para evoluir, depois a sequência das melhores.
 // only: só estas criaturas.
-export function groupOrder(only = null) {
+// anyone: também as em que não vale investir, no fim da fila.
+export function groupOrder(only = null, anyone = false) {
   const place = new Map(sequence().filter((x) => x.plan).map((x, i) => [x.plan.m.id, i + 1]));
-  return learnersNow().filter((x) => !only || only.has(x.m.id)).map((x) => {
+  return learnersNow(anyone).filter((x) => !only || only.has(x.m.id)).map((x) => {
     const ready = !!x.need && !x.missing;
     const xp = 'falta ' + shortExp(x.expLeft) + ' de XP até o nível ' + x.cap;
     const at = place.get(x.m.id);
-    return { x, ready, at: at ?? Infinity, why: ready ? 'já tem as cópias do tier ' + (x.tier + 1) + ', ' + xp : (at ? 'nº ' + at + ' da sua sequência, ' : 'fora do ranking, ') + xp };
-  }).sort((a, b) => Number(b.ready) - Number(a.ready) || a.at - b.at || a.x.expLeft - b.x.expLeft);
+    return { x, ready, spare: anyone && !!estado.focus && !invest(x.m), at: at ?? Infinity, why: ready ? 'já tem as cópias do tier ' + (x.tier + 1) + ', ' + xp : (at ? 'nº ' + at + ' da sua sequência, ' : 'fora do ranking, ') + xp };
+  }).sort((a, b) => Number(a.spare) - Number(b.spare) || Number(b.ready) - Number(a.ready) || a.at - b.at || a.x.expLeft - b.x.expLeft);
 }
 
-const keyOf = ({ only, room }) => (only ? 'escolhidas:' + [...only].sort().join('+') + ':' + (room?.id ?? '') : 'grupo');
+const keyOf = ({ key, only, room }) => key ?? (only ? 'escolhidas:' + [...only].sort().join('+') + ':' + (room?.id ?? '') : 'grupo');
+// Quem ainda disputa vaga. over: as que já chegaram ao nível que você pediu.
+const needyOf = (pick) => new Set(learnersNow().map((x) => x.m.id).filter((id) => !pick.over?.has(id)));
 const DAY = 86400000;
 const boostedNow = () => contextOf('daily')?.boostedMap?.roomId ?? null; // mudou o boosted: refaz a conta com a batalha rodando
 const TRY_FIRST = 8; // quantas da fila provar em cada vaga que abriu
@@ -46,7 +52,7 @@ export async function fillGaps(room, team, needy, mine, first = null) {
   for (const [i, { m }] of team.pecas.entries()) {
     if (needy.has(m.id)) continue;
     const others = new Set(best.pecas.filter((_, j) => j !== i).map((x) => x.m.gameId));
-    const line = groupOrder().map((g) => g.x.m).filter((x) => !others.has(x.gameId)).sort((a, b) => (first ? Number(first.has(b.id)) - Number(first.has(a.id)) : 0)).slice(0, TRY_FIRST);
+    const line = groupOrder(null, true).map((g) => g.x.m).filter((x) => !others.has(x.gameId)).sort((a, b) => (first ? Number(first.has(b.id)) - Number(first.has(a.id)) : 0)).slice(0, TRY_FIRST);
     for (const next of line) {
       const rated = await rateTeam(room.id, best.pecas.map((x, j) => (j === i ? { ...x, m: next } : x)), mine);
       if (percentOf(rated) >= cfg.masterChance) { best = rated; break; }
@@ -59,7 +65,7 @@ export async function fillGaps(room, team, needy, mine, first = null) {
 async function lastGroup(mine, pick) {
   const old = await recall(keyOf(pick), cfg.masterChance, mine);
   if (!old) return null;
-  const needy = new Set(learnersNow().map((x) => x.m.id));
+  const needy = needyOf(pick);
   const team = await fillGaps(old.room, old.team, needy, mine, pick.only);
   const { since = 0, count = 1, boosted } = old.info;
   if (team !== old.team) remember(keyOf(pick), old.room.id, team, old.sign, old.info);
@@ -72,7 +78,7 @@ async function lastGroup(mine, pick) {
 async function findGroup(status, mine, before, pick) {
   const best = await pickGroup(status, mine, before, pick);
   if (pick.only) { // as vagas que sobram vão para outras que também ganham XP
-    const needy = new Set(learnersNow().map((x) => x.m.id));
+    const needy = needyOf(pick);
     best.team = await fillGaps(best.room, best.team, needy, mine, pick.only);
     best.ids = best.team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
   }
@@ -114,19 +120,19 @@ async function searchGroup(list, status, mine, before, only, last) {
       if (count && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
     }
   }
-  if (!best && last) throw new Halt('Nenhum time vence ' + cfg.masterChance + '% ou mais ' + (only ? 'em ' + roomName(only.id) + ' ' : '') + 'levando ' + (list.length > 4 ? 'criaturas que precisam de XP' : list.map((x) => speciesName(x.m)).join(', ')) + '. O mínimo muda em Mais opções.');
+  if (!best && last) throw new Halt('Nenhum time vence ' + cfg.masterChance + '% ou mais ' + (only ? 'em ' + roomName(only.id) + ' ' : '') + 'levando ' + (list.length > 4 ? 'criaturas que precisam de XP' : list.map((x) => speciesName(x.m)).join(', ')) + '. O mínimo muda em Configurações, Masterizar.');
   return best;
 }
 
 // Conta quem entrou e quem saiu do treino, com o motivo.
 function tellChanges(before, ids) {
-  const why = new Map(groupOrder().map((g) => [g.x.m.id, g.why]));
+  const why = new Map(groupOrder(null, true).map((g) => [g.x.m.id, g.why]));
   const named = (id) => { const m = player().monsters.find((x) => x.id === id); return m && speciesName(m) + ' nv ' + globalThis.state.utils.expToCurrentLevel(m.exp); };
   for (const id of before) {
     if (ids.includes(id) || planOf(id)?.expLeft === 0) continue; // a que chegou ao máximo já foi contada
     log('Saiu ' + (named(id) ?? 'uma criatura que não está mais no bestiário') + (!named(id) ? '' : inDaycareNow(id) ? ': foi para a creche' : ': outro time rende mais agora') + '.');
   }
-  for (const id of ids) if (!before.has(id)) log('Entrou ' + named(id) + ': ' + why.get(id) + '.');
+  for (const id of ids) if (!before.has(id)) log('Entrou ' + named(id) + (why.has(id) ? ': ' + why.get(id) : '') + '.');
 }
 
 // Refaz a conta com a batalha rodando. Só troca se o resultado for outro time.
@@ -143,7 +149,7 @@ function refine(spot, mine, before, pick) {
 
 // enough: hora de parar sem erro, quando quem chamou tem coisa melhor para fazer.
 // pick.only: as criaturas que você escolheu; as outras só completam o time, e o treino acaba quando elas chegam ao máximo.
-// pick.room: só neste mapa.
+// pick.room: só neste mapa. pick.key: nome para guardar o time, quando a lista muda conforme elas chegam lá. pick.over: não treinar mais estas.
 export async function trainGroup(status, mine, enough = () => false, pick = {}) {
   let later = null; // a conta que roda junto com a batalha
   let again = false; // o mapa rendeu mal: não vale repetir o guardado
@@ -156,17 +162,17 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
   try {
     for (const id of pick.only ?? []) { estado.chosen.add(id); if (planOf(id)?.expLeft) await takeOut(id, mine); }
     while (!enough()) {
-      const left = cfg.masterBattles - battles;
-      if (left <= 0) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido.');
+      const left = battleCap() - battles;
+      if (left <= 0) throw new Halt('Limite de ' + battleCap() + ' batalhas atingido.');
       // Também sobe de tier quem já pode, antes de escolher o time: com o tier novo, volta a ganhar XP.
       await ensureRoom(mine);
-      if (pick.only && !groupOrder(pick.only).length) return log('Pronto: as escolhidas chegaram ao nível máximo do tier. Para continuar, suba o tier em Masterizar.', 'good');
+      if (pick.only && !groupOrder(pick.only).length) return log('Pronto: as escolhidas chegaram ao nível máximo do tier. Para passar daí, só subindo o tier.', 'good');
       const spot = better() ?? (again ? null : await lastGroup(mine, pick)) ?? await findGroup(status, mine, training, pick);
       again = false;
       tellChanges(training, spot.ids);
       training = new Set(spot.ids);
       const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
-      while (missing() === spot.ids.length && battles < cfg.masterBattles && !enough()) {
+      while (missing() === spot.ids.length && battles < battleCap() && !enough()) {
         await ensureStamina(spot.room.staminaCost, mine, true);
         const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
         if (gone) { log('Uma criatura do time saiu do deck. Vou procurar outro time.', 'warn'); break; }
@@ -182,7 +188,7 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
         // Para quando alguma chega ao nível máximo, para outra entrar no lugar, ou se o mapa novo render bem menos que o previsto.
         const worse = () => { const s = seenIn(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
         if (!spot.fresh && !later?.busy) { later = refine(spot, mine, training, pick); spot.fresh = true; }
-        await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, cfg.masterBattles - battles);
+        await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, battleCap() - battles);
         if (run.phase === 'idle') throw new Halt('O treino não começou.');
         await sessionEnd(spot.room.staminaCost, mine);
         const fought = tally.fights - before.fights || run.runs;
@@ -193,7 +199,7 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
         if (worse()) { log(roomName(spot.room.id) + ' rende menos XP do que o previsto. Vou recalcular.', 'warn'); again = true; break; }
         if (later?.next) break;
       }
-      for (const id of spot.ids) { const x = planOf(id); if (x && !x.expLeft) log(speciesName(x.m) + ' chegou ao nível ' + x.cap + '. ' + (x.done ? 'MASTERIZADA!' : x.ready ? 'PRONTA para o tier ' + (x.tier + 1) + ', em Masterizar criatura.' : 'Agora ' + missingText(x) + '.'), 'good'); }
+      for (const id of spot.ids) { const x = planOf(id); if (x && !x.expLeft) log(speciesName(x.m) + ' chegou ao nível ' + x.cap + '. ' + (x.done ? 'MASTERIZADA!' : x.ready ? 'PRONTA para o tier ' + (x.tier + 1) + '.' : 'Agora ' + missingText(x) + '.'), 'good'); }
     }
   } finally {
     estado.chosen.clear();

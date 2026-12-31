@@ -2,12 +2,11 @@
 // o que rende a mais são as recompensas (task de caça, nível, concha). A espera entre uma task e outra vira treino.
 import { farmBest } from '../batalha/farmar.js';
 import { data, tally } from '../historico/batalhas.js';
-import { cfg } from '../nucleo/config.js';
 import { POTION_NAMES, POTION_POINTS } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
 import { roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { checkEpoch, sleep } from '../nucleo/tarefas.js';
+import { battleCap, checkEpoch, sleep } from '../nucleo/tarefas.js';
 import { huntAndClimb } from './task.js';
 import { SUPREME_RANK, huntSpot, taskState } from '../roteiro/caca.js';
 import { claimAll, readyRewards } from '../roteiro/recompensas.js';
@@ -50,10 +49,10 @@ export function potionLeft() {
   return t ? { text: t.canStart ? 'Pegando a próxima task' : 'Próxima task em ' + inTime(t.resetAt) } : null;
 }
 
-export async function farmPotions(status, mine) {
+export async function farmPotions(status, mine, enough = () => false) {
   const from = tally.fights;
   const fought = () => tally.fights - from;
-  const over = () => fought() >= cfg.masterBattles;
+  const over = () => enough() || fought() >= battleCap();
   const tooHard = new Set(); // tasks sem time bom o bastante
   const huntable = () => { const t = taskState(); return t?.gameId && !t.done && !tooHard.has(t.gameId) && huntSpot(t.gameId) ? t : null; };
   while (!over()) {
@@ -62,7 +61,7 @@ export async function farmPotions(status, mine) {
     const task = huntable();
     if (task) {
       const before = tally.fights;
-      try { await huntAndClimb(status, mine); } catch (error) {
+      try { await huntAndClimb(status, mine, over); } catch (error) {
         checkEpoch(mine);
         if (!(error instanceof Halt) || tally.fights > before) throw error;
         tooHard.add(task.gameId);
@@ -70,9 +69,9 @@ export async function farmPotions(status, mine) {
       }
       continue;
     }
-    const enough = () => over() || readyRewards().length > 0 || !!huntable();
-    if (learnersNow().length) await trainGroup(status, mine, enough);
-    else await farmBest({ spots: goldSpots(), done: enough, what: 'farmar enquanto a task não chega', status, mine });
+    const next = () => over() || readyRewards().length > 0 || !!huntable();
+    if (learnersNow().length) await trainGroup(status, mine, next);
+    else await farmBest({ spots: goldSpots(), done: next, what: 'farmar enquanto a task não chega', status, mine });
     await sleep(500);
   }
   log('Farm de poções terminado em ' + fought() + ' batalha(s).', 'good');

@@ -38,5 +38,4 @@ export async function recall(key, min, mine) {
 export const lastTrained = () => new Set(Object.entries(load()).filter(([key]) => !key.startsWith('grupo:')).sort((a, b) => b[1].em - a[1].em).slice(0, 3).flatMap(([, x]) => x.setup.map((b) => String(b.monsterId))));
 export const savedItems = () => Object.values(load()).flatMap((x) => x.setup.map((b) => String(b.equipId)));
 export function forgetAll() { try { localStorage.removeItem(KEY); } catch (_) { /* sem acesso */ } forgetMaps(); }
-// Em que mapa este treino vai começar, se já houver conta guardada.
-export const lastRoom = (key) => load()[key]?.roomId ?? null;
+

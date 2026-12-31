@@ -9,10 +9,11 @@ import { localPicker } from '../treino/da-sala.js';
 
 const topped = (gameId) => player().monsters.some((m) => m.gameId === gameId && (m.tier ?? 0) >= 4);
 
-export async function huntAndClimb(status, mine) {
+export async function huntAndClimb(status, mine, enough = () => false) {
   const task = taskState();
   if (!task?.gameId) throw new Halt('Você não tem task de caça agora.');
-  const done = () => taskState()?.done !== false;
+  const over = () => taskState()?.done !== false;
+  const done = () => over() || enough();
   if (topped(task.gameId) && !done()) {
     log('Você já masterizou ' + task.name + '. Vou aproveitar a task para subir a porcentagem do mapa.');
     for (;;) {
@@ -21,5 +22,5 @@ export async function huntAndClimb(status, mine) {
       if (done() || !room || !climbable().some((r) => r.id === room.id) || !(await climbOnce(room, status, mine, done))) break;
     }
   }
-  await huntTask(status, mine, localPicker(status, mine));
+  if (over() || !enough()) await huntTask(status, mine, localPicker(status, mine), enough);
 }

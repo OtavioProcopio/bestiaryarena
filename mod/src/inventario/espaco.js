@@ -13,7 +13,7 @@ import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { exclusive } from '../nucleo/tarefas.js';
 import { strongest } from '../treino/ranking.js';
-import { masteryList } from '../treino/maestria.js';
+import { invest, masteryList } from '../treino/maestria.js';
 
 const SQUEEZE = { genes: 80, level: 10, dust: 10 }; // regra do Espremedor, lida do jogo
 const KEEP_FROM = 60; // daqui para cima a criatura vale mais que a vaga: o bot não mexe sozinho
@@ -26,14 +26,17 @@ export const slotsFree = () => { const b = bestiary(); return b ? b.size - b.hav
 function worth(m, plan, mastered) {
   if (mastered.has(m.gameId)) return { done: true, score: genesOf(m) / 100, why: 'a espécie já está no tier 4' };
   if (!plan) return { score: 99, why: '' };
-  if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
+  // Espécie em que vale investir: enquanto ela não chega ao tier 4, a cópia que serve para algum tier não sai. Só sai o que sobra.
+  const kept = estado.species.has(m.gameId) || invest(plan.m);
+  if (plan.copies.some((c) => c.id === m.id)) return { score: kept || plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
   const rarity = rarityOf(genesOf(m));
-  const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
-  if (rolls.some((c) => c.id === m.id)) return { score: !plan.expLeft || plan.m.id === estado.farming ? 70 : 12 + genesOf(m) / 100, why: 'só vira cópia gastando dados' };
+  const dice = estado.withDice.has(m.gameId);
+  const rolls = dice || copyTiers().length ? rollable(plan, dice).slice(0, plan.missing) : [];
+  if (rolls.some((c) => c.id === m.id)) return { score: dice || !plan.expLeft || plan.m.id === estado.farming ? 70 : 12 + genesOf(m) / 100, why: 'só vira cópia gastando dados' };
   // Serve para um tier mais à frente? Conta quantas dessa cor ainda serão pedidas.
   if (rarity >= plan.tier + 2) {
     const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || (genesOf(x) === genesOf(m) && String(x.id) < String(m.id)))).length;
-    if (better < 7 - rarity) return { score: 15 + rarity * 4 + plan.tier * 8, why: 'cópia para um tier mais à frente' };
+    if (better < 7 - rarity) return { score: kept ? 80 : 15 + rarity * 4 + plan.tier * 8, why: 'cópia para um tier mais à frente' };
   }
   return { score: 5 + genesOf(m) / 100, why: 'não serve de cópia para nenhum tier' };
 }
@@ -90,7 +93,8 @@ export async function makeRoom(target, mine, limit = 1000) {
   return out;
 }
 
-const roomLimit = () => cfg.sellLimit - (count.sold - autoStart.sell);
+// Com o plano rodando, a venda não passa das batalhas, que já têm limite.
+const roomLimit = () => (estado.focus ? Infinity : cfg.sellLimit - (count.sold - autoStart.sell));
 export const roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
 export const roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());
 
@@ -112,6 +116,6 @@ export async function ensureRoom(mine) {
   if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
   const free = slotsFree();
   if (free === null || free > 0) { warned = false; return; }
-  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Vender ou consumir está proibido nesta função (Bot > O que não pode).' : auto.sell && auto.evolve ? 'Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
+  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Você não deixou o bot vender ou consumir cópias (Configurações, O bot pode).' : auto.sell && auto.evolve ? 'Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Subir o tier de alguém libera as vagas das cópias.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
   warned = true;
 }

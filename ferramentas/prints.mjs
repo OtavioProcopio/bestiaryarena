@@ -24,6 +24,12 @@ function fakeAccount(names) {
     };
   }
   const { state } = window;
+  // Visitante não vê a stamina: põe uma, fora da tela, onde o bot lê.
+  const bar = document.createElement('div');
+  bar.title = 'Stamina';
+  bar.style.cssText = 'position:absolute;left:-999px';
+  bar.innerHTML = '<span><span>148</span></span>';
+  document.body.append(bar);
   const ids = {};
   for (let i = 1; i < 150; i++) try { ids[state.utils.getMonster(i).metadata.name] = i; } catch { /* número sem criatura */ }
   const mon = (id, name, gene, tier, exp) => ({ id, gameId: ids[name], hp: gene, ad: gene, ap: gene, armor: gene, magicResist: gene, tier, exp, locked: false, shiny: false, createdAt: 0 });
@@ -32,7 +38,7 @@ function fakeAccount(names) {
   for (let i = 0; i < 18; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
   for (const m of list) if (['m0', 'm9', 'm7'].includes(m.id)) Object.assign(m, { tier: 4, exp: state.utils.expAtLevel(50) }); // três fortes, já masterizadas
   const rooms = Object.fromEntries(state.utils.ROOMS.slice(0, 45).map((r) => [r.id, { count: 1 }]));
-  state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', flagsB: 1 << 5, gold: 43210, questLog: { ...p.questLog, task: { rank: 17, points: 4, gameId: list.at(-1).gameId, killCount: 18, resetAt: 0 } }, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
+  state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', flagsB: 1 << 5, gold: 43210, questLog: { ...p.questLog, task: { rank: 17, points: 4, gameId: ids.Wolf, killCount: 18, resetAt: 0 } }, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
   // Nada a juntar, vender ou confirmar: assim nenhum automático precisa do servidor durante os prints.
   // Batalhas inventadas, para o quadro de andamento não aparecer zerado.
   const sewers = state.utils.ROOMS[0].id;
@@ -54,66 +60,64 @@ async function open(browser, options) {
   if (await main.getByRole('button', { name: 'Abrir', exact: true }).count()) await main.getByRole('button', { name: 'Abrir', exact: true }).click();
   return { page, main };
 }
-const PANELS = [['conta', 'Evoluir a conta'], ['upar', 'Upar'], ['masterizar', 'Masterizar'], ['farmar', 'Farmar'], ['zerar', 'Zerar mapas']];
 
 async function tour({ page, main }, prefix, shoot) {
+  const wait = (ms) => page.waitForTimeout(ms);
   const close = (name) => page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Fechar' }).click();
-  await page.waitForTimeout(600);
-  await shoot(prefix + 'inicio');
-  for (const [file, name] of PANELS) {
-    await main.locator('.big', { hasText: name }).click();
-    await page.waitForTimeout(700);
-    if (file === 'masterizar') await page.locator('.near', { hasText: 'Skeleton' }).click();
-    if (file === 'upar') await page.locator('.pickable input').nth(1).check();
-    if (file === 'farmar') { // um mapa que o time inventado vence
-      await page.locator('.tabs button', { hasText: 'Criatura' }).click();
-      await page.locator('select.pick').selectOption({ label: 'Wolf' });
-      await page.locator('select[name=farmRoom]').selectOption({ index: 1 });
-      if (!prefix) { await page.locator('.btn', { hasText: 'Testar sem gastar' }).click(); await page.locator('.tested', { hasText: /vence|ou com/ }).last().waitFor({ timeout: 90000 }).catch(() => console.log('teste do farm não terminou')); await page.waitForTimeout(500); }
-    }
-    await shoot(prefix + file, name);
-    if (file === 'upar') await page.locator('.pickable input:checked').uncheck();
-    if (file === 'masterizar' && !prefix) { // com um mapa escolhido e o teste feito
-      await page.locator('select[name=masterRoom]').selectOption({ index: 1 });
-      await page.locator('.btn', { hasText: 'Testar sem gastar' }).click();
-      await page.locator('.tested', { hasText: /vence \d+%|Não deu/ }).last().waitFor({ timeout: 60000 }).catch(() => console.log('teste do mapa não terminou'));
-      await shoot('masterizar-mapa', name);
-      await page.locator('select[name=masterRoom]').selectOption('');
-    }
-    if (file === 'masterizar') { await page.locator('.more summary').click(); await page.locator('.more').evaluate((n) => n.lastChild.scrollIntoView({ block: 'end' })); await page.locator('.body').last().evaluate((n) => { n.scrollTop += 200; }); await shoot(prefix + 'mais-opcoes', name); }
-    if (file === 'zerar') { await page.locator('.tabs button', { hasText: 'Subir a porcentagem' }).click(); await page.waitForTimeout(300); await shoot(prefix + 'subir', name); }
-    if (file === 'farmar') { await page.locator('select[name=farmKind]').selectOption('selada'); await page.locator('select.pick').selectOption({ label: 'Bear' }); await page.waitForTimeout(300); await shoot(prefix + 'selada', name); await page.locator('.tabs button', { hasText: 'Recurso' }).click(); await page.locator('select[name=farmKind]').selectOption('pocoes'); await page.waitForTimeout(300); await shoot(prefix + 'pocoes', name); }
-    await close(name);
-  }
-  for (const [file, label, name] of [['automaticos', 'Automáticos', 'Automáticos'], ['melhores', 'Melhores', 'Melhores criaturas'], ['roteiro', 'Roteiro', 'Roteiro']]) {
-    await main.locator('.side .btn', { hasText: label }).click();
-    await page.waitForTimeout(700);
-    await shoot(prefix + file, name);
-    await close(name);
-  }
+  const menu = async (item) => { await main.locator('.dots').click(); await page.locator('.drop button', { hasText: item }).click(); await wait(700); };
+  await wait(1500);
+  await shoot(prefix + 'plano');
+  // Um passo aberto, com o ajuste e a conta.
+  const wolf = main.locator('.pc', { hasText: 'Masterizar Wolf' });
+  await wolf.getByRole('button', { name: /Ajustar/ }).click();
+  await wait(500);
   if (!prefix) {
-    await main.locator('.menu button', { hasText: 'Bot' }).click();
-    await page.locator('.drop button', { hasText: 'O que não pode' }).click();
-    await page.locator('.tabs button', { hasText: 'Farmar' }).click();
-    await page.waitForTimeout(400);
-    await shoot('proibir', 'O que não pode');
-    await close('O que não pode');
-    await main.locator('.menu button', { hasText: 'Criaturas' }).click();
-    await page.locator('.drop button', { hasText: 'Despertar e seladas' }).click();
-    await page.waitForTimeout(700);
-    await shoot('despertar', 'Despertar e seladas');
-    await close('Despertar e seladas');
-    await main.locator('.menu button', { hasText: 'Batalha' }).click();
-    await page.locator('.drop button', { hasText: 'Melhor time' }).click();
+    await main.locator('select[name=room]').selectOption({ index: 2 });
+    await main.locator('.btn', { hasText: 'Testar o time' }).click();
+    await main.locator('.tested', { hasText: /vence|Não deu/ }).waitFor({ timeout: 90000 }).catch(() => console.log('teste do mapa não terminou'));
+    await main.locator('.page').evaluate((n) => { const c = n.querySelector('.pc.open'); n.scrollTop += c.getBoundingClientRect().top - n.getBoundingClientRect().top - 6; });
+    await wait(300);
+  }
+  await shoot(prefix + 'passo');
+  if (!prefix) await main.locator('select[name=room]').selectOption('');
+  await wolf.getByRole('button', { name: /Ajustar/ }).click();
+  await main.locator('.add').click();
+  await wait(400);
+  await shoot(prefix + 'adicionar');
+  await main.locator('.add').click();
+  await main.locator('.tab', { hasText: 'Criaturas' }).click();
+  await wait(500);
+  await main.locator('.cell', { hasText: 'Wolf' }).click();
+  await wait(300);
+  await shoot(prefix + 'criaturas');
+  await main.locator('.pill', { hasText: 'Que faltam' }).click();
+  await wait(400);
+  await main.locator('.cell').nth(4).click();
+  await wait(300);
+  await shoot(prefix + 'faltam');
+  await main.locator('.pill', { hasText: 'Vale investir' }).click();
+  await main.locator('.tab', { hasText: 'Plano' }).click();
+  if (!prefix) {
+    await main.locator('.dots').click();
+    await wait(300);
+    await shoot('menu');
+    await main.locator('.dots').click();
+    for (const [file, item, name] of [['pode', 'Configurações', 'Configurações'], ['automaticos', 'Automáticos', 'Automáticos'], ['dicas', 'Dicas', 'Dicas'], ['despertar', 'Despertar e seladas', 'Despertar e seladas']]) {
+      await menu(item);
+      await shoot(file, name);
+      await close(name);
+    }
+    await menu('Melhor time');
     await page.locator('.btn', { hasText: 'Mapa atual' }).click();
     await page.getByText('no motor do jogo').waitFor({ timeout: 90000 });
-    await page.waitForTimeout(400);
+    await wait(400);
     await shoot('melhor-time', 'Melhor time');
     await close('Melhor time');
   }
-  await main.locator('.big', { hasText: 'Upar' }).click();
-  await page.locator('.btn.go', { hasText: 'Começar' }).click();
-  await page.waitForTimeout(4500);
+  // O primeiro passo que roda é o de masterizar.
+  await main.getByRole('button', { name: /^Tirar Zerar mapas/ }).click().catch(() => {});
+  await main.getByRole('button', { name: 'Começar', exact: true }).click();
+  await wait(9000);
   await shoot(prefix + 'rodando');
 }
 
@@ -131,7 +135,7 @@ async function desktop() {
 async function phone() {
   const it = await open(browser, devices['Pixel 7']);
   // Do celular bastam três telas; as outras são iguais às do computador.
-  await tour(it, 'celular-', (file) => /inicio|masterizar|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
+  await tour(it, 'celular-', (file) => /plano|criaturas|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
 }
 await Promise.all([desktop(), phone()]);
 await browser.close();

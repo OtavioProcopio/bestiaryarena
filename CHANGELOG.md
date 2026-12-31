@@ -1,5 +1,17 @@
 # Versões
 
+## 0.28.0
+- **O plano é seu.** A tela inicial agora é uma lista de passos. Dá para arrastar, tirar, incluir, trocar a criatura, o mapa e onde parar, com Desfazer, mesmo com o bot rodando. Na primeira vez ela já vem montada, e quando acaba o bot segue com o que mais rende.
+- **Masterizar é um passo só, em ciclo:** caçar, upar, subir o tier e repetir. A linha do passo mostra em que ponto está.
+- **Venda:** cópia que ainda serve para subir uma amarela, uma shiny ou uma do plano não é mais vendida. Saem só as que não servem.
+- **Dados** só são usados no passo de masterizar em que você ligar, e só com a criatura dele. A evolução automática nunca usa.
+- Aba **Criaturas**: a coleção com retrato, filtros, busca e ordem. Escolha uma ou várias e mande para o plano. **Que faltam** mostra onde cai cada uma que você não tem.
+- As telas Upar, Masterizar, Farmar, Zerar, Evoluir a conta, Melhores e O que não pode saíram: tudo isso virou passo do plano ou um Sim ou Não em **Configurações > O bot pode**.
+- Visual novo, com o resto das funções num menu só (**⋯**).
+- Caçada longa de uma cópia rara, quando é sugestão do bot, dá a vez aos outros passos e volta.
+- Quem chega ao nível pedido dá a vaga para outra sem calcular o time de novo.
+- Correção: no plano, o autoplay não para mais a cada 20 batalhas.
+
 ## 0.27.0
 - **Evoluir a conta** (botão novo no início): o bot segue uma sequência sozinho e troca de mapa quando precisa. Pega recompensas, faz a task, sobe o tier de quem está pronta, upa, zera mapas, junta cópias e, por fim, sobe a porcentagem dos mapas. Investe só nas amarelas e nas shiny; dá para incluir roxas, azuis ou verdes. Dados vêm proibidos.
 - Zerar mapas > **Subir a porcentagem**: um andar por vez, de sala em sala, até onde o seu time vence. Simula antes e não gasta stamina no andar que não dá. Precisa da melhoria Andares.

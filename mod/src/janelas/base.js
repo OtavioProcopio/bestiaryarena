@@ -57,7 +57,7 @@ export function place(node, left, top) {
 }
 export function closeMenu() {
   root.querySelectorAll('.drop').forEach((d) => d.remove());
-  root.querySelectorAll('.menu .open').forEach((b) => b.classList.remove('open'));
+  root.querySelectorAll('.bar .open').forEach((b) => b.classList.remove('open'));
   estado.openMenu = null;
 }
 
@@ -78,7 +78,7 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
   const bar = make('div', 'bar');
   const close = make('button', '', '×', onClose);
   close.setAttribute('aria-label', 'Fechar');
-  bar.append(make('i'), make('b', '', title));
+  bar.append(make('b', '', title));
   // Recolher deixa só a barra e o que estiver marcado com "keep": o jogo aparece e o STOP continua à mão.
   const roll = make('button', '', '', () => setRolled(!win.classList.contains('rolled')));
   const setRolled = (on) => {
@@ -90,7 +90,7 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
     // No celular a barra cresce para cima e volta para o mesmo lugar, sem parar no meio da tela.
     if (win.isConnected) place(win, win.offsetLeft, small() && key === 'main' ? bottom - win.offsetHeight : win.offsetTop);
   };
-  bar.append(roll, close);
+  if (key === 'main') bar.append(roll); else bar.append(roll, close);
   bar.addEventListener('dblclick', (e) => { if (e.target.tagName !== 'BUTTON') setRolled(!win.classList.contains('rolled')); });
   win.addEventListener('pointerdown', () => raise(win), true);
   bar.addEventListener('pointerdown', (e) => {

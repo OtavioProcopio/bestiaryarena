@@ -1,0 +1,100 @@
+// Roda o plano: sempre o primeiro passo que dá para fazer agora. Mudou a lista no meio, ele se ajusta depois da batalha.
+import { growthWatch, tooHard } from '../batalha/fases.js';
+import { cfg } from '../nucleo/config.js';
+import { Halt } from '../nucleo/erros.js';
+import { estado } from '../nucleo/estado.js';
+import { log } from '../nucleo/registro.js';
+import { checkEpoch, sleep } from '../nucleo/tarefas.js';
+import { launch } from '../objetivos/objetivos.js';
+import { claimAll, readyRewards } from '../roteiro/recompensas.js';
+import { dropStep, findStep, kindKey, plan, signOf } from './plano.js';
+import { refill } from './sugerir.js';
+import { TYPES, viewOf } from './tipos.js';
+
+const RETRY = 30; // batalhas até tentar de novo um passo que não deu
+const TURN = 40; // batalhas seguidas atrás de cópia rara, numa sugestão do bot, antes de adiantar outro passo
+const PAUSE = 1000; // o bot pergunta a toda hora se deve parar: uma conta por segundo basta
+
+// Passo que não deu: { sign, why, at }. Mudou o passo, a conta cresceu ou passaram algumas batalhas: vale tentar de novo.
+const stuck = new Map();
+export function stuckWhy(step) {
+  const x = stuck.get(step.id);
+  if (x && (x.sign !== signOf(step) || estado.battles - x.at >= RETRY)) stuck.delete(step.id);
+  return stuck.get(step.id)?.why ?? '';
+}
+// Em que pé está, para saber se a rodada serviu de algo.
+const mark = (s) => { const v = viewOf(s); return v.text + '/' + v.part; };
+const dot = (text) => (/[.!?]$/.test(text) ? text : text + '.');
+const runnable = (s) => { if (stuckWhy(s)) return false; const v = viewOf(s); return !v.wait && !v.done; };
+const nextStep = () => plan.steps.find(runnable);
+// Cópia rara pode levar centenas de batalhas. Passo que você criou ou mudou fica até o fim; numa sugestão, os outros andam no meio.
+const longHunt = (step, start) => !step.mine && estado.battles - start >= TURN && !!viewOf(step).cycle?.some((c) => c.key === 'copias' && c.now) && plan.steps.some((s) => s !== step && runnable(s));
+
+// Tira da lista o que terminou.
+function clean() {
+  for (const s of plan.steps.filter((x) => viewOf(x).done)) { log('Passo pronto: ' + TYPES[s.do].title(s) + '.', 'good'); dropStep(s.id); }
+}
+
+async function walk(status, mine) {
+  const from = estado.battles;
+  const over = () => estado.battles - from >= cfg.accountBattles;
+  const grew = growthWatch();
+  let claim = true;
+  const failed = new Set(); // sugestões que não deram nesta rodada: não voltam
+  stuck.clear();
+  if (!plan.steps.length) refill();
+  while (!over()) {
+    checkEpoch(mine);
+    if (claim && readyRewards().length) try { await claimAll(mine); } catch (error) { checkEpoch(mine); if (!(error instanceof Halt)) throw error; claim = false; log('Recompensas: ' + error.message, 'warn'); }
+    if (grew()) { stuck.clear(); tooHard.clear(); }
+    clean();
+    estado.focus = new Set(plan.steps.flatMap((s) => s.who));
+    const step = nextStep();
+    if (!step) {
+      if (cfg.planRefill && refill((s) => failed.has(kindKey(s)))) { log('Terminei o que dava no plano. Coloquei no fim o que mais rende agora.', 'good'); continue; }
+      break;
+    }
+    const type = TYPES[step.do];
+    const sign = signOf(step);
+    const start = estado.battles;
+    const before = mark(step);
+    estado.step = step.id;
+    log('Plano: ' + type.title(step) + '.', 'good');
+    status(type.title(step));
+    let asked = 0;
+    let stop = false;
+    let later = false;
+    const enough = () => {
+      if (stop || Date.now() - asked < PAUSE) return stop;
+      asked = Date.now();
+      later = longHunt(step, start);
+      return (stop = later || over() || (claim && readyRewards().length > 0) || findStep(step.id) !== step || signOf(step) !== sign || nextStep()?.id !== step.id);
+    };
+    let why = '';
+    try { await type.run(step, { status, mine, enough }); } catch (error) {
+      checkEpoch(mine);
+      if (!(error instanceof Halt)) throw error;
+      why = error.message;
+    } finally { estado.step = null; }
+    // Não lutou nem mudou nada: não insiste.
+    if (!why && !stop && estado.battles === start && mark(step) === before) why = 'não havia o que fazer agora';
+    if (later && !why && findStep(step.id) === step) {
+      stuck.set(step.id, { sign, why: 'Volto já: as cópias demoram a cair, então adianto os outros.', at: estado.battles });
+      log(type.title(step) + ': as cópias demoram a cair. Adianto os outros passos e volto.');
+    } else if (why && findStep(step.id) === step && signOf(step) === sign) {
+      stuck.set(step.id, { sign, why, at: estado.battles });
+      failed.add(kindKey(step));
+      log(type.title(step) + ': ' + dot(why) + ' Passo para o próximo.', 'warn');
+    }
+    await sleep(50);
+  }
+  if (over()) return log('Fiz ' + (estado.battles - from) + ' batalhas, o limite de cada vez. O plano continua de onde parou quando você começar de novo.', 'good');
+  const left = plan.steps.filter((s) => !viewOf(s).done);
+  if (left.length) throw new Halt('Nada do plano dá para fazer agora. ' + left.slice(0, 3).map((s) => TYPES[s.do].title(s) + ': ' + dot(stuckWhy(s) || viewOf(s).wait || 'não consegui')).join(' '));
+  log('Plano terminado em ' + (estado.battles - from) + ' batalha(s).', 'good');
+}
+
+export const startPlan = () => launch({
+  name: 'Plano',
+  run: async (status, mine) => { try { await walk(status, mine); } finally { if (estado.task?.epoch === mine || !estado.busy) Object.assign(estado, { focus: null, step: null }); } }
+}, { kind: 'plano' });

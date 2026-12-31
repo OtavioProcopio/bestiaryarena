@@ -1,175 +1,126 @@
-// Janela principal: os objetivos ou o que está rodando, status e log.
+// Janela principal: começar e parar, o plano, as suas criaturas e o menu com o resto.
 import { stopAll } from '../automaticos.js';
-import { SHORT, current, progressPanel } from './andamento.js';
 import { openAutos, showAutos } from './automaticos.js';
-import { GOALS, openGoal } from './batalhar.js';
 import { exportDeck } from '../historico/exportar.js';
 import { notify } from '../nucleo/avisos.js';
 import { drinkPotion } from '../inventario/pocoes.js';
-import { button, closeMenu, confirmAction, ico, make, openPanel, openWindow, place, root, small, windows } from './base.js';
+import { button, closeMenu, ico, make, openPanel, openWindow, place, root, small, windows } from './base.js';
 import { openSettings } from './configuracoes.js';
 import { askFuse, askScrolls, askSell } from './confirmacoes.js';
+import { drawHerd, herdPage } from './criaturas.js';
 import { openDice } from './dados-stats.js';
+import { openAwaken } from './despertar.js';
 import { openData } from './historico.js';
 import { openStart } from './iniciar.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openTeams, worker } from './melhor-time.js';
-import { openRanking } from './ranking.js';
-import { openRules } from './regras.js';
-import { openAwaken } from './despertar.js';
-import { openPlan, openShop } from './roteiro.js';
+import { drawPlan, planPage, tidyPlan, toastBar } from './plano.js';
+import { openShop, openTips } from './roteiro.js';
 import { openShiny } from './shiny.js';
-import { cfg, defaults, saveConfig } from '../nucleo/config.js';
+import { cfg, saveConfig } from '../nucleo/config.js';
 import { VERSION } from '../nucleo/constantes.js';
-import { auto, count, estado, run } from '../nucleo/estado.js';
-import { bestiary, readState, stock } from '../nucleo/jogo.js';
-import { log, logLines } from '../nucleo/registro.js';
+import { auto, estado, run } from '../nucleo/estado.js';
+import { big, shortExp } from '../nucleo/formato.js';
+import { bestiary, readState, sessionActive } from '../nucleo/jogo.js';
+import { logLines } from '../nucleo/registro.js';
 import { runQuick } from '../nucleo/tarefas.js';
-import { keepOnStop } from '../objetivos/objetivos.js';
+import { keepOnStop, spent } from '../objetivos/objetivos.js';
+import { startPlan } from '../plano/rodar.js';
 
-function showStatus() {
-  openPanel('status', 'Status', (body) => { body.append(make('div', 'list')); });
-  refresh();
-}
+const SHORT = { potion: 'poção', fuse: 'juntar', open: 'abrir', sell: 'venda', care: 'creche', evolve: 'evolução', quest: 'quests' };
 
 const about = () => openPanel('about', 'Sobre', (body) => {
   body.append(
     make('p', '', 'BestiaryBot NG ' + VERSION + '. Homenagem ao TibiaBot NG, sem ligação com ele nem com o jogo.'),
     make('p', '', 'Funções adaptadas do Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad), licença MIT. Ícones e retratos são os do próprio jogo.'),
-    make('p', '', 'STOP para o objetivo e deixa ligado o que você já tinha ligado. Outro STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.')
+    make('p', '', 'STOP para o plano e deixa ligado o que você já tinha ligado. Outro STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.')
   );
 });
-// Item: [rótulo, ação, marcado?, ícone]; null é um separador.
-const MENUS = {
-  Batalhar: () => [
-    ...GOALS.map(([kind, icon, name]) => [name + '...', () => openGoal(kind), undefined, icon]),
-    null,
-    ['Roteiro...', openPlan, undefined, 'quest'],
-    ['Iniciar batalha...', openStart, undefined, 'fight'],
-    ['Melhor time...', () => openTeams(), undefined, 'autosetup'],
-    ['Meus mapas...', openMaps, undefined, 'boosted-map']
-  ],
-  Criaturas: () => [
-    ['Melhores criaturas...', openRanking, undefined, 'star-tier-4'],
-    ['Rodar stats (dados)...', () => openDice(), undefined, 'mini-dicemanipulator'],
-    ['Vender criaturas...', askSell, undefined, 'goldpile'],
-    ['Despertar e seladas...', openAwaken, undefined, 'star-tier-awaken'],
-    ['Caça a shiny...', openShiny, undefined, 'shiny-star']
-  ],
-  Itens: () => [
-    ['Melhorar itens...', openItems, undefined, 'equips'],
-    ['Loja de melhorias...', openShop, undefined, 'goldpile'],
-    null,
-    ['Beber uma poção', () => runQuick('Poção', drinkPotion), undefined, 'stamina1'],
-    ['Juntar pergaminhos...', askFuse, undefined, 'summonscroll3'],
-    ['Usar pergaminhos...', askScrolls, undefined, 'summonscroll1']
-  ],
-  Bot: () => [
-    ['Automáticos...', openAutos, undefined, 'autoplay'],
-    ['O que não pode...', () => openRules(), undefined, 'no'],
-    ['Configurações...', () => openSettings(), undefined, 'upgrades'],
-    ['Dados...', () => openData(), undefined, 'graph'],
-    ['Status', showStatus, undefined, 'monster-list'],
-    null,
-    ['Exportar deck...', exportDeck, undefined, 'bag'],
-    ['Limpar log', () => { logLines.length = 0; renderLog(); }, undefined, 'refresh'],
-    ['Restaurar padrões', () => confirmAction('Restaurar padrões', 'Todas as configurações voltam ao padrão. Seus dados e times guardados ficam.', [], 'Restaurar', () => { Object.assign(cfg, defaults, { left: cfg.left, top: cfg.top }); saveConfig(); log('Configurações restauradas.'); }), undefined, 'upgrades'],
-    null,
-    ['Sobre', about, undefined, 'info'],
-    ['Sair', () => notify('sair'), undefined, 'no']
-  ]
-};
-
-function dropdown(items, left, top, level) {
-  root.querySelectorAll('.drop').forEach((d) => { if (Number(d.dataset.level) >= level) d.remove(); });
+// Tudo o que não é o plano, num menu só: [título, [nome, ícone, ação]...]
+const MENU = [
+  ['Batalha', ['Iniciar batalha', 'fight', () => openStart()], ['Melhor time', 'autosetup', () => openTeams()], ['Meus mapas', 'map', openMaps]],
+  ['Criaturas', ['Rodar stats', 'mini-dicemanipulator', () => openDice()], ['Vender criaturas', 'goldpile', askSell], ['Despertar e seladas', 'star-tier-awaken', openAwaken], ['Caça a shiny', 'shiny-star', openShiny]],
+  ['Itens', ['Melhorar itens', 'equips', openItems], ['Loja de melhorias', 'upgrades', openShop], ['Beber uma poção', 'stamina1', () => runQuick('Poção', drinkPotion)], ['Juntar pergaminhos', 'summonscroll3', askFuse], ['Usar pergaminhos', 'summonscroll1', askScrolls]],
+  ['Bot', ['Dicas', 'quest', openTips], ['Automáticos', 'autoplay', openAutos], ['Configurações', 'yes', () => openSettings()], ['Histórico', 'graph', () => openData()], ['Exportar deck', 'bag', exportDeck], ['Sobre', 'info', about], ['Sair', 'no', () => notify('sair')]]
+];
+function toggleMenu(from) {
+  const was = estado.openMenu;
+  closeMenu();
+  if (was) return;
+  estado.openMenu = 'menu';
+  from.classList.add('open');
   const drop = make('div', 'drop');
-  drop.dataset.level = level;
   drop.setAttribute('role', 'menu');
-  for (const item of items) {
-    if (!item) { drop.append(make('hr')); continue; }
-    const [label, action, checked, icon] = item;
-    const sub = Array.isArray(action);
-    const entry = make('button');
-    entry.setAttribute('role', checked === undefined ? 'menuitem' : 'menuitemcheckbox');
-    if (checked !== undefined) entry.setAttribute('aria-checked', String(checked));
-    const mark = make('span', '', icon ? null : checked ? '✓' : '');
-    if (icon) mark.append(ico(icon));
-    entry.append(mark, make('span', '', label), make('span', '', sub ? '▸' : checked ? '✓' : ''));
-    const openSub = () => { const r = entry.getBoundingClientRect(); dropdown(action, r.right - 2, r.top - 3, level + 1); };
-    entry.addEventListener('click', () => { if (sub) return openSub(); closeMenu(); action(); });
-    entry.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      if (sub) openSub();
-      else root.querySelectorAll('.drop').forEach((d) => { if (Number(d.dataset.level) > level) d.remove(); });
-    });
-    drop.append(entry);
+  for (const [title, ...items] of MENU) {
+    const duo = make('div', 'duo');
+    for (const [name, icon, action] of items) {
+      const entry = button('', icon, make('span', '', name), () => { closeMenu(); action(); });
+      entry.setAttribute('role', 'menuitem');
+      duo.append(entry);
+    }
+    drop.append(make('p', 'head', title), duo);
   }
   root.append(drop);
-  place(drop, left, top);
+  const r = from.getBoundingClientRect();
+  place(drop, r.right - drop.offsetWidth, r.bottom + 6);
 }
 
-function toggleMenu(name, button) {
-  const same = estado.openMenu === name;
-  closeMenu();
-  if (same) return;
-  estado.openMenu = name;
-  button.classList.add('open');
-  const r = button.getBoundingClientRect();
-  dropdown(MENUS[name](), r.left, r.bottom, 1);
+let shownTab = '';
+function showTab(key) {
+  cfg.tab = key;
+  saveConfig();
+  refresh();
+}
+function drawTab() {
+  const win = windows.main;
+  for (const t of win.querySelectorAll('.tab')) t.setAttribute('aria-selected', String(t.dataset.key === cfg.tab));
+  if (shownTab === cfg.tab && win.querySelector('.view').children.length) return;
+  shownTab = cfg.tab;
+  win.querySelector('.view').replaceChildren(...(cfg.tab === 'criaturas' ? herdPage() : [planPage()]));
 }
 
 export function buildMain() {
   const win = openWindow('main', 'BestiaryBot NG', () => notify('sair'));
-  const menu = make('div', 'menu');
-  for (const name of Object.keys(MENUS)) {
-    const entry = make('button', '', name, () => toggleMenu(name, entry));
-    entry.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && estado.openMenu && estado.openMenu !== name) toggleMenu(name, entry); });
-    menu.append(entry);
+  win.classList.add('main');
+  const bar = win.querySelector('.bar');
+  const roll = bar.lastElementChild; // a principal não tem fechar: sair fica no menu, para não ser sem querer
+  for (const [key, icon, name] of [['plano', 'quest', 'Plano'], ['criaturas', 'creature', 'Criaturas']]) {
+    const tab = button('tab', icon, name, () => { closeMenu(); showTab(key); });
+    tab.dataset.key = key;
+    tab.setAttribute('role', 'tab');
+    bar.insertBefore(tab, roll);
   }
-  const main = make('div', 'main');
+  const more = make('button', 'dots', '⋯', () => toggleMenu(more));
+  more.setAttribute('aria-label', 'Menu');
+  bar.insertBefore(more, roll);
+
+  const now = make('div', 'now keep');
+  const line = make('div', 'go2');
+  line.append(button('btn go wide', null, 'Começar', () => { closeMenu(); tidyPlan(); startPlan(); }), button('btn stop wide', null, 'STOP', () => stopAll(undefined, keepOnStop())));
+  now.append(line, make('p', 'say'), make('div', 'sum'));
+
   const gauges = make('div', 'gauges');
-  for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas no bestiário'], ['scrolls', 'summonscroll1', 'Pergaminhos (tipos 1 a 5)'], ['potions', 'stamina1', 'Poções (tipos 1 a 5)'], ['gold', 'goldpile', 'Gold'], ['where', 'map', 'Mapa aberto']]) {
+  for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas usadas no bestiário'], ['gold', 'goldpile', 'Gold'], ['dust', 'dust', 'Poeira'], ['where', 'map', 'Mapa aberto']]) {
     const g = make('span');
     g.title = name;
     g.append(ico(icon), make('span', key, '-'));
     gauges.append(g);
   }
-  const strip = make('div', 'strip keep');
-  strip.append(make('i', 'led'), make('div', 'off'), make('button', 'btn stop', 'STOP', () => stopAll(undefined, keepOnStop())));
+  const logbox = make('div', 'logbox');
   const box = make('div', 'list log');
   box.setAttribute('role', 'log');
-  win.style.width = '512px'; // fixa: texto longo no log não pode empurrar o STOP para baixo de outra janela
-  win.append(menu, main, strip, box, gauges);
-  drawMain();
+  const toggle = make('button', 'logbar', null, () => { cfg.logOpen = Number(!cfg.logOpen); saveConfig(); renderLog(); fit(); });
+  toggle.setAttribute('aria-label', 'Registro');
+  toggle.append(ico('monster-list'), make('span', 'last'), make('span', 'arrow'));
+  logbox.append(toggle, box);
+  win.append(now, make('div', 'view'), make('div', 'toastbox'), logbox, gauges);
+  drawTab();
+  drawPlan();
   place(win, cfg.left, cfg.top);
 }
-
-// Parado, a janela pergunta para que batalhar. Rodando, vira o quadro do que está acontecendo.
-function home() {
-  const tiles = make('div', 'tiles');
-  for (const [kind, icon, name, why] of GOALS) {
-    const tile = button(kind === 'conta' ? 'big first' : 'big', icon, '', () => { closeMenu(); openGoal(kind); });
-    const text = make('span');
-    text.append(make('b', '', name), make('small', '', why));
-    tile.append(text);
-    tiles.append(tile);
-  }
-  const side = make('div', 'side');
-  for (const [icon, name, action] of [['quest', 'Roteiro', openPlan], ['star-tier-4', 'Melhores', openRanking], ['autoplay', 'Automáticos', openAutos], ['graph', 'Histórico', () => openData()]]) side.append(button('btn', icon, name, () => { closeMenu(); action(); }));
-  return [make('p', 'label', 'Batalhar para...'), tiles, side];
-}
-let shown = null;
-function drawMain() {
-  const main = windows.main?.querySelector('.main');
-  if (!main) return;
-  const task = current();
-  if (task) main.replaceChildren(progressPanel(task, drawMain));
-  else if (shown !== main) main.replaceChildren(...home());
-  shown = task ? null : main;
-  // Ao mudar de tamanho no celular, a janela continua encostada embaixo.
-  if (small() && !windows.main.classList.contains('rolled')) place(windows.main, 0, innerHeight);
-}
+// No celular a janela continua encostada embaixo quando muda de tamanho.
+const fit = () => { const win = windows.main; place(win, win.offsetLeft, small() ? innerHeight : win.offsetTop); };
 
 // A hora fica apagada, para a mensagem aparecer primeiro.
 function logLine({ level, text }) {
@@ -178,50 +129,58 @@ function logLine({ level, text }) {
   line.append(make('time', '', time || ''), rest);
   return line;
 }
-
 export function renderLog() {
   const box = windows.main?.querySelector('.log');
   if (!box) return;
   box.replaceChildren(...logLines.map((l) => logLine(l)));
+  box.hidden = !cfg.logOpen;
+  windows.main.querySelector('.logbar .last').textContent = cfg.logOpen ? 'Registro' : (logLines.at(-1)?.text ?? '');
+  windows.main.querySelector('.logbar .arrow').textContent = cfg.logOpen ? '▾' : '▴';
   box.scrollTop = box.scrollHeight;
 }
 
+// O alto da janela: um botão só, o que está fazendo e o que já rendeu.
+function drawNow() {
+  const win = windows.main;
+  const s = readState();
+  const task = estado.task;
+  const planning = estado.busy && task?.goal?.kind === 'plano';
+  const active = [...Object.keys(auto).filter((key) => auto[key]).map((key) => SHORT[key])];
+  const busy = estado.busy || !!estado.quick || run.phase !== 'idle' || !!worker || !!(s && sessionActive(s));
+  const go = win.querySelector('.now .go');
+  go.hidden = busy;
+  win.querySelector('.now .stop').hidden = !busy && !active.length;
+  const doing = estado.testing ? 'Testando no sandbox' : estado.busy ? (estado.doing && estado.doing !== task?.name ? estado.doing[0].toUpperCase() + estado.doing.slice(1) : task?.say || task?.name || '') : run.phase !== 'idle' ? 'Batalha em ' + (s?.map ?? 'andamento') : worker ? 'Calculando times' : '';
+  const ended = !busy && task?.goal && task.ended && !task.ended.ok && task.ended.why !== 'Você parou.';
+  const say = win.querySelector('.now .say');
+  say.textContent = doing || (ended ? 'Parei: ' + task.ended.why : active.length ? 'Ligados: ' + active.join(', ') : 'Parado. Faço os passos de cima para baixo.');
+  say.classList.toggle('bad', !!ended && !doing);
+  const sum = win.querySelector('.now .sum');
+  sum.hidden = !task?.goal || !(planning || task.ended);
+  if (sum.hidden) return;
+  const x = spent(task);
+  sum.replaceChildren(...[[x.wins + '/' + x.fights, 'vitórias'], [big(x.stamina), 'stamina'], [x.xp ? shortExp(x.xp) : '0', 'XP cada'], [String(x.drops), 'criaturas']].map(([value, name]) => { const cell = make('div', '', name); cell.prepend(make('b', '', value)); return cell; }));
+}
+
 export function refresh() {
-  const line = windows.main?.querySelector('.strip div');
-  if (!line) return;
-  // Com a janela aberta, o quadro já diz o que está rodando; recolhida, só sobra esta linha.
-  const board = current();
-  const full = windows.main.classList.contains('rolled') || !board || !!board.ended;
-  const active = [...Object.keys(auto).filter((key) => auto[key]).map((key) => SHORT[key]), full && run.phase !== 'idle' && 'batalha', estado.testing ? 'teste no sandbox' : full && estado.busy && estado.doing, worker && 'calculando'].filter(Boolean);
-  const busy = estado.busy || run.phase !== 'idle';
-  line.textContent = active.length ? (full ? 'Ativo: ' : 'Ligados: ') + active.join(', ') : busy ? 'Rodando' : 'Parado';
-  line.title = line.textContent;
-  line.className = active.length || busy ? 'on' : 'off';
-  windows.main.querySelector('.led').classList.toggle('lit', active.length > 0 || busy);
+  const win = windows.main;
+  if (!win) return;
+  drawNow();
+  drawTab();
+  if (!win.classList.contains('rolled')) { if (cfg.tab === 'criaturas') drawHerd(); else drawPlan(); }
+  const bar = toastBar();
+  const box = win.querySelector('.toastbox');
+  if (box.textContent !== (bar?.textContent ?? '')) box.replaceChildren(...(bar ? [bar] : []));
   windows.start?.redraw?.();
   showAutos();
-  drawMain();
   const s = readState();
-  const show = (v) => v ?? '?';
   const space = bestiary();
-  const sumOf = (prefix) => [1, 2, 3, 4, 5].reduce((n, t) => n + stock(prefix + t), 0);
-  const gauge = (key, text, bad) => { const g = windows.main.querySelector('.gauges .' + key); g.textContent = text; g.classList.toggle('bad', !!bad); };
-  gauge('stamina', show(s?.stamina), false);
+  const gauge = (key, text, bad) => { const g = win.querySelector('.gauges .' + key); g.textContent = text; g.classList.toggle('bad', !!bad); };
+  gauge('stamina', s?.stamina ?? '?', false);
   gauge('bestiary', space ? space.have + '/' + space.size : '?', space?.full);
-  gauge('scrolls', sumOf('summonScroll'), false);
-  gauge('potions', sumOf('stamina'), false);
   gauge('gold', s?.gold == null ? '?' : s.gold.toLocaleString('pt-BR'), false);
+  gauge('dust', big(globalThis.state?.player?.getSnapshot().context.dust || 0), false);
   gauge('where', s?.map ?? '-', false);
-  const list = windows.status?.querySelector('.list');
-  if (!list) return;
-  list.replaceChildren(...(!s ? ['Aguardando o estado do jogo...'] : [
-    'Jogador: ' + s.name + ' | Gold: ' + show(s.gold),
-    'Stamina: ' + show(s.stamina) + ' | Custo do mapa: ' + show(s.cost),
-    'Mapa: ' + show(s.map) + ' | Modo: ' + show(s.mode),
-    'Autoplay: ' + s.session + ' | Batalhas: ' + s.runs,
-    'Poções (1 a 5): ' + [1, 2, 3, 4, 5].map((t) => stock('stamina' + t)).join(' / '),
-    'Pergaminhos (1 a 5): ' + [1, 2, 3, 4, 5].map((t) => stock('summonScroll' + t)).join(' / '),
-    'Nesta sessão: ' + count.potion + ' poções, ' + count.fused + ' fusões, ' + count.scrolls + ' pergaminhos',
-    'Vendidas: ' + count.sold + ' por ' + count.gold + ' gold'
-  ]).map((t) => make('div', '', t)));
+  if (small() && !win.classList.contains('rolled')) fit();
+  else if (win.offsetTop + win.offsetHeight > innerHeight) fit();
 }

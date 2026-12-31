@@ -1,17 +1,15 @@
 // Treino no mapa que você escolheu, levando o máximo de criaturas que ganham XP e ainda vencendo.
-import { fightUntil } from '../batalha/farmar.js';
 import { recall, remember, world } from '../batalha/memoria.js';
 import { percentOf, searchTeams } from '../batalha/times.js';
 import { takeOut } from '../inventario/vaga-creche.js';
-import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt, Stuck } from '../nucleo/erros.js';
+import { estado } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
 import { contextOf, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { checkEpoch } from '../nucleo/tarefas.js';
 import { fillGaps, learnersNow } from './grupo.js';
-import { planOf } from './maestria.js';
+import { invest, planOf } from './maestria.js';
 import { xpOf } from './xp.js';
 
 export const BOOSTED = 'boosted'; // "o boosted de hoje": muda todo dia
@@ -24,8 +22,10 @@ export function roomFor(where) {
   return room ?? null;
 }
 
-// Quem ainda ganha XP. Quem já tem as cópias vale mais: chegando ao nível máximo, evolui e libera as vagas delas.
-export const learnerWorth = () => new Map(learnersNow().map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
+// Quem ainda ganha XP. Quem já tem as cópias vale mais: chegando ao nível máximo, evolui e libera as vagas delas. Quem está no plano também.
+// As em que não vale investir só entram se a vaga ficaria vazia: a XP delas sai de graça.
+const SPARE = 0.2;
+export const learnerWorth = () => new Map(learnersNow(true).map((x) => [x.m.id, (estado.focus && !invest(x.m) ? SPARE : 1) * (x.need && !x.missing ? 1.5 : 1) * (estado.focus?.has(x.m.id) ? 1.3 : 1)]));
 
 // O time deste mapa com o máximo de criaturas ganhando XP: { room, team, known, good }.
 // id: criatura fixa. min: chance mínima. good: false devolve o mais perto que chegou.
@@ -56,7 +56,7 @@ export async function pickedTeam({ room, id = null, min = cfg.masterChance }, st
   if (!closest) throw new Stuck('Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.');
   return { room, team: closest, good: false };
 }
-export const tooWeak = ({ room, team }, min = cfg.masterChance) => 'O melhor time vence só ' + percentOf(team) + '% em ' + roomName(room.id) + ' e o mínimo é ' + min + '%. Não gastei stamina. O mínimo muda em Mais opções.';
+export const tooWeak = ({ room, team }, min = cfg.masterChance) => 'O melhor time vence só ' + percentOf(team) + '% em ' + roomName(room.id) + ' e o mínimo é ' + min + '%. Não gastei stamina. O mínimo muda em Configurações, Masterizar.';
 
 // O que esperar da escolha, sem lutar no jogo.
 export async function tryPicked({ where, id }, status, mine) {
@@ -70,28 +70,5 @@ export async function tryPicked({ where, id }, status, mine) {
   const gain = team.criaturas.filter((c) => learners.has(c.id)).length;
   return roomName(room.id) + ': vence ' + percentOf(team) + '% com ' + team.criaturas.map((c) => c.nome).join(', ') + '. ' + gain + ' de ' + team.criaturas.length + ' ganham XP, ~' + big(xp) + ' cada por vitória.' +
     (!plan ? '' : plan.expLeft > 0 ? (xp ? ' ' + speciesName(plan.m) + ' chega ao nível ' + plan.cap + ' em ~' + big(Math.ceil(plan.expLeft / xp)) + ' vitórias.' : '') : ' ' + speciesName(plan.m) + ' já está no nível máximo do tier e não ganha XP agora.') +
-    (good ? '' : ' Está abaixo do mínimo de ' + cfg.masterChance + '%, que você muda em Mais opções.');
-}
-
-// Upar várias, só neste mapa. Devolve quando ninguém mais ganha XP.
-export async function trainPicked(room, status, mine) {
-  const growing = (id) => planOf(id)?.expLeft > 0;
-  let battles = 0;
-  try {
-    for (;;) {
-      checkEpoch(mine);
-      await ensureRoom(mine);
-      if (!learnersNow().length) return log('Todas as criaturas estão no nível máximo do tier delas.', 'good');
-      const left = cfg.masterBattles - battles;
-      if (left <= 0) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido.');
-      const spot = await pickedTeam({ room }, status, mine);
-      if (!spot.good) throw new Halt(tooWeak(spot));
-      const ids = spot.team.criaturas.map((c) => c.id).filter(growing);
-      log((spot.known ? 'Time guardado, sem recalcular. ' : '') + 'Upando ' + ids.length + ' em ' + roomName(room.id) + ' (vence ' + percentOf(spot.team) + '%): ' + spot.team.criaturas.map((c) => c.nome + ' ' + c.nivel).join(', ') + '.', 'good');
-      // Para quando alguém do time chega ao máximo, para outra entrar no lugar.
-      battles += await fightUntil({ room, team: spot.team, done: () => ids.some((x) => !growing(x)), what: 'treino', status, mine, max: left, min: 0 });
-    }
-  } finally {
-    if (battles) log('Treino em ' + roomName(room.id) + ': ' + battles + ' batalha(s).', 'good');
-  }
+    (good ? '' : ' Está abaixo do mínimo de ' + cfg.masterChance + '%, que você muda em Configurações, Masterizar.');
 }

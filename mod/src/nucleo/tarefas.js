@@ -5,6 +5,8 @@ import { count, estado, run } from './estado.js';
 import { player } from './jogo.js';
 import { log } from './registro.js';
 
+// Sem plano, cada tarefa solta para neste número de batalhas. No plano, quem conta é o plano.
+export const battleCap = () => (estado.focus ? Infinity : 60);
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // mine: o número da vez em que a ação começou. Nas que você manda clicando é { epoch, byHand: true }.
@@ -12,7 +14,7 @@ export const checkEpoch = (mine) => { if ((mine?.epoch ?? mine) !== estado.epoch
 
 // Ações curtas que você confirmou na janela não esperam o treino nem a procura de time: rodam junto.
 // Cada uma confere de novo as criaturas antes de pedir ao jogo, e os pedidos continuam um por vez.
-// auto: quem chama é um automático, então vale a lista do que não pode (regras.js).
+// auto: quem chama é um automático, então vale o que você deixou o bot fazer (regras.js).
 export async function runQuick(name, fn, { auto = false } = {}) {
   const mine = estado.epoch;
   while (estado.quick) { await sleep(200); if (mine !== estado.epoch) return false; } // uma por vez, na ordem dos cliques
@@ -42,7 +44,7 @@ export async function exclusive(mine, fn) {
 // já está no mapa e fica protegido, então o resto do inventário pode ser cuidado.
 export const herdFree = () => !estado.busy || run.phase !== 'idle';
 
-// extra: { mode } diz de qual função é a lista do que não pode; { goal, keep, left } quando é um objetivo (veja objetivos/objetivos.js).
+// extra: { goal, keep, left } quando é o plano ou outra tarefa que luta (veja objetivos/objetivos.js).
 export async function runTask(name, fn, extra = {}) {
   if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
   estado.busy = true;

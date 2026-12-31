@@ -14,7 +14,7 @@ import { estado, run } from '../nucleo/estado.js';
 import { bestiary, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
-import { checkEpoch, exclusive } from '../nucleo/tarefas.js';
+import { battleCap, checkEpoch, exclusive } from '../nucleo/tarefas.js';
 import { lockedText } from './copias.js';
 import { masteryList, missingText, planOf, upgradeTier } from './maestria.js';
 import { learnerWorth, pickedTeam, roomFor, tooWeak } from './escolhido.js';
@@ -85,7 +85,7 @@ async function findTraining(plan, status, mine) {
   if (!forExp && bestiary()?.full) throw new Stuck('Bestiário cheio: as cópias de ' + name + ' se perderiam. Venda as sobras antes.');
   if (!rooms.length) throw new Stuck('Nenhum mapa aberto dá ' + name + '.' + lockedText(plan));
   // As outras vagas do time vão para quem ainda precisa de XP. Quem já tem as cópias vale mais: evolui e libera as vagas delas.
-  const learners = new Map(masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id)).map((x) => [x.m.id, x.need && !x.missing ? 1.5 : 1]));
+  const learners = learnerWorth();
   let closest = null;
   for (const [i, { room, same }] of rooms.entries()) {
     estado.doing = 'treino: testando ' + roomName(room.id);
@@ -133,7 +133,7 @@ async function beginTraining(id, { room, team, forExp, same, along, alongIds = [
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
 // id null = fila: segue a sequência do ranking (as que você já tem), pulando as que não têm como avançar.
 // enough: hora de parar sem erro. max: batalhas desta vez.
-export async function masterFully(id, status, mine, where = '', { enough = () => false, max = cfg.masterBattles } = {}) {
+export async function masterFully(id, status, mine, where = '', { enough = () => false, max = battleCap() } = {}) {
   try { await masterLoop(id, status, mine, where, enough, max); } finally { estado.farming = null; estado.diceOver = false; }
 }
 // Quem já está pronta sobe na hora; depois vale a ordem do ranking, e no fim as que não estão nele.
@@ -174,8 +174,8 @@ async function masterLoop(id, status, mine, where, enough, max) {
       if (diceLeft <= 0) { log('Limite de ' + cfg.diceMax + ' dados atingido. Daqui em diante só conto cópia que cair na cor certa.', 'warn'); }
       if (spent) continue;
     }
-    if (battles >= max && max < cfg.masterBattles) return;
-    if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
+    if (battles >= max && max < battleCap()) return;
+    if (battles >= battleCap()) throw new Halt('Limite de ' + battleCap() + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
     if (spot?.alongIds?.some((x) => !(planOf(x)?.expLeft > 0))) spot = null;
     if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
       try { spot = { ...(await pickTraining(plan, status, mine, where)), id: plan.m.id, noDice }; } catch (error) {

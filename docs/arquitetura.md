@@ -10,9 +10,10 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 | `historico/` | Batalhas guardadas, chances de drop e exportação |
 | `batalha/` | Start e pausa, motor do jogo em memória, procura de time, sandbox e fases |
 | `inventario/` | Poções, pergaminhos, venda, creche, dados de stats, itens e evolução |
-| `roteiro/` | O que fazer agora: recompensas, tasks de caça, loja, runas, despertar e a ordem dos passos |
+| `roteiro/` | Dicas: recompensas, tasks de caça, loja, runas e despertar |
 | `treino/` | O que falta para evoluir, treino de uma criatura e em grupo |
-| `objetivos/` | Batalhar para...: o que cada objetivo faz, o que falta, o que gastou e de quais automáticos precisa |
+| `objetivos/` | Como se faz cada trabalho (task, seladas, poções, subir andares), o que gastou e de quais automáticos precisa |
+| `plano/` | A lista de passos (`plano.js`), os tipos de passo (`tipos.js`), as sugestões (`sugerir.js`) e quem roda (`rodar.js`) |
 | `janelas/` | Tudo o que aparece na tela, uma janela por arquivo |
 | `automaticos.js` | Liga, desliga e roda os automáticos |
 | `inicio.js` | Liga o bot, bate o relógio de 1 segundo e desliga |
@@ -25,14 +26,14 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 2. As pastas de regras (`nucleo`, `historico`, `batalha`, `inventario`, `treino`) não importam janelas. Quando algo muda, elas avisam por `nucleo/avisos.js`, e `inicio.js` liga o aviso à janela.
 3. Nenhum módulo depende de outro em círculo.
 4. Pedido ao servidor do jogo só sai por `nucleo/servidor.js`, que espaça os pedidos, nunca repete e para na verificação humana.
-5. Todo pedido que gasta algo tem uma ação em `nucleo/regras.js`, que confere o que a função atual não pode fazer. Pedido sem ação só sai com clique. Há um teste para isso.
+5. Todo pedido que gasta algo tem uma ação em `nucleo/regras.js`, que confere se você deixou. Pedido sem ação só sai com clique. Há um teste para isso.
 6. O que muda durante o uso e serve a mais de um módulo fica em `nucleo/estado.js`.
 7. Toda ação que consome ou vende confere as criaturas de novo logo antes do pedido.
 
 ## Como adicionar uma função
 
 1. A regra vai na pasta do assunto, e a janela em `janelas/`.
-2. Um objetivo novo entra em `objetivos/objetivos.js` e ganha a tela em `janelas/batalhar.js`. O item de menu vai em `janelas/principal.js`; um campo de configuração, em `nucleo/config.js`.
+2. Um tipo de passo novo entra em `plano/tipos.js`: ícone, nome, campos, em que ponto está (`view`) e como roda (`run`). A tela se monta sozinha a partir disso. O item de menu vai em `janelas/principal.js`; um campo de configuração, em `nucleo/config.js`.
 3. O teste vai em `test/casos/`, no arquivo do assunto. As situações prontas estão em `test/ajuda/`.
 4. Se alguma tela mudou, rode `npm run prints` e ajuste `docs/tutorial.md`.
 5. Suba a versão em `package.json`, anote em `CHANGELOG.md` e rode `npm run build` e `npm test`.

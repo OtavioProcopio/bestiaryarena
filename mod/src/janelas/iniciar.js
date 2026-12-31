@@ -2,7 +2,6 @@
 import { startHere } from '../batalha/iniciar.js';
 import { button, ico, make, openPanel, windows } from './base.js';
 import { openSettings } from './configuracoes.js';
-import { ruleChips } from './regras.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
 import { TEAM_GOALS } from '../nucleo/constantes.js';
 import { readState } from '../nucleo/jogo.js';
@@ -67,7 +66,7 @@ export function openStart({ board = false } = {}) {
       here,
       cards('startTeam', [['1', 'autosetup', 'Melhor time', 'Procuro e coloco no mapa.'], ['0', 'creature', 'Time do mapa', 'Uso quem já está lá.']], String(best), (v) => { best = cfg.startBest = Number(v); saveConfig(); adapt(); }),
       cards('startMode', [['1', 'autoplay', 'Autoplay', 'Repete até o limite.'], ['0', 'fight', 'Uma batalha', 'Luta uma vez e para.']], String(cfg.startAuto), (v) => { cfg.startAuto = Number(v); saveConfig(); adapt(); }),
-      goalRow, maxRow, ruleChips('livre'), status, meter, end
+      goalRow, maxRow, status, meter, end
     );
     adapt();
     // O mapa e a stamina mudam com a janela aberta.

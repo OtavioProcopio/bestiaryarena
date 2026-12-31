@@ -5,8 +5,7 @@ import { openSettings } from './configuracoes.js';
 import { cfg } from '../nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES } from '../nucleo/constantes.js';
 import { auto } from '../nucleo/estado.js';
-import { ACTIONS, MODES, can, modeNow } from '../nucleo/regras.js';
-import { openRules } from './regras.js';
+import { ACTIONS, can } from '../nucleo/regras.js';
 
 export const AUTOS = [
   ['potion', 'stamina3', 'potion', () => 'Bebe quando a stamina fica abaixo de ' + cfg.potionBelow + ', até ' + cfg.potionLimit + ' por vez.'],
@@ -34,7 +33,7 @@ export function openAutos() {
       row.append(ico(icon), text, adjust, toggle);
       box.append(row);
     }
-    body.append(make('p', 'off', 'Os objetivos ligam sozinhos o que precisam. Aqui você liga por conta própria.'), box, button('btn', 'no', 'O que cada função não pode', () => openRules()));
+    body.append(make('p', 'off', 'O plano liga sozinho o que precisa enquanto roda. Aqui você deixa ligado por conta própria.'), box, button('btn', 'upgrades', 'O que o bot pode', () => openSettings('allow')));
   });
   showAutos();
 }
@@ -42,6 +41,6 @@ export function showAutos() {
   for (const node of windows.autos?.querySelectorAll('[data-auto]') ?? []) {
     const key = node.dataset.auto;
     node.setAttribute('aria-checked', String(auto[key]));
-    node.parentNode.querySelector('em').textContent = ACTIONS[key] && !can(key) ? 'Proibido agora por ' + MODES[modeNow()] + '.' : key === 'evolve' && !can('dice') ? 'Sem dados: proibido por ' + MODES[modeNow()] + '.' : '';
+    node.parentNode.querySelector('em').textContent = ACTIONS[key] && !can(key) ? 'Você não deixou o bot ' + ACTIONS[key] + '.' : '';
   }
 }

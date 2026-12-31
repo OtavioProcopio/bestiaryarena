@@ -18,19 +18,13 @@ const hard = new Map(); // mapa -> andar em que nenhum time serviu nesta sessão
 const grew = growthWatch();
 
 // Os que ainda sobem, do mais baixo para o mais alto: assim todos vão subindo juntos.
-export function climbable() {
+// room: só este mapa. top: até este andar.
+export function climbable({ room: only = '', top = limit() } = {}) {
   if (!hasFloors()) return [];
   if (grew()) hard.clear();
-  return openRooms().filter((room) => reached(room.id) >= 0 && reached(room.id) < limit() && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1))
+  return openRooms().filter((room) => (!only || room.id === only) && reached(room.id) >= 0 && reached(room.id) < top && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1))
     .sort((a, b) => reached(a.id) - reached(b.id) || a.staminaCost - b.staminaCost);
 }
-export function climbText() {
-  if (!hasFloors()) return 'Para passar de 100%, compre antes a melhoria Andares: menu Itens, Loja de melhorias.';
-  const list = climbable();
-  if (!list.length) return 'Nenhum mapa para subir agora até o ' + floorName(limit()) + '.';
-  return list.length + ' mapa(s) para subir até o ' + floorName(limit()) + '. Começo por ' + roomName(list[0].id) + ', que está no ' + floorName(reached(list[0].id)) + '.';
-}
-export const climbLeft = () => { const list = climbable(); return { text: list.length ? list.length + ' mapa(s) ainda sobem, agora ' + roomName(list[0].id) + ' no ' + floorName(reached(list[0].id) + 1) : 'Nenhum mapa para subir' }; };
 
 // O time do andar: primeiro com o máximo de quem ganha XP; se assim não vence com folga, o mais forte.
 async function teamFor(room, floor, mine) {
@@ -63,13 +57,13 @@ export async function climbOnce(room, status, mine, enough = () => false) {
   return false;
 }
 
-export async function climbRooms(status, mine, enough = null) {
-  if (!hasFloors()) throw new Halt(climbText());
+export async function climbRooms(status, mine, enough = null, pick = {}) {
+  if (!hasFloors()) throw new Halt('Para passar de 100%, compre antes a melhoria Andares: menu ⋯, Loja de melhorias.');
   const from = estado.battles;
   const over = () => (enough ? enough() : estado.battles - from >= cfg.clearBattles);
   let up = 0;
   try {
-    for (let room; !over() && ([room] = climbable()) && room;) { checkEpoch(mine); if (await climbOnce(room, status, mine, over)) up++; }
+    for (let room; !over() && ([room] = climbable(pick)) && room;) { checkEpoch(mine); if (await climbOnce(room, status, mine, over)) up++; }
   } finally { log('Subir andares: ' + up + ' andar(es) em ' + (estado.battles - from) + ' batalha(s).', up ? 'good' : 'warn'); }
   return up;
 }
