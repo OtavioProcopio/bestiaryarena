@@ -142,6 +142,26 @@ test('mapa escolhido: Upar luta no boosted de hoje e troca quem chega ao máximo
   await h.menu('Upar...'); await h.page.locator('select[name=upRoom]').selectOption('boosted'); await h.click('Começar'); await h.says('Upando 2 em', 20000); await h.says('Autoplay iniciado');
   assert.equal((await board(h)).room, 'boo'); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; }); await h.says('Upando 1 em', 20000); await h.click('STOP');
 }, { teamSeconds: 2 });
+const three = (h, slots = []) => h.page.evaluate((slots) => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 27, tier: 0 }), mon('outra', 3, 12, { exp: 9, tier: 0 })]; p.daycareSlots = slots; p.boardConfigs = {}; game.ctx.board.boardConfig = [];
+  setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); }, slots);
+test('upar escolhida: ela entra no time, sai da creche, não gasta nada e para no nível máximo', {}, async (h) => {
+  await useEngine(h); await three(h, [{ id: 'v1', monsterId: 'urso' }]); await h.menu('Upar...'); await h.page.locator('.pickable input[value=urso]').check();
+  assert.equal(await h.page.locator('.body .head').textContent(), '1 escolhida(s)'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
+  assert((await board(h)).allies.some((a) => a.databaseId === 'urso')); assert.deepEqual(await h.calls(), [['inventory.removeFromDaycare', { slotId: 'v1' }]]);
+  await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; }); await h.says('as escolhidas chegaram ao nível máximo', 20000); assert.equal((await h.calls()).length, 1);
+}, { teamSeconds: 2 });
+test('upar escolhida: não liga a evolução nem consome cópias prontas; sem escolha, liga', {}, async (h) => {
+  await useEngine(h); await herd(h); await h.menu('Upar...'); const chip = h.page.locator('input[name=ligar-evolve]'); assert(await chip.isVisible());
+  await h.page.locator('.pickable input[value=urso]').check(); assert(!(await chip.isVisible())); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); await h.page.waitForTimeout(6000);
+  assert(!(await h.calls()).some((c) => /upgradeMonsterTier|dice/.test(c[0]))); await h.click('STOP');
+}, { teamSeconds: 1 });
+test('melhores: Upar abre a tela com a criatura já marcada, e trocar de objetivo pergunta antes', {}, async (h) => {
+  await useEngine(h); await three(h); await h.menu('Upar...'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
+  await h.menu('Melhores criaturas...'); await h.page.locator('.step', { hasText: 'Bear' }).first().locator('button', { hasText: 'Upar' }).click();
+  assert(await h.page.locator('.pickable input[value=urso]').isChecked()); assert.equal(await h.page.locator('.pickable input:checked').count(), 1);
+  await h.click('Começar'); assert.equal((await board(h)).starts, 1); await h.page.locator('.end button', { hasText: /^Trocar$/ }).click();
+  await h.says('Trocando para: Upar', 5000); await h.page.waitForFunction(() => game.starts > 1, null, { timeout: 40000 }); assert((await board(h)).allies.some((a) => a.databaseId === 'urso')); await h.click('STOP');
+}, { teamSeconds: 1 });
 test('iniciar: o critério de mais XP leva quem ainda ganha', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('pronta', 1, 17, { exp: 50, tier: 4 }), mon('nova', 2, 12, { exp: 9, tier: 0 }), mon('cheia', 3, 17, { exp: 50, tier: 4 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = []; });
   await h.menu('Iniciar batalha...'); await h.page.locator('select[name=startGoal]').selectOption('xp'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);

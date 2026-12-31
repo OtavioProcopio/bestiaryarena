@@ -10,11 +10,13 @@ Tudo começa desligado. Os quatro botões grandes são os objetivos. Embaixo fic
 
 A linha de baixo mostra stamina, vagas no bestiário, pergaminhos, poções, gold e o mapa aberto.
 
-## 2. Upar: XP para várias criaturas
+## 2. Upar: XP para quem você escolher
 
 ![Upar](tutorial/upar.jpg)
 
-A lista mostra quem ainda ganha XP e em que ordem entra no time. É só clicar em **Começar**: o bot escolhe o mapa e o time, e troca quem chega ao máximo. Da segunda vez em diante, ele começa pelo último treino, sem calcular tudo de novo.
+A lista mostra quem ainda ganha XP. **Marque uma ou mais** para upar só elas até o nível máximo do tier: as vagas que sobram no time vão para outras que também ganham XP. Nesse modo ele não consome cópias nem dados, a não ser que você já tenha ligado a evolução em Automáticos.
+
+Sem marcar ninguém, é só clicar em **Começar**: o bot escolhe o mapa e o time, e troca quem chega ao máximo. Da segunda vez em diante, ele começa pelo último treino, sem calcular tudo de novo.
 
 Em **Mapa** você pode mandar lutar em um mapa só, ou em **Boosted de hoje**, que muda junto com o jogo.
 
@@ -88,6 +90,12 @@ Servem para quando você joga por conta própria. O botão ao lado de cada um ab
 ![Roteiro](tutorial/roteiro.jpg)
 
 O que mais vale a pena na conta agora, em ordem. O que gasta algo sem volta mostra antes o que será gasto.
+
+## 10. Melhores
+
+![Melhores criaturas](tutorial/melhores.jpg)
+
+A ordem que mais rende na sua conta. **Upar** e **Masterizar** abrem a tela do objetivo com a criatura já escolhida, e nada começa antes de você clicar em **Começar**. **Caçar** aparece nas que você ainda não tem e já começa a lutar.
 
 ## No celular
 

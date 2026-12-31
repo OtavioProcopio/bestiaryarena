@@ -6,7 +6,8 @@ import { runTask } from '../nucleo/tarefas.js';
 import { BOOSTED, boostedRoom, tryPicked } from '../treino/escolhido.js';
 
 // key: onde a escolha fica guardada. idNow: a criatura fixa do momento, ou null.
-export function mapPicker(key, idNow, onChange) {
+// canTest: dá para testar esta escolha?
+export function mapPicker(key, idNow, onChange, canTest = () => true) {
   const row = make('label', 'row');
   const select = make('select', 'pick-map');
   select.name = key;
@@ -27,7 +28,7 @@ export function mapPicker(key, idNow, onChange) {
     if (!ok) say('Não deu para testar. Veja o motivo no log.');
     test.disabled = false;
   });
-  const refresh = () => { test.hidden = !cfg[key]; result.hidden = true; };
+  const refresh = () => { test.hidden = !cfg[key] || !canTest(); result.hidden = true; };
   select.addEventListener('change', () => { cfg[key] = select.value; saveConfig(); refresh(); onChange?.(); });
   refresh();
   return { row, test, result, refresh };

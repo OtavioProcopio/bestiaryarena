@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.23.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.24.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.23.0";
+      VERSION = "0.24.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -250,6 +250,8 @@
         // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
         farming: null,
         // principal que o bot está masterizando agora: a venda não leva as repetidas que ainda servem
+        chosen: /* @__PURE__ */ new Set(),
+        // criaturas que você escolheu no Upar: a creche não leva
         diceOver: false,
         // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
         handRolled: /* @__PURE__ */ new Set(),
@@ -477,7 +479,7 @@
         ]
       };
       CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", goalOff: "", upRoom: "", masterRoom: "", farmWhat: "criatura", farmCreature: 0, farmItem: 0, farmCount: 1 };
+      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", goalOff: "", upRoom: "", upOnly: "", masterRoom: "", farmWhat: "criatura", farmCreature: 0, farmItem: 0, farmCount: 1 };
       for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
@@ -739,11 +741,11 @@
     const KEEP = 12;
     let best = [];
     const group = (t) => t.map((x) => x.m.id).sort().join("+");
-    const keyOf2 = (t) => t.map((x) => x.m.id + "/" + (x.e?.id ?? "") + "/" + x.tile).sort().join("+");
+    const keyOf3 = (t) => t.map((x) => x.m.id + "/" + (x.e?.id ?? "") + "/" + x.tile).sort().join("+");
     const tried = /* @__PURE__ */ new Set();
     async function consider(team) {
-      if (!legal(team) || tried.has(keyOf2(team))) return;
-      tried.add(keyOf2(team));
+      if (!legal(team) || tried.has(keyOf3(team))) return;
+      tried.add(keyOf3(team));
       const first = await score(team, seeds.slice(0, 1));
       const bar = best.find((x) => x.group === group(team))?.points ?? (best.length < KEEP ? -1 : best[best.length - 1].points);
       if (first.points < bar - 60) return;
@@ -1115,6 +1117,33 @@
         "game.equipsToDust": (ids) => ({ equips: ids, free: true })
       };
       account = null;
+    }
+  });
+
+  // mod/src/inventario/vaga-creche.js
+  function putSlot(reply) {
+    const slot = reply.updatedSlot || reply.slotAddedTo;
+    const m = reply.nextMonster || reply.removedMonster;
+    if (!slot) throw new Halt("Resposta inesperada da creche. Recarregue o jogo.");
+    updatePlayer((prev) => ({
+      ...prev,
+      daycareSlots: prev.daycareSlots.map((x) => x.id === slot.id ? slot : x),
+      monsters: m ? prev.monsters.map((x) => x.id === m.id ? { ...x, ...m } : x) : prev.monsters
+    }));
+  }
+  async function takeOut(id, mine) {
+    const slot = (player().daycareSlots || []).find((x) => x?.monsterId != null && String(x.monsterId) === String(id));
+    if (!slot) return;
+    const m = player().monsters.find((x) => x.id === id);
+    putSlot(await api("inventory.removeFromDaycare", { slotId: slot.id }, mine));
+    act("creche", "Creche: " + speciesName(m) + " saiu para lutar, porque você a escolheu.", { m });
+  }
+  var init_vaga_creche = __esm({
+    "mod/src/inventario/vaga-creche.js"() {
+      init_batalhas();
+      init_erros();
+      init_jogo();
+      init_servidor();
     }
   });
 
@@ -2202,21 +2231,21 @@
   });
 
   // mod/src/treino/grupo.js
-  function groupOrder() {
+  function groupOrder(only = null) {
     const place2 = new Map(sequence().filter((x) => x.plan).map((x, i) => [x.plan.m.id, i + 1]));
-    return learnersNow().map((x) => {
+    return learnersNow().filter((x) => !only || only.has(x.m.id)).map((x) => {
       const ready = !!x.need && !x.missing;
       const xp = "falta " + shortExp(x.expLeft) + " de XP até o nível " + x.cap;
       const at = place2.get(x.m.id);
       return { x, ready, at: at ?? Infinity, why: ready ? "já tem as cópias do tier " + (x.tier + 1) + ", " + xp : (at ? "nº " + at + " da sua sequência, " : "fora do ranking, ") + xp };
     }).sort((a, b) => Number(b.ready) - Number(a.ready) || a.at - b.at || a.x.expLeft - b.x.expLeft);
   }
-  async function fillGaps(room, team, needy, mine) {
+  async function fillGaps(room, team, needy, mine, first = null) {
     let best = team;
     for (const [i, { m }] of team.pecas.entries()) {
       if (needy.has(m.id)) continue;
       const others = new Set(best.pecas.filter((_, j) => j !== i).map((x) => x.m.gameId));
-      const line = groupOrder().map((g) => g.x.m).filter((x) => !others.has(x.gameId)).slice(0, TRY_FIRST);
+      const line = groupOrder().map((g) => g.x.m).filter((x) => !others.has(x.gameId)).sort((a, b) => first ? Number(first.has(b.id)) - Number(first.has(a.id)) : 0).slice(0, TRY_FIRST);
       for (const next of line) {
         const rated = await rateTeam(room.id, best.pecas.map((x, j) => j === i ? { ...x, m: next } : x), mine);
         if (percentOf(rated) >= cfg.masterChance) {
@@ -2227,37 +2256,43 @@
     }
     return best;
   }
-  async function lastGroup(mine) {
-    const old = await recall("grupo", cfg.masterChance, mine);
+  async function lastGroup(mine, pick) {
+    const old = await recall(keyOf(pick), cfg.masterChance, mine);
     if (!old) return null;
     const needy = new Set(learnersNow().map((x) => x.m.id));
-    const team = await fillGaps(old.room, old.team, needy, mine);
+    const team = await fillGaps(old.room, old.team, needy, mine, pick.only);
     const { since = 0, count: count2 = 1, boosted } = old.info;
-    if (team !== old.team) remember("grupo", old.room.id, team, old.sign, old.info);
+    if (team !== old.team) remember(keyOf(pick), old.room.id, team, old.sign, old.info);
     const ids = team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
-    if (!ids.length) return null;
+    const wanted = ids.filter((id) => !pick.only || pick.only.has(id)).length;
+    if (!wanted) return null;
     const seen2 = seenIn(old.room.id);
-    return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen2?.wins, xp: xpOf(old.room.id), fresh: old.sign === world() && ids.length >= Math.min(count2, needy.size) && Date.now() - since < DAY && boosted === boostedNow() };
+    return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen2?.wins, xp: xpOf(old.room.id), fresh: old.sign === world() && wanted >= Math.min(count2, pick.only ? groupOrder(pick.only).length : needy.size) && Date.now() - since < DAY && boosted === boostedNow() };
   }
-  async function findGroup(status, mine, before) {
-    const best = await pickGroup(status, mine, before);
-    remember("grupo", best.room.id, best.team, world(), { since: Date.now(), count: best.count, boosted: boostedNow() });
-    return { ...best, fresh: true };
+  async function findGroup(status, mine, before, pick) {
+    const best = await pickGroup(status, mine, before, pick);
+    if (pick.only) {
+      const needy = new Set(learnersNow().map((x) => x.m.id));
+      best.team = await fillGaps(best.room, best.team, needy, mine, pick.only);
+      best.ids = best.team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
+    }
+    remember(keyOf(pick), best.room.id, best.team, world(), { since: Date.now(), count: best.count, boosted: boostedNow() });
+    return { ...best, count: best.ids.length, fresh: true };
   }
-  async function pickGroup(status, mine, before) {
-    const order = groupOrder().map((g) => g.x);
+  async function pickGroup(status, mine, before, pick) {
+    const order = groupOrder(pick.only).map((g) => g.x);
     if (order.length > FIRST) {
-      const best = await searchGroup(order.slice(0, FIRST), status, mine, before);
+      const best = await searchGroup(order.slice(0, FIRST), status, mine, before, pick.room);
       if (best) return best;
     }
-    return searchGroup(order, status, mine, before, true);
+    return searchGroup(order, status, mine, before, pick.room, true);
   }
-  async function searchGroup(list, status, mine, before, last3) {
+  async function searchGroup(list, status, mine, before, only, last3) {
     if (!list.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
     const ids = new Set(list.map((x) => x.m.id));
     const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
     const stats = roomStats();
-    const rooms = openRooms().map((room) => {
+    const rooms = openRooms().filter((r) => !only || r.id === only.id).map((room) => {
       const seen2 = seenIn(room.id, stats);
       const xp = xpOf(room.id);
       return { room, xp, seen: !!seen2?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
@@ -2277,7 +2312,7 @@
         if (count2 && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count: count2, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
       }
     }
-    if (!best && last3) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais levando criaturas que precisam de XP.");
+    if (!best && last3) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only ? "em " + roomName(only.id) + " " : "") + "levando " + (list.length > 4 ? "criaturas que precisam de XP" : list.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Mais opções.");
     return best;
   }
   function tellChanges(before, ids) {
@@ -2292,13 +2327,13 @@
     }
     for (const id of ids) if (!before.has(id)) log("Entrou " + named(id) + ": " + why.get(id) + ".");
   }
-  function refine(spot, mine, before) {
+  function refine(spot, mine, before, pick) {
     const later = { next: null, busy: true };
     const same2 = (t) => t.criaturas.map((c) => c.id).sort().join();
     const doing = estado.doing;
     findGroup(() => {
       estado.doing = doing + " (procurando um melhor)";
-    }, mine, before).then((best) => {
+    }, mine, before, pick).then((best) => {
       estado.doing = doing;
       if (best.room.id !== spot.room.id || same2(best.team) !== same2(spot.team)) later.next = best;
     }).catch(() => {
@@ -2308,7 +2343,7 @@
     });
     return later;
   }
-  async function trainGroup(status, mine, enough = () => false) {
+  async function trainGroup(status, mine, enough = () => false, pick = {}) {
     let later = null;
     let again = false;
     const better = () => {
@@ -2322,11 +2357,16 @@
     let total = 0;
     const levels = () => new Map(player().monsters.map((m) => [m.id, m.exp]));
     try {
+      for (const id of pick.only ?? []) {
+        estado.chosen.add(id);
+        if (planOf(id)?.expLeft) await takeOut(id, mine);
+      }
       while (!enough()) {
         const left = cfg.masterBattles - battles;
         if (left <= 0) throw new Halt("Limite de " + cfg.masterBattles + " batalhas atingido.");
         await ensureRoom(mine);
-        const spot = better() ?? (again ? null : await lastGroup(mine)) ?? await findGroup(status, mine, training);
+        if (pick.only && !groupOrder(pick.only).length) return log("Pronto: as escolhidas chegaram ao nível máximo do tier. Para continuar, suba o tier em Masterizar.", "good");
+        const spot = better() ?? (again ? null : await lastGroup(mine, pick)) ?? await findGroup(status, mine, training, pick);
         again = false;
         tellChanges(training, spot.ids);
         training = new Set(spot.ids);
@@ -2352,7 +2392,7 @@
             return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8;
           };
           if (!spot.fresh && !later?.busy) {
-            later = refine(spot, mine, training);
+            later = refine(spot, mine, training, pick);
             spot.fresh = true;
           }
           await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, cfg.masterBattles - battles);
@@ -2376,10 +2416,11 @@
         }
       }
     } finally {
+      estado.chosen.clear();
       if (battles) log("Treino em grupo: " + battles + " batalha(s), " + big(total) + " de XP somada.", "good");
     }
   }
-  var learnersNow, FIRST, DAY, boostedNow, TRY_FIRST;
+  var learnersNow, FIRST, keyOf, DAY, boostedNow, TRY_FIRST;
   var init_grupo = __esm({
     "mod/src/treino/grupo.js"() {
       init_erros();
@@ -2389,6 +2430,7 @@
       init_times();
       init_batalhas();
       init_espaco();
+      init_vaga_creche();
       init_config();
       init_estado();
       init_formato();
@@ -2399,6 +2441,7 @@
       init_xp();
       learnersNow = () => masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id)).sort((a, b) => a.expLeft - b.expLeft);
       FIRST = 10;
+      keyOf = ({ only, room }) => only ? "escolhidas:" + [...only].sort().join("+") + ":" + (room?.id ?? "") : "grupo";
       DAY = 864e5;
       boostedNow = () => contextOf("daily")?.boostedMap?.roomId ?? null;
       TRY_FIRST = 8;
@@ -2420,32 +2463,22 @@
     const p = player();
     const inUse = inUseIds(p);
     for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) inUse.add(String(x.monsterId));
-    for (const id of lastTrained()) inUse.add(id);
+    for (const id of [...lastTrained(), ...estado.chosen, estado.farming]) inUse.add(String(id));
     return learnersNow().find((x) => !inUse.has(String(x.m.id)))?.m ?? null;
   }
   async function tendDaycare(mine) {
-    const put = (reply) => {
-      const slot = reply.updatedSlot || reply.slotAddedTo;
-      const m = reply.nextMonster || reply.removedMonster;
-      if (!slot) throw new Halt("Resposta inesperada da creche. Recarregue o jogo.");
-      updatePlayer((prev) => ({
-        ...prev,
-        daycareSlots: prev.daycareSlots.map((x) => x.id === slot.id ? slot : x),
-        monsters: m ? prev.monsters.map((x) => x.id === m.id ? { ...x, ...m } : x) : prev.monsters
-      }));
-    };
     for (const { id } of player().daycareSlots) {
       const slotNow = () => player().daycareSlots.find((x) => x.id === id);
       if (slotNow()?.monsterId != null) {
         const c = careState(slotNow());
         if (!c) continue;
         if (c.ready) {
-          put(await api("inventory.levelUpAtDaycare", { slotId: id }, mine));
+          putSlot(await api("inventory.levelUpAtDaycare", { slotId: id }, mine));
           const now = player().monsters.find((x) => x.id === c.m.id);
           const level2 = globalThis.state.utils.expToCurrentLevel(now.exp);
           act("creche", "Creche: " + speciesName(c.m) + " subiu para o nível " + level2 + (level2 >= c.cap ? ", o máximo do tier." : "."), { m: now });
         } else if (c.full && cfg.careSwap && careNext()) {
-          put(await api("inventory.removeFromDaycare", { slotId: id }, mine));
+          putSlot(await api("inventory.removeFromDaycare", { slotId: id }, mine));
           const x = planOf(c.m.id);
           act("creche", "Creche: " + speciesName(c.m) + " saiu no nível máximo (" + c.cap + ")." + (x ? " " + (x.ready ? "PRONTA para o tier " + (x.tier + 1) + "." : "Agora " + missingText(x) + ".") : ""), { m: c.m });
         }
@@ -2453,7 +2486,7 @@
       if (slotNow() && slotNow().monsterId == null && cfg.careSwap) {
         const next = careNext();
         if (!next) continue;
-        put(await api("inventory.addToDaycare", { slotId: id, monsterId: next.id }, mine));
+        putSlot(await api("inventory.addToDaycare", { slotId: id, monsterId: next.id }, mine));
         act("creche", "Creche: " + speciesName(next) + " tier " + (next.tier ?? 0) + " entrou para treinar.", { m: next });
       }
     }
@@ -2468,7 +2501,6 @@
   var CARE_XP;
   var init_creche = __esm({
     "mod/src/inventario/creche.js"() {
-      init_erros();
       init_motor();
       init_memoria();
       init_times();
@@ -2476,6 +2508,8 @@
       init_config();
       init_jogo();
       init_servidor();
+      init_vaga_creche();
+      init_estado();
       init_tarefas();
       init_grupo();
       init_maestria();
@@ -3148,6 +3182,7 @@
   .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; } .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 12px; cursor: pointer; } .chip:has(input:checked) { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .chip input { margin: 0; }
   .more { margin-bottom: 4px; border-top: 1px solid #c5c1b8; } .more summary { padding: 6px 0; color: #44527a; cursor: pointer; font-weight: bold; } .more .row span { flex: 1; } .more .btn { margin: 2px 4px 6px 0; }
   .nears { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; } .nears .near { flex-direction: column; gap: 3px; padding: 5px 2px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; text-align: center; } .nears .near.on { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .nears .face { width: 32px; height: 32px; }
+  .pickable { cursor: pointer; } .pickable:hover { background: #dfe5f2; } .pickable:has(input:checked) { background: #dff2d8; } .pickable input { flex: none; margin: 0; } .step .acts { flex: none; display: flex; flex-direction: column; gap: 4px; } .step .acts .btn { justify-content: center; }
   .tabs.wrap { display: grid; grid-template-columns: repeat(3, 1fr); } .tabs.wrap button { justify-content: center; }
   .switches { width: 380px; background: #fff; border: 1px solid #7f8bab; } .switch { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-bottom: 1px solid #e4e1da; } .switch:last-child { border: 0; } .switch > div { flex: 1; } .switch b { display: block; font-weight: bold; } .switch span { color: #555; line-height: 1.35; } .switch > .ico { width: 18px; height: 18px; } .switch > i { width: 26px; }
   .icon { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 1px solid #98a0b5; border-radius: 3px; background: linear-gradient(#fff, #d4d2cd); }
@@ -3343,6 +3378,7 @@
     return room ?? null;
   }
   async function pickedTeam({ room, id = null, min = cfg.masterChance }, status, mine) {
+    if (id) await takeOut(id, mine);
     const m = id ? player().monsters.find((x) => x.id === id) : null;
     if (id && !m) throw new Stuck("A criatura escolhida não está mais no bestiário.");
     if (m && inDaycareNow(id)) throw new Stuck(speciesName(m) + " está na creche. Tire de lá para treinar em batalha.");
@@ -3371,6 +3407,7 @@
     return { room, team: closest, good: false };
   }
   async function tryPicked({ where, id }, status, mine) {
+    if (id && inDaycareNow(id)) throw new Halt("Ela está na creche. Ao Começar, eu tiro de lá.");
     const room = roomFor(where);
     if (!room) throw new Halt("Escolha um mapa aberto para testar.");
     const { team, good } = await pickedTeam({ room, id }, status, mine);
@@ -3406,6 +3443,7 @@
       init_farmar();
       init_memoria();
       init_times();
+      init_vaga_creche();
       init_espaco();
       init_config();
       init_erros();
@@ -3869,7 +3907,7 @@
   async function lastTraining(plan, mine) {
     const forExp = plan.expLeft > 0;
     if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
-    const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
+    const old = await recall(keyOf2(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
     if (!old || old.sign !== signOf(plan) || forExp && !old.team.criaturas.some((c) => c.id === plan.m.id)) return null;
     const needy = new Set(masteryList({ shinies: true }).filter((x) => x.expLeft).map((x) => x.m.id));
     log("Time guardado para " + speciesName(plan.m) + " em " + roomName(old.room.id) + ", sem recalcular.");
@@ -3901,7 +3939,7 @@
     const old = await lastTraining(plan, mine);
     if (old) return old;
     const spot = await findTraining(plan, status, mine);
-    remember(keyOf(plan), spot.room.id, spot.team, signOf(plan), { same: spot.same });
+    remember(keyOf2(plan), spot.room.id, spot.team, signOf(plan), { same: spot.same });
     return spot;
   }
   async function findTraining(plan, status, mine) {
@@ -3965,6 +4003,7 @@
   }
   async function masterLoop(id, status, mine, where) {
     estado.farming = id;
+    if (id !== null && planOf(id)?.expLeft) await takeOut(id, mine);
     const skipped2 = /* @__PURE__ */ new Set();
     let diceLeft = cfg.diceMax;
     let battles = 0;
@@ -4025,7 +4064,7 @@
       if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
     }
   }
-  var keyOf, signOf;
+  var keyOf2, signOf;
   var init_treino = __esm({
     "mod/src/treino/treino.js"() {
       init_erros();
@@ -4036,6 +4075,7 @@
       init_batalhas();
       init_chances();
       init_dados_stats();
+      init_vaga_creche();
       init_config();
       init_constantes();
       init_estado();
@@ -4047,7 +4087,7 @@
       init_escolhido();
       init_ranking();
       init_xp();
-      keyOf = (plan) => "criatura:" + plan.m.id + (plan.expLeft ? ":xp" : ":copias");
+      keyOf2 = (plan) => "criatura:" + plan.m.id + (plan.expLeft ? ":xp" : ":copias");
       signOf = (plan) => "2/" + world() + "/" + plan.tier + "/" + (copyTiers().length > 0);
     }
   });
@@ -4240,6 +4280,23 @@
         return { text: n ? n + " mapa(s) aberto(s) por zerar, agora " + roomName(pendingRooms()[0].id) : "Nenhum mapa por zerar", part: Math.max(0, 1 - n / Math.max(1, total)) };
       }, run: (status, mine) => clearRooms(mine) };
     }
+    if (goal.kind === "upar" && goal.only?.length) {
+      const only = new Set(goal.only);
+      const mine = () => player().monsters.filter((m) => only.has(m.id));
+      const names = mine().map(speciesName);
+      if (!names.length) throw new Halt("As criaturas escolhidas não estão mais no bestiário.");
+      const start = new Map(mine().map((m) => [m.id, planOf(m.id)?.expLeft || 0]));
+      const total = [...start.values()].reduce((a, b) => a + b, 0);
+      return {
+        name: "Upar " + (names.length > 3 ? names.length + " escolhidas" : names.join(", ")),
+        left: () => {
+          const list = mine().map((m) => planOf(m.id)).filter((x) => x?.expLeft).sort((a, b) => a.expLeft - b.expLeft);
+          const now = list.reduce((sum, x) => sum + x.expLeft, 0);
+          return { text: list.length ? list.slice(0, 3).map((x) => speciesName(x.m) + " nv " + x.level + " de " + x.cap + ", falta " + shortExp(x.expLeft)).join(". ") : "Todas no nível máximo do tier", part: total ? Math.min(1, Math.max(0, 1 - now / total)) : 1 };
+        },
+        run: (status, epoch) => trainGroup(status, epoch, void 0, { only, room: roomFor(goal.where) })
+      };
+    }
     if (goal.kind === "upar") {
       return { name: "Upar criaturas", left: () => {
         const list = learnersNow();
@@ -4267,7 +4324,7 @@
       return false;
     }
     const keep = Object.keys(auto).filter((key) => auto[key]);
-    const mine = helpers(kind).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
+    const mine = helpers(kind, goal.only).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
     for (const key of mine) setAuto(key, true, "O objetivo precisa dela.");
     const say = (text) => {
       if (estado.task) estado.task.say = text;
@@ -4340,7 +4397,7 @@
         zerar: ["potion", "sell", "fuse", "care"]
       };
       skipped = () => cfg.goalOff.split(",").filter(Boolean);
-      helpers = (kind) => NEEDS[kind].map((key) => [key, !skipped().includes(key)]);
+      helpers = (kind, only) => NEEDS[kind].filter((key) => !(only?.length && key === "evolve")).map((key) => [key, !skipped().includes(key)]);
       itemTitle = (gameId) => {
         try {
           return globalThis.state.utils.getEquipment(gameId).metadata.name;
@@ -4774,7 +4831,7 @@
   });
 
   // mod/src/janelas/mapa.js
-  function mapPicker(key, idNow, onChange) {
+  function mapPicker(key, idNow, onChange, canTest = () => true) {
     const row2 = make("label", "row");
     const select = make("select", "pick-map");
     select.name = key;
@@ -4805,7 +4862,7 @@
       test.disabled = false;
     });
     const refresh2 = () => {
-      test.hidden = !cfg[key];
+      test.hidden = !cfg[key] || !canTest();
       result.hidden = true;
     };
     select.addEventListener("change", () => {
@@ -4977,6 +5034,40 @@
     }
   });
 
+  // mod/src/janelas/trocar.js
+  function startOrSwap(name, start) {
+    const s = readState();
+    if (!estado.busy && !(run.phase !== "idle" || s && (s.fighting || sessionActive(s)))) return start();
+    confirmAction("Trocar de objetivo", (estado.task && estado.busy ? '"' + estado.task.name + '" está rodando.' : "Há uma batalha rodando.") + ' Paro, espero a batalha atual terminar e começo "' + name + '".', [], "Trocar", async () => {
+      stopAll("Trocando para: " + name + ".", keepOnStop());
+      const mine = estado.epoch;
+      for (const end = Date.now() + LONGEST; Date.now() < end; ) {
+        const now = readState();
+        if (mine !== estado.epoch) return;
+        if (!estado.busy && run.phase === "idle" && now && !now.fighting && !sessionActive(now)) {
+          await sleep(1500);
+          if (mine === estado.epoch && !estado.busy) start();
+          return;
+        }
+        await sleep(300);
+      }
+      log('A batalha atual não terminou. Não comecei "' + name + '".', "warn");
+    });
+  }
+  var LONGEST;
+  var init_trocar = __esm({
+    "mod/src/janelas/trocar.js"() {
+      init_automaticos();
+      init_base();
+      init_estado();
+      init_jogo();
+      init_registro();
+      init_tarefas();
+      init_objetivos();
+      LONGEST = 3e5;
+    }
+  });
+
   // mod/src/janelas/batalhar.js
   function field(key) {
     const [, label, fallback, min, max] = Object.values(FIELDS).flat().find(([name]) => name === key);
@@ -5024,6 +5115,9 @@
           saveConfig();
         });
         chip.append(box, HELP[key]);
+        if (key === "evolve" && form.onPick) form.onPick((some) => {
+          chip.hidden = some;
+        });
         chips.append(chip);
       }
       const more = make("details", "more");
@@ -5042,14 +5136,16 @@
       end.append(button("btn go wide", "fight", "Começar", () => {
         const goal = form.goal();
         if (!goal) return;
-        closeWindow("goal");
-        begin(goal);
+        startOrSwap(name, () => {
+          closeWindow("goal");
+          begin(goal);
+        });
       }));
       body.append(...form.nodes, make("p", "label", "Ligo sozinho e volto ao normal no fim"), chips, more, end);
     });
     win.reopen = (id) => openGoal(kind, id);
   }
-  var GOALS2, HELP, MORE, SETTINGS, FORMS, openMastery;
+  var GOALS2, HELP, MORE, SETTINGS, FORMS, openLevel, openMastery;
   var init_batalhar = __esm({
     "mod/src/janelas/batalhar.js"() {
       init_memoria();
@@ -5060,6 +5156,8 @@
       init_maestria2();
       init_mapa();
       init_config();
+      init_trocar();
+      init_estado();
       init_constantes();
       init_erros();
       init_jogo();
@@ -5082,21 +5180,55 @@
       };
       SETTINGS = { upar: "master", masterizar: "master", farmar: "battle", zerar: "clear" };
       FORMS = {
-        upar() {
+        upar(selected) {
           const order = groupOrder();
-          if (!order.length) throw new Halt("Todas as criaturas estão no nível máximo do tier delas.");
+          const away = masteryList({ shinies: true }).filter((x) => x.expLeft && inDaycareNow(x.m.id)).map((x) => ({ x, why: "está na creche; se você escolher, eu tiro de lá" }));
+          const all = [...order, ...away];
+          if (!all.length) throw new Halt("Todas as criaturas estão no nível máximo do tier delas. Para ganharem mais XP, suba o tier em Masterizar.");
+          const known2 = new Set(all.map(({ x }) => x.m.id));
+          const chosen = new Set((selected ? [selected] : cfg.upOnly.split(",")).filter((id) => known2.has(id)));
           const box = make("div", "list teams");
-          box.append(make("div", "head", order.length + " precisam de XP"), ...order.map(({ x, why }) => creatureLine(x.m, title(x) + ": " + why)));
+          const head = make("div", "head");
+          const clear = button("btn", "refresh", "Limpar escolha", () => {
+            chosen.clear();
+            for (const b of box.querySelectorAll("input")) b.checked = false;
+            show();
+          });
+          box.append(head);
+          for (const { x, why } of [...all].sort((a, b) => Number(chosen.has(b.x.m.id)) - Number(chosen.has(a.x.m.id)))) {
+            const row2 = make("label", "line pickable");
+            const input = make("input");
+            Object.assign(input, { type: "checkbox", checked: chosen.has(x.m.id), value: x.m.id });
+            input.addEventListener("change", () => {
+              if (input.checked) chosen.add(x.m.id);
+              else chosen.delete(x.m.id);
+              show();
+            });
+            row2.append(input, face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ": " + why);
+            box.append(row2);
+          }
           const last3 = lastRoom("grupo");
           const info = make("p");
-          const show = () => {
-            info.textContent = "Todas do time ganham a XP inteira da batalha. " + (cfg.upRoom ? "Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem." : "Escolho o mapa e o time que mais rendem e troco quem chega ao máximo." + (last3 ? " Começo na hora pelo último treino, em " + roomName(last3) + "." : ""));
+          let picked = () => {
           };
-          const map = mapPicker("upRoom", () => null, show);
+          const show = () => {
+            cfg.upOnly = [...chosen].join(",");
+            saveConfig();
+            map.refresh();
+            clear.hidden = !chosen.size;
+            picked(!!chosen.size);
+            head.textContent = chosen.size ? chosen.size + " escolhida(s)" : all.length + " precisam de XP";
+            info.textContent = chosen.size ? "Upo " + (chosen.size > 1 ? "as escolhidas" : "a escolhida") + " até o nível máximo do tier. As vagas que sobram vão para outras que também ganham XP." + (cfg.upRoom ? " Luto só neste mapa." : "") + (auto.evolve ? " A evolução automática está ligada por você e continua subindo tier e consumindo cópias." : " Não consumo cópias nem dados.") : "Marque quem você quer upar, ou deixe sem marcar que eu escolho. " + (cfg.upRoom ? "Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem." : "Escolho o mapa e o time que mais rendem e troco quem chega ao máximo." + (last3 ? " Começo na hora pelo último treino, em " + roomName(last3) + "." : ""));
+          };
+          const map = mapPicker("upRoom", () => [...chosen][0] ?? null, () => show(), () => chosen.size < 2);
           show();
           return {
-            nodes: [info, map.row, map.test, map.result, box],
-            goal: () => ({ kind: "upar", where: cfg.upRoom })
+            nodes: [info, map.row, map.test, map.result, box, clear],
+            onPick: (fn) => {
+              picked = fn;
+              fn(!!chosen.size);
+            },
+            goal: () => ({ kind: "upar", where: cfg.upRoom, only: [...chosen] })
           };
         },
         masterizar: (selected) => masterForm(selected),
@@ -5164,6 +5296,7 @@
           return { nodes: [make("p", "", "Acho um time para cada fase e luto se a chance for de " + cfg.clearChance + "% ou mais. As próximas vão abrindo."), box], goal: () => ({ kind: "zerar" }) };
         }
       };
+      openLevel = (id) => openGoal("upar", id);
       openMastery = (id) => openGoal("masterizar", id);
     }
   });
@@ -6010,7 +6143,7 @@
 
   // mod/src/roteiro/evoluir.js
   async function getFirst(x, status, mine) {
-    await fightUntil({ room: x.spot.room, done: () => owned(x.gameId), what: "caça de " + x.name, status, mine });
+    await farmBest({ spots: dropSpots(x.gameId).filter((s) => s.open), done: () => owned(x.gameId), what: "caça de " + x.name, status, mine });
     log("Você conseguiu " + x.name + "!", "good");
   }
   function evolveStep(x) {
@@ -6026,12 +6159,11 @@
     const cost = plan.missing ? copyCost(plan) : null;
     const total = copiesToTop(plan);
     const copies2 = !plan.missing ? "" : cost.spare >= plan.missing ? " Os dados resolvem as cópias com as repetidas que você já tem." : cost.best ? " As cópias caem em " + roomName(cost.best.room.id) + ": " + pct(cost.best.chance) + " por vitória, em média " + big(cost.wins) + " vitórias e " + big(cost.stamina) + " de stamina." : " Nenhum mapa aberto dá as cópias." + whereText(x);
-    const label = plan.ready ? "Subir" : plan.expLeft ? "Treinar" : "Farmar";
     return {
       title: plan.ready ? "Subir " + name + " para o tier " + (plan.tier + 1) : plan.expLeft ? "Treinar " + name + " até o nível " + plan.cap : "Farmar " + name + ": falta(m) " + plan.missing + " cópia(s) " + RARITY_NAMES[plan.rarity] + "(s) para o tier " + (plan.tier + 1),
       why: "Hoje: " + title(plan).slice(name.length + 1) + "." + copies2 + (plan.tier < 4 && total > 0 ? " Até o tier 4, que libera o nível 50, são " + total + " cópias." : ""),
       action: {
-        label,
+        label: "Masterizar",
         long: true,
         text: "Vou farmar, treinar e subir " + name + " em sequência, até o tier 4 no nível 50. Gasta stamina" + (cfg.diceCopies ? ", dados (até " + cfg.diceMax + ") nas repetidas" : "") + " e CONSOME cópias de " + name + " sem perguntar de novo. Não entram: travadas, shiny, equipadas, treinadas, em time salvo, na creche ou com " + cfg.protectGenes + "% de genes ou mais.",
         lines: [title(plan), "Limite: " + cfg.masterBattles + " batalhas"],
@@ -6043,6 +6175,7 @@
   var init_evoluir = __esm({
     "mod/src/roteiro/evoluir.js"() {
       init_farmar();
+      init_chances();
       init_config();
       init_constantes();
       init_formato();
@@ -6073,6 +6206,16 @@
     if (action) line.append(action);
     return line;
   }
+  function actions(x, step) {
+    const box = make("div", "acts");
+    const { plan } = x;
+    if (plan?.expLeft) box.append(button("btn", "creature", "Upar", () => openLevel(plan.m.id)));
+    if (plan) box.append(button("btn", "star-tier-4", "Masterizar", () => openMastery(plan.m.id)));
+    else if (step?.action) box.append(button("btn", "fight", step.action.label, () => startOrSwap(step.title, () => launch("farmar", { name: step.title, run: (say, epoch) => step.action.run(epoch, say) }).then((ok) => {
+      if (ok && windows.ranking) openRanking();
+    }))));
+    return box.children.length ? box : null;
+  }
   function openRanking() {
     if (!player()) return log("Estado do jogo indisponível.", "bad");
     let list;
@@ -6085,19 +6228,11 @@
       const area = make("div");
       const status = make("p");
       const mine = () => {
-        status.textContent = "A ordem que mais rende nesta conta: criatura forte primeiro, descontando a stamina que ainda falta para ela chegar ao nível 50.";
+        status.textContent = "A ordem que mais rende nesta conta. Upar só dá XP e não consome cópias. Masterizar junta cópias e sobe de tier.";
         const box = make("div", "list steps");
         for (const [i, x] of list.slice(0, SHOWN).entries()) {
           const step = evolveStep(x);
-          const go = step.action && button("btn", null, step.action.label, () => {
-            const { run: run2, text, lines, label } = step.action;
-            const start = () => launch(x.plan ? "masterizar" : "farmar", { name: step.title, run: (say, epoch) => run2(epoch, say) }).then(() => {
-              if (windows.ranking) openRanking();
-            });
-            if (text) confirmAction(step.title, text, lines, label, start);
-            else start();
-          });
-          box.append(row(x, x.plan ? genesOf(x.plan.m) : 0, [make("b", "", i + 1 + ". " + step.title), make("p", "", "Força " + x.power + ", nº " + x.place + " do ranking. " + step.why)], go));
+          box.append(row(x, x.plan ? genesOf(x.plan.m) : 0, [make("b", "", i + 1 + ". " + step.title), make("p", "", "Força " + x.power + ", nº " + x.place + " do ranking. " + step.why)], actions(x, step)));
         }
         area.replaceChildren(box);
       };
@@ -6114,9 +6249,10 @@
         const draw = () => {
           const have2 = /* @__PURE__ */ new Map();
           for (const m of player().monsters) if (!(have2.get(m.gameId)?.exp >= m.exp)) have2.set(m.gameId, m);
+          const missing = new Map(list.filter((x) => !x.plan).map((x) => [x.gameId, x]));
           box.replaceChildren(...ranking(Number(pick.value)).map((x) => {
             const m = have2.get(x.gameId);
-            return row(x, m ? genesOf(m) : 0, [make("b", "", x.place + ". " + x.name + " (" + x.power + ")"), make("p", "", m ? "Você tem: nível " + globalThis.state.utils.expToCurrentLevel(m.exp) + ", tier " + (m.tier ?? 0) + ", " + genesOf(m) + "% de genes." : "Você ainda não tem.")]);
+            return row(x, m ? genesOf(m) : 0, [make("b", "", x.place + ". " + x.name + " (" + x.power + ")"), make("p", "", m ? "Você tem: nível " + globalThis.state.utils.expToCurrentLevel(m.exp) + ", tier " + (m.tier ?? 0) + ", " + genesOf(m) + "% de genes." : "Você ainda não tem.")], m ? actions({ plan: planOf(m.id) }) : missing.has(x.gameId) ? actions(missing.get(x.gameId), evolveStep(missing.get(x.gameId))) : null);
           }));
         };
         pick.addEventListener("change", draw);
@@ -6134,11 +6270,14 @@
   var init_ranking2 = __esm({
     "mod/src/janelas/ranking.js"() {
       init_erros();
+      init_batalhar();
+      init_trocar();
       init_base();
       init_jogo();
       init_registro();
       init_objetivos();
       init_evoluir();
+      init_maestria();
       init_ranking();
       STAGES2 = [["Começo de conta (nível 30)", 0], ["Meio (nível 40)", 0.5], ["Fim (nível 50)", 1]];
       SHOWN = 20;
@@ -6524,8 +6663,9 @@
         if (s.action) act2 = button("btn", null, s.action.label, () => {
           const { long, run: run2, text, lines } = s.action;
           const start = () => (long ? launch(s.id === "evoluir" ? "masterizar" : "farmar", { name: s.title, run: (say, mine) => run2(mine, say) }) : runQuick(s.title, (mine) => run2(mine))).then(again);
-          if (text) confirmAction(s.title, text, lines, s.action.label, start);
-          else start();
+          const go = () => long ? startOrSwap(s.title, start) : start();
+          if (text) confirmAction(s.title, text, lines, s.action.label, go);
+          else go();
         });
         box.append(card(s.icon, s.title, s.why, act2));
       }
@@ -6586,6 +6726,7 @@
       init_itens2();
       init_mapas2();
       init_ranking2();
+      init_trocar();
       init_erros();
       init_estado();
       init_formato();

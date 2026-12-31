@@ -7,6 +7,7 @@ import { openDice } from './dados-stats.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openRanking } from './ranking.js';
+import { startOrSwap } from './trocar.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
@@ -52,7 +53,8 @@ export function openPlan() {
         const start = () => (long
           ? launch(s.id === 'evoluir' ? 'masterizar' : 'farmar', { name: s.title, run: (say, mine) => run(mine, say) })
           : runQuick(s.title, (mine) => run(mine))).then(again);
-        if (text) confirmAction(s.title, text, lines, s.action.label, start); else start();
+        const go = () => (long ? startOrSwap(s.title, start) : start());
+        if (text) confirmAction(s.title, text, lines, s.action.label, go); else go();
       });
       box.append(card(s.icon, s.title, s.why, act));
     }

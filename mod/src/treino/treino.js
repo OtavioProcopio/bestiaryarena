@@ -7,6 +7,7 @@ import { percentOf, searchTeams } from '../batalha/times.js';
 import { tally } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
 import { bodiesMissing, copyTiers, diceCloses, diceFits, rollCopies } from '../inventario/dados-stats.js';
+import { takeOut } from '../inventario/vaga-creche.js';
 import { cfg } from '../nucleo/config.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
@@ -139,6 +140,7 @@ function nextInLine(skipped) {
 }
 async function masterLoop(id, status, mine, where) {
   estado.farming = id;
+  if (id !== null && planOf(id)?.expLeft) await takeOut(id, mine);
   const skipped = new Set();
   let diceLeft = cfg.diceMax;
   let battles = 0;

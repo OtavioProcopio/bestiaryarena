@@ -63,7 +63,9 @@ async function tour({ page, main }, prefix, shoot) {
     await main.locator('.big', { hasText: name }).click();
     await page.waitForTimeout(700);
     if (file === 'masterizar') await page.locator('.near', { hasText: 'Skeleton' }).click();
+    if (file === 'upar') await page.locator('.pickable input').nth(1).check();
     await shoot(prefix + file, name);
+    if (file === 'upar') await page.locator('.pickable input:checked').uncheck();
     if (file === 'masterizar' && !prefix) { // com um mapa escolhido e o teste feito
       await page.locator('select[name=masterRoom]').selectOption({ index: 1 });
       await page.locator('.btn', { hasText: 'Testar sem gastar' }).click();
@@ -75,7 +77,7 @@ async function tour({ page, main }, prefix, shoot) {
     if (file === 'farmar') { await page.locator('.tabs button', { hasText: 'Poções' }).click(); await page.waitForTimeout(300); await shoot(prefix + 'pocoes', name); }
     await close(name);
   }
-  for (const [file, label, name] of [['automaticos', 'Automáticos', 'Automáticos'], ['roteiro', 'Roteiro', 'Roteiro']]) {
+  for (const [file, label, name] of [['automaticos', 'Automáticos', 'Automáticos'], ['melhores', 'Melhores', 'Melhores criaturas'], ['roteiro', 'Roteiro', 'Roteiro']]) {
     await main.locator('.side .btn', { hasText: label }).click();
     await page.waitForTimeout(700);
     await shoot(prefix + file, name);

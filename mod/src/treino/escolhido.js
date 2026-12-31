@@ -2,6 +2,7 @@
 import { fightUntil } from '../batalha/farmar.js';
 import { recall, remember, world } from '../batalha/memoria.js';
 import { percentOf, searchTeams } from '../batalha/times.js';
+import { takeOut } from '../inventario/vaga-creche.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt, Stuck } from '../nucleo/erros.js';
@@ -29,6 +30,7 @@ export const learnerWorth = () => new Map(learnersNow().map((x) => [x.m.id, x.ne
 // O time deste mapa com o máximo de criaturas ganhando XP: { room, team, known, good }.
 // id: criatura fixa. min: chance mínima. good: false devolve o mais perto que chegou.
 export async function pickedTeam({ room, id = null, min = cfg.masterChance }, status, mine) {
+  if (id) await takeOut(id, mine);
   const m = id ? player().monsters.find((x) => x.id === id) : null;
   if (id && !m) throw new Stuck('A criatura escolhida não está mais no bestiário.');
   if (m && inDaycareNow(id)) throw new Stuck(speciesName(m) + ' está na creche. Tire de lá para treinar em batalha.');
@@ -58,6 +60,7 @@ export const tooWeak = ({ room, team }, min = cfg.masterChance) => 'O melhor tim
 
 // O que esperar da escolha, sem lutar no jogo.
 export async function tryPicked({ where, id }, status, mine) {
+  if (id && inDaycareNow(id)) throw new Halt('Ela está na creche. Ao Começar, eu tiro de lá.');
   const room = roomFor(where);
   if (!room) throw new Halt('Escolha um mapa aberto para testar.');
   const { team, good } = await pickedTeam({ room, id }, status, mine);

@@ -11,6 +11,7 @@ export const estado = {
   hunting: null, // espécie que você mandou farmar: a venda não leva as que caem
   task: null, // a tarefa longa atual ou a última: { name, began, count, say, left, goal, keep, ended }
   farming: null, // principal que o bot está masterizando agora: a venda não leva as repetidas que ainda servem
+  chosen: new Set(), // criaturas que você escolheu no Upar: a creche não leva
   diceOver: false, // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
   handRolled: new Set(), // criaturas em que você rodou dados à mão: a venda automática não toca nelas
   openMenu: null // menu aberto na janela principal

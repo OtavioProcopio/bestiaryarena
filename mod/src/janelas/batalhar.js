@@ -1,15 +1,17 @@
 // "Batalhar para...": uma tela por objetivo, com pouca coisa para escolher e o resto em "Mais opções".
 import { forgetAll, lastRoom } from '../batalha/memoria.js';
 import { pendingRooms } from '../batalha/fases.js';
-import { button, closeWindow, creatureLine, make, openPanel, tabs } from './base.js';
+import { button, closeWindow, face, make, openPanel, tabs } from './base.js';
 import { openSettings } from './configuracoes.js';
 import { openStart } from './iniciar.js';
 import { masterForm } from './maestria.js';
 import { mapPicker } from './mapa.js';
 import { CHOICES, FIELDS, cfg, saveConfig } from '../nucleo/config.js';
+import { startOrSwap } from './trocar.js';
+import { auto } from '../nucleo/estado.js';
 import { YES_NO } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
-import { player, roomName } from '../nucleo/jogo.js';
+import { genesOf, inDaycareNow, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { FARM, begin, farmChoices, farmText, helpers, setHelper } from '../objetivos/objetivos.js';
 import { groupOrder } from '../treino/grupo.js';
@@ -53,19 +55,45 @@ function field(key) {
 
 // Cada tela devolve { nodes, more?, goal() }: goal devolve o objetivo pronto para começar, ou null se falta escolher.
 const FORMS = {
-  upar() {
+  upar(selected) {
     const order = groupOrder();
-    if (!order.length) throw new Halt('Todas as criaturas estão no nível máximo do tier delas.');
+    const away = masteryList({ shinies: true }).filter((x) => x.expLeft && inDaycareNow(x.m.id)).map((x) => ({ x, why: 'está na creche; se você escolher, eu tiro de lá' }));
+    const all = [...order, ...away];
+    if (!all.length) throw new Halt('Todas as criaturas estão no nível máximo do tier delas. Para ganharem mais XP, suba o tier em Masterizar.');
+    const known = new Set(all.map(({ x }) => x.m.id));
+    const chosen = new Set((selected ? [selected] : cfg.upOnly.split(',')).filter((id) => known.has(id)));
     const box = make('div', 'list teams');
-    box.append(make('div', 'head', order.length + ' precisam de XP'), ...order.map(({ x, why }) => creatureLine(x.m, title(x) + ': ' + why)));
+    const head = make('div', 'head');
+    const clear = button('btn', 'refresh', 'Limpar escolha', () => { chosen.clear(); for (const b of box.querySelectorAll('input')) b.checked = false; show(); });
+    box.append(head);
+    // As escolhidas primeiro, para você ver o que está valendo ao abrir.
+    for (const { x, why } of [...all].sort((a, b) => Number(chosen.has(b.x.m.id)) - Number(chosen.has(a.x.m.id)))) {
+      const row = make('label', 'line pickable');
+      const input = make('input');
+      Object.assign(input, { type: 'checkbox', checked: chosen.has(x.m.id), value: x.m.id });
+      input.addEventListener('change', () => { if (input.checked) chosen.add(x.m.id); else chosen.delete(x.m.id); show(); });
+      row.append(input, face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ': ' + why);
+      box.append(row);
+    }
     const last = lastRoom('grupo');
     const info = make('p');
-    const show = () => { info.textContent = 'Todas do time ganham a XP inteira da batalha. ' + (cfg.upRoom ? 'Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem.' : 'Escolho o mapa e o time que mais rendem e troco quem chega ao máximo.' + (last ? ' Começo na hora pelo último treino, em ' + roomName(last) + '.' : '')); };
-    const map = mapPicker('upRoom', () => null, show);
+    let picked = () => {};
+    const show = () => {
+      cfg.upOnly = [...chosen].join(',');
+      saveConfig();
+      map.refresh();
+      clear.hidden = !chosen.size;
+      picked(!!chosen.size);
+      head.textContent = chosen.size ? chosen.size + ' escolhida(s)' : all.length + ' precisam de XP';
+      info.textContent = chosen.size ? 'Upo ' + (chosen.size > 1 ? 'as escolhidas' : 'a escolhida') + ' até o nível máximo do tier. As vagas que sobram vão para outras que também ganham XP.' + (cfg.upRoom ? ' Luto só neste mapa.' : '') + (auto.evolve ? ' A evolução automática está ligada por você e continua subindo tier e consumindo cópias.' : ' Não consumo cópias nem dados.')
+        : 'Marque quem você quer upar, ou deixe sem marcar que eu escolho. ' + (cfg.upRoom ? 'Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem.' : 'Escolho o mapa e o time que mais rendem e troco quem chega ao máximo.' + (last ? ' Começo na hora pelo último treino, em ' + roomName(last) + '.' : ''));
+    };
+    const map = mapPicker('upRoom', () => [...chosen][0] ?? null, () => show(), () => chosen.size < 2);
     show();
     return {
-      nodes: [info, map.row, map.test, map.result, box],
-      goal: () => ({ kind: 'upar', where: cfg.upRoom })
+      nodes: [info, map.row, map.test, map.result, box, clear],
+      onPick: (fn) => { picked = fn; fn(!!chosen.size); },
+      goal: () => ({ kind: 'upar', where: cfg.upRoom, only: [...chosen] })
     };
   },
   masterizar: (selected) => masterForm(selected),
@@ -136,6 +164,7 @@ export function openGoal(kind, choice) {
       Object.assign(box, { type: 'checkbox', checked: on, name: 'ligar-' + key });
       box.addEventListener('change', () => { setHelper(key, box.checked); saveConfig(); });
       chip.append(box, HELP[key]);
+      if (key === 'evolve' && form.onPick) form.onPick((some) => { chip.hidden = some; });
       chips.append(chip);
     }
     const more = make('details', 'more');
@@ -143,9 +172,10 @@ export function openGoal(kind, choice) {
     more.append(sum, ...(form.more ?? []), ...MORE[kind].map(field),
       button('btn', 'refresh', 'Recalcular os times do zero', () => { forgetAll(); log('Esqueci os times e mapas calculados. O próximo Começar procura tudo de novo.', 'warn'); }), button('btn', 'upgrades', 'Todas as configurações', () => openSettings(SETTINGS[kind])));
     const end = make('div', 'end stick');
-    end.append(button('btn go wide', 'fight', 'Começar', () => { const goal = form.goal(); if (!goal) return; closeWindow('goal'); begin(goal); }));
+    end.append(button('btn go wide', 'fight', 'Começar', () => { const goal = form.goal(); if (!goal) return; startOrSwap(name, () => { closeWindow('goal'); begin(goal); }); }));
     body.append(...form.nodes, make('p', 'label', 'Ligo sozinho e volto ao normal no fim'), chips, more, end);
   });
   win.reopen = (id) => openGoal(kind, id);
 }
+export const openLevel = (id) => openGoal('upar', id);
 export const openMastery = (id) => openGoal('masterizar', id);

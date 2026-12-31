@@ -1,12 +1,14 @@
 // Creche: confirmar níveis e trocar quem chegou ao máximo.
-import { Halt } from '../nucleo/erros.js';
+
 import { engine } from '../batalha/motor.js';
 import { lastTrained } from '../batalha/memoria.js';
 import { loadTeams } from '../batalha/times.js';
 import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
-import { hasFlag, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { hasFlag, inUseIds, player, speciesName } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
+import { putSlot } from './vaga-creche.js';
+import { estado } from '../nucleo/estado.js';
 import { herdFree } from '../nucleo/tarefas.js';
 import { learnersNow } from '../treino/grupo.js';
 import { missingText, planOf } from '../treino/maestria.js';
@@ -30,33 +32,23 @@ function careNext() {
   const p = player();
   const inUse = inUseIds(p);
   for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) inUse.add(String(x.monsterId));
-  for (const id of lastTrained()) inUse.add(id);
+  for (const id of [...lastTrained(), ...estado.chosen, estado.farming]) inUse.add(String(id));
   return learnersNow().find((x) => !inUse.has(String(x.m.id)))?.m ?? null;
 }
 
 export async function tendDaycare(mine) {
-  const put = (reply) => {
-    const slot = reply.updatedSlot || reply.slotAddedTo;
-    const m = reply.nextMonster || reply.removedMonster;
-    if (!slot) throw new Halt('Resposta inesperada da creche. Recarregue o jogo.');
-    updatePlayer((prev) => ({
-      ...prev,
-      daycareSlots: prev.daycareSlots.map((x) => (x.id === slot.id ? slot : x)),
-      monsters: m ? prev.monsters.map((x) => (x.id === m.id ? { ...x, ...m } : x)) : prev.monsters
-    }));
-  };
   for (const { id } of player().daycareSlots) {
     const slotNow = () => player().daycareSlots.find((x) => x.id === id);
     if (slotNow()?.monsterId != null) {
       const c = careState(slotNow());
       if (!c) continue;
       if (c.ready) {
-        put(await api('inventory.levelUpAtDaycare', { slotId: id }, mine));
+        putSlot(await api('inventory.levelUpAtDaycare', { slotId: id }, mine));
         const now = player().monsters.find((x) => x.id === c.m.id);
         const level = globalThis.state.utils.expToCurrentLevel(now.exp);
         act('creche', 'Creche: ' + speciesName(c.m) + ' subiu para o nível ' + level + (level >= c.cap ? ', o máximo do tier.' : '.'), { m: now });
       } else if (c.full && cfg.careSwap && careNext()) {
-        put(await api('inventory.removeFromDaycare', { slotId: id }, mine));
+        putSlot(await api('inventory.removeFromDaycare', { slotId: id }, mine));
         const x = planOf(c.m.id);
         act('creche', 'Creche: ' + speciesName(c.m) + ' saiu no nível máximo (' + c.cap + ').' + (x ? ' ' + (x.ready ? 'PRONTA para o tier ' + (x.tier + 1) + '.' : 'Agora ' + missingText(x) + '.') : ''), { m: c.m });
       }
@@ -64,7 +56,7 @@ export async function tendDaycare(mine) {
     if (slotNow() && slotNow().monsterId == null && cfg.careSwap) {
       const next = careNext();
       if (!next) continue;
-      put(await api('inventory.addToDaycare', { slotId: id, monsterId: next.id }, mine));
+      putSlot(await api('inventory.addToDaycare', { slotId: id, monsterId: next.id }, mine));
       act('creche', 'Creche: ' + speciesName(next) + ' tier ' + (next.tier ?? 0) + ' entrou para treinar.', { m: next });
     }
   }

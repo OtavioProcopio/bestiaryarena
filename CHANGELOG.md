@@ -1,5 +1,12 @@
 # Versões
 
+## 0.24.0
+- Upar: dá para marcar uma ou mais criaturas. Elas têm prioridade no time e o treino para quando todas chegam ao nível máximo do tier. Nesse modo ele não liga a evolução, então não consome cópias nem dados. Sem marcar ninguém, o bot escolhe, como antes.
+- Quem você escolher em Upar ou Masterizar sai da creche para lutar.
+- Melhores criaturas: cada uma tem os botões **Upar** e **Masterizar**, que abrem a tela com ela já escolhida. O botão Treinar antigo fazia o ciclo inteiro, com cópias, e não avisava no nome. O Ranking geral também ganhou botões.
+- Caçar uma criatura que falta: tenta os outros mapas quando o primeiro é difícil demais.
+- Começar um objetivo com outro rodando: o bot pergunta, espera a batalha terminar e troca.
+
 ## 0.23.0
 - Venda automática: não vende mais com espaço sobrando. Começa quando o bestiário passa de 90% ocupado (configurável), tira as piores primeiro, inclusive as antigas, e para ao voltar a esse ponto.
 - Creche: não leva mais quem está nos últimos treinos guardados. Isso obrigava o bot a calcular o time de novo.

@@ -27,7 +27,8 @@ const NEEDS = {
 };
 const skipped = () => cfg.goalOff.split(',').filter(Boolean);
 // Os automáticos deste objetivo: [chave, vai ligado?]. O que você desmarcar fica desmarcado.
-export const helpers = (kind) => NEEDS[kind].map((key) => [key, !skipped().includes(key)]);
+// only: upar só as escolhidas não gasta cópias nem dados, então não liga a evolução.
+export const helpers = (kind, only) => NEEDS[kind].filter((key) => !(only?.length && key === 'evolve')).map((key) => [key, !skipped().includes(key)]);
 export function setHelper(key, on) { cfg.goalOff = [...skipped().filter((k) => k !== key), ...(on ? [] : [key])].join(','); }
 
 export const itemTitle = (gameId) => { try { return globalThis.state.utils.getEquipment(gameId).metadata.name; } catch (_) { return '#' + gameId; } };
@@ -86,6 +87,23 @@ function build(goal) {
     const total = pendingRooms().length;
     return { name: 'Zerar mapas', left: () => { const n = pendingRooms().length; return { text: n ? n + ' mapa(s) aberto(s) por zerar, agora ' + roomName(pendingRooms()[0].id) : 'Nenhum mapa por zerar', part: Math.max(0, 1 - n / Math.max(1, total)) }; }, run: (status, mine) => clearRooms(mine) };
   }
+  if (goal.kind === 'upar' && goal.only?.length) {
+    const only = new Set(goal.only);
+    const mine = () => player().monsters.filter((m) => only.has(m.id));
+    const names = mine().map(speciesName);
+    if (!names.length) throw new Halt('As criaturas escolhidas não estão mais no bestiário.');
+    const start = new Map(mine().map((m) => [m.id, planOf(m.id)?.expLeft || 0]));
+    const total = [...start.values()].reduce((a, b) => a + b, 0);
+    return {
+      name: 'Upar ' + (names.length > 3 ? names.length + ' escolhidas' : names.join(', ')),
+      left: () => {
+        const list = mine().map((m) => planOf(m.id)).filter((x) => x?.expLeft).sort((a, b) => a.expLeft - b.expLeft);
+        const now = list.reduce((sum, x) => sum + x.expLeft, 0);
+        return { text: list.length ? list.slice(0, 3).map((x) => speciesName(x.m) + ' nv ' + x.level + ' de ' + x.cap + ', falta ' + shortExp(x.expLeft)).join('. ') : 'Todas no nível máximo do tier', part: total ? Math.min(1, Math.max(0, 1 - now / total)) : 1 };
+      },
+      run: (status, epoch) => trainGroup(status, epoch, undefined, { only, room: roomFor(goal.where) })
+    };
+  }
   if (goal.kind === 'upar') {
     return { name: 'Upar criaturas', left: () => { const list = learnersNow(); return { text: list.length ? list.length + ' criaturas ainda ganham XP. Mais perto: ' + speciesName(list[0].m) + ', falta ' + shortExp(list[0].expLeft) : 'Todas no nível máximo do tier' }; }, run: (status, mine) => { const room = roomFor(goal.where); return room ? trainPicked(room, status, mine) : trainGroup(status, mine); } };
   }
@@ -103,7 +121,7 @@ function build(goal) {
 export async function launch(kind, job, goal = { kind, once: true }) {
   if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
   const keep = Object.keys(auto).filter((key) => auto[key]);
-  const mine = helpers(kind).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
+  const mine = helpers(kind, goal.only).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
   for (const key of mine) setAuto(key, true, 'O objetivo precisa dela.');
   const say = (text) => { if (estado.task) estado.task.say = text; };
   const ok = await runTask(job.name, (epoch) => job.run(say, epoch), { goal, keep, left: job.left });

@@ -16,7 +16,7 @@ A janela pergunta uma coisa só: **batalhar para quê?**
 
 | Objetivo | O que o bot faz |
 | --- | --- |
-| **Upar** | Leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo. O mapa pode ser o seu ou o boosted do dia |
+| **Upar** | Upa as criaturas que você marcar. Sem marcar, leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo. O mapa pode ser o seu ou o boosted do dia |
 | **Masterizar** | Leva uma criatura até o tier 4 no nível 50: treina, junta as cópias, sobe o tier e repete. Também aceita um mapa escolhido |
 | **Farmar** | Busca uma criatura, um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted |
 | **Zerar mapas** | Acha um time para cada fase que falta e luta nela |
