@@ -64,6 +64,13 @@ async function tour({ page, main }, prefix, shoot) {
     await page.waitForTimeout(700);
     if (file === 'masterizar') await page.locator('.near', { hasText: 'Skeleton' }).click();
     await shoot(prefix + file, name);
+    if (file === 'masterizar' && !prefix) { // com um mapa escolhido e o teste feito
+      await page.locator('select[name=masterRoom]').selectOption({ index: 1 });
+      await page.locator('.btn', { hasText: 'Testar sem gastar' }).click();
+      await page.waitForFunction(() => /vence \d+%|Não deu/.test(document.querySelector('#bestiarybot-ng .tested, .tested')?.textContent ?? ''), null, { timeout: 60000 }).catch(() => {});
+      await shoot('masterizar-mapa', name);
+      await page.locator('select[name=masterRoom]').selectOption('');
+    }
     if (file === 'masterizar') { await page.locator('.more summary').click(); await page.locator('.more').evaluate((n) => n.lastChild.scrollIntoView({ block: 'end' })); await page.locator('.body').last().evaluate((n) => { n.scrollTop += 200; }); await shoot(prefix + 'mais-opcoes', name); }
     if (file === 'farmar') { await page.locator('.tabs button', { hasText: 'Poções' }).click(); await page.waitForTimeout(300); await shoot(prefix + 'pocoes', name); }
     await close(name);

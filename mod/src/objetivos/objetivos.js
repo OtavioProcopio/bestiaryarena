@@ -13,6 +13,7 @@ import { contextOf, openRooms, player, roomName, speciesName } from '../nucleo/j
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
 import { huntSpot, huntTask, taskState } from '../roteiro/caca.js';
+import { roomFor, trainPicked } from '../treino/escolhido.js';
 import { learnersNow, trainGroup } from '../treino/grupo.js';
 import { missingText, planOf } from '../treino/maestria.js';
 import { masterFully } from '../treino/treino.js';
@@ -86,15 +87,15 @@ function build(goal) {
     return { name: 'Zerar mapas', left: () => { const n = pendingRooms().length; return { text: n ? n + ' mapa(s) aberto(s) por zerar, agora ' + roomName(pendingRooms()[0].id) : 'Nenhum mapa por zerar', part: Math.max(0, 1 - n / Math.max(1, total)) }; }, run: (status, mine) => clearRooms(mine) };
   }
   if (goal.kind === 'upar') {
-    return { name: 'Upar criaturas', left: () => { const list = learnersNow(); return { text: list.length ? list.length + ' criaturas ainda ganham XP. Mais perto: ' + speciesName(list[0].m) + ', falta ' + shortExp(list[0].expLeft) : 'Todas no nível máximo do tier' }; }, run: trainGroup };
+    return { name: 'Upar criaturas', left: () => { const list = learnersNow(); return { text: list.length ? list.length + ' criaturas ainda ganham XP. Mais perto: ' + speciesName(list[0].m) + ', falta ' + shortExp(list[0].expLeft) : 'Todas no nível máximo do tier' }; }, run: (status, mine) => { const room = roomFor(goal.where); return room ? trainPicked(room, status, mine) : trainGroup(status, mine); } };
   }
-  if (goal.id == null) return { name: 'Masterizar em fila', left: () => null, run: (status, mine) => masterFully(null, status, mine) };
+  if (goal.id == null) return { name: 'Masterizar em fila', left: () => null, run: (status, mine) => masterFully(null, status, mine, goal.where) };
   const { m: chosen = {} } = planOf(goal.id) ?? {};
   const name = speciesName(chosen) + (chosen.shiny ? ' shiny' : '');
   return {
     name: 'Masterizar ' + name,
     left: () => { const x = planOf(goal.id); return x && { text: 'Tier ' + x.tier + ', nível ' + x.level + ': ' + missingText(x), part: Math.min(1, x.level / 50) }; },
-    run: (status, mine) => masterFully(goal.id, status, mine)
+    run: (status, mine) => masterFully(goal.id, status, mine, goal.where)
   };
 }
 

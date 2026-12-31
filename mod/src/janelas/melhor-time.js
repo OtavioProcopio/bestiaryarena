@@ -12,8 +12,9 @@ import { estado, run } from '../nucleo/estado.js';
 import { readState, roomNow, sessionActive } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
+import { learnerWorth } from '../treino/escolhido.js';
 
-export const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga']];
+export const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga'], ['xp', 'Mais XP para todas as criaturas']];
 export let worker = null;
 export let suggested = null; // últimas sugestões do mapa calculado sozinho, com casas
 
@@ -34,7 +35,7 @@ function showTeams(list, r) {
   r.times.forEach((team, i) => {
     const wins = Math.round(team.vitoria * 100);
     list.append(make('div', wins === 100 ? 'on' : 'off',
-      (r.times.length > 1 ? (i + 1) + 'º: ' : '') + 'vence em ' + wins + '% das simulações, rank ' + team.rank + ' de ' + r.maxRank + (team.ticks ? ', ' + team.ticks + ' ticks' : '')));
+      (r.times.length > 1 ? (i + 1) + 'º: ' : '') + 'vence em ' + wins + '% das simulações, rank ' + team.rank + ' de ' + r.maxRank + (team.ticks ? ', ' + team.ticks + ' ticks' : '') + (team.ganham === undefined ? '' : ', ' + team.ganham + ' ganham XP')));
     team.criaturas.forEach((c, j) => list.append(make('div', 'unit', (j + 1) + '. ' + describe(c) + (team.casas ? ', casa ' + team.casas[j] : ''))));
     if (team.presas) list.append(make('div', 'off', 'Corredor: ' + team.presas + ' criatura(s) não alcançam o inimigo. O cálculo está otimista.'));
     list.append(make('div', 'test'));
@@ -44,6 +45,7 @@ function showTeams(list, r) {
 }
 
 function calculate(mapName, goal, list, status) {
+  if (goal === 'xp') { log('A estimativa não conta XP. Uso o time que vence mais rápido.', 'warn'); goal = 'velocidade'; }
   const deck = buildDeck();
   if (!deck) return log('Não consegui ler suas criaturas e equipamentos.', 'bad');
   suggested = null;
@@ -94,11 +96,14 @@ export async function searchCurrent(goal, list, status) {
   root.querySelectorAll('.calc').forEach((b) => { b.disabled = true; });
   let shown = -1;
   const ok = await runTask('Melhor time', async (mine) => {
+    const learners = goal === 'xp' ? learnerWorth() : null;
+    if (learners && !learners.size) throw new Halt('Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.');
     const r = await searchTeams(room.id, goal, (percent, fights) => {
       if (percent === shown) return;
       shown = percent;
       status.textContent = 'Lutando em memória... ' + percent + '% (' + fights + ' batalhas)';
-    }, mine);
+    }, mine, { learners });
+    if (learners) for (const t of r.teams) t.ganham = t.criaturas.filter((c) => learners.has(c.id)).length;
     suggested = { map: s.map, teams: r.teams };
     showTeams(list, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === 'multi' });
     status.textContent = 'Pronto: ' + r.fights + ' batalhas no motor do jogo.';

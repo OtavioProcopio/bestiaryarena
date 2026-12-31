@@ -9,6 +9,7 @@ import { run } from '../nucleo/estado.js';
 import { contextOf, findStart, humanCheckVisible, readState, roomName, roomNow, sessionActive } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { waitFor } from '../nucleo/tarefas.js';
+import { learnerWorth, pickedTeam } from '../treino/escolhido.js';
 
 const SAVED_GOOD = 90; // o time guardado só dispensa a procura se vencer pelo menos isto
 
@@ -26,12 +27,13 @@ export async function startHere({ best, goal, mode }, status, mine) {
   const { cost, allies } = checkFree();
   const room = { ...roomNow() };
   let team = null;
+  if (best && goal === 'xp' && !learnerWorth().size) { log('Nenhuma criatura precisa de XP agora. Uso o time que vence mais rápido.', 'warn'); goal = 'velocidade'; }
   if (best) {
     if (contextOf('board').floor > 0) throw new Halt('O melhor time só é calculado para o primeiro andar. Use o time do mapa.');
     // Mapa já calculado: confere o time guardado em um segundo. Se ele não serve mais, procura outro.
     status('Conferindo o time guardado...', 0);
-    team = await bestSaved(room.id, mine);
-    if (!team || (percentOf(team) < Math.max(cfg.battleChance, SAVED_GOOD) && !settled(room.id))) {
+    team = goal === 'xp' ? (await pickedTeam({ room, min: cfg.battleChance }, status, mine)).team : await bestSaved(room.id, mine);
+    if (goal !== 'xp' && (!team || (percentOf(team) < Math.max(cfg.battleChance, SAVED_GOOD) && !settled(room.id)))) {
       const { teams } = await searchTeams(room.id, goal, (percent) => status('Procurando o melhor time: ' + percent + '%', percent), mine);
       if (!team || (teams[0]?.vitoria ?? 0) >= team.vitoria) team = teams[0];
     }

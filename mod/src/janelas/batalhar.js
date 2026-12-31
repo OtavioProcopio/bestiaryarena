@@ -5,6 +5,7 @@ import { button, closeWindow, creatureLine, make, openPanel, tabs } from './base
 import { openSettings } from './configuracoes.js';
 import { openStart } from './iniciar.js';
 import { masterForm } from './maestria.js';
+import { mapPicker } from './mapa.js';
 import { CHOICES, FIELDS, cfg, saveConfig } from '../nucleo/config.js';
 import { YES_NO } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
@@ -58,9 +59,13 @@ const FORMS = {
     const box = make('div', 'list teams');
     box.append(make('div', 'head', order.length + ' precisam de XP'), ...order.map(({ x, why }) => creatureLine(x.m, title(x) + ': ' + why)));
     const last = lastRoom('grupo');
+    const info = make('p');
+    const show = () => { info.textContent = 'Todas do time ganham a XP inteira da batalha. ' + (cfg.upRoom ? 'Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem.' : 'Escolho o mapa e o time que mais rendem e troco quem chega ao máximo.' + (last ? ' Começo na hora pelo último treino, em ' + roomName(last) + '.' : '')); };
+    const map = mapPicker('upRoom', () => null, show);
+    show();
     return {
-      nodes: [make('p', '', 'Todas do time ganham a XP inteira da batalha. Escolho o mapa e o time que mais rendem e troco quem chega ao máximo.' + (last ? ' Começo na hora pelo último treino, em ' + roomName(last) + '.' : '')), box],
-      goal: () => ({ kind: 'upar' })
+      nodes: [info, map.row, map.test, map.result, box],
+      goal: () => ({ kind: 'upar', where: cfg.upRoom })
     };
   },
   masterizar: (selected) => masterForm(selected),

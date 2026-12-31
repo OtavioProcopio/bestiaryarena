@@ -2,6 +2,7 @@
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
 import { leftovers, sellCreatures } from '../inventario/venda.js';
+import { mapPicker } from './mapa.js';
 import { confirmAction, creatureLine, face, ico, make, windows } from './base.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
 import { RARITY_MANY, RARITY_NAMES } from '../nucleo/constantes.js';
@@ -78,8 +79,13 @@ export function masterForm(selected) {
       list.map((m) => creatureLine(m, speciesName(m) + ' nv ' + globalThis.state.utils.expToCurrentLevel(m.exp) + ' - ' + genesOf(m) + '% de genes')), 'Vender ' + ids.length,
       () => runQuick('Venda', (mine) => sellCreatures(ids, ids.length, mine, 101)).then(again));
   });
+  const map = mapPicker('masterRoom', () => current()?.m.id ?? null, () => show());
+  const mapNote = make('p', 'off');
   function show() {
     const x = current();
+    map.refresh();
+    mapNote.hidden = !cfg.masterRoom;
+    mapNote.textContent = (x ? 'Ela fica fixa no time, e as' : 'As') + ' outras vagas vão para quem também ganha XP. As cópias que não caem neste mapa eu busco em outro.';
     one.hidden = !x;
     up.hidden = !x?.ready;
     extra.hidden = !x || !leftovers(x).length;
@@ -111,8 +117,8 @@ export function masterForm(selected) {
   one.append(hero, meter, path);
   show();
   return {
-    nodes: [make('p', 'label', 'Mais perto de evoluir'), near, row, one, ways, warn],
+    nodes: [make('p', 'label', 'Mais perto de evoluir'), near, row, map.row, mapNote, map.test, map.result, one, ways, warn],
     more: [odds, up, extra],
-    goal: () => ({ kind: 'masterizar', id: pick.value === QUEUE ? null : pick.value })
+    goal: () => ({ kind: 'masterizar', id: pick.value === QUEUE ? null : pick.value, where: cfg.masterRoom })
   };
 }

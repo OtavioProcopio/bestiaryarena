@@ -13,7 +13,7 @@ import { gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from
 import { log } from '../nucleo/registro.js';
 import { masteryList, missingText, planOf } from './maestria.js';
 import { sequence } from './ranking.js';
-import { XP_PER_LEVEL, xpLevels } from './treino.js';
+import { xpOf } from './xp.js';
 
 // Cada criatura do time ganha a XP cheia da batalha, e quem já está no nível máximo do tier não ganha nada.
 // Então rende mais o time que ainda vence levando o máximo de criaturas que precisam de XP.
@@ -36,7 +36,7 @@ const DAY = 86400000;
 const TRY_FIRST = 8; // quantas da fila provar em cada vaga que abriu
 
 // Quem chegou ao máximo dá a vaga para a próxima da fila, no mesmo mapa, casa e item, sem procurar tudo de novo.
-async function fillGaps(room, team, needy, mine) {
+export async function fillGaps(room, team, needy, mine) {
   let best = team;
   for (const [i, { m }] of team.pecas.entries()) {
     if (needy.has(m.id)) continue;
@@ -61,7 +61,7 @@ async function lastGroup(mine) {
   const ids = team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
   if (!ids.length) return null;
   const seen = roomStats().get(old.room.id);
-  return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen?.wins, xp: seen?.wins ? seen.xpWon / seen.wins : xpLevels(old.room.id) * XP_PER_LEVEL, fresh: old.sign === world() && ids.length >= Math.min(count, needy.size) && Date.now() - since < DAY };
+  return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen?.wins, xp: xpOf(old.room.id), fresh: old.sign === world() && ids.length >= Math.min(count, needy.size) && Date.now() - since < DAY };
 }
 async function findGroup(status, mine, before) {
   const best = await pickGroup(status, mine, before);
@@ -84,7 +84,7 @@ async function searchGroup(list, status, mine, before, last) {
   const stats = roomStats();
   const rooms = openRooms().map((room) => {
     const seen = stats.get(room.id);
-    const xp = seen?.wins ? seen.xpWon / seen.wins : xpLevels(room.id) * XP_PER_LEVEL;
+    const xp = xpOf(room.id);
     return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
   }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
   let best = null;

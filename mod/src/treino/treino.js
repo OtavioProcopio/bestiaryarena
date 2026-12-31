@@ -4,7 +4,7 @@ import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember, world } from '../batalha/memoria.js';
 import { percentOf, searchTeams } from '../batalha/times.js';
-import { roomStats, tally } from '../historico/batalhas.js';
+import { tally } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
 import { bodiesMissing, copyTiers, diceCloses, diceFits, rollCopies } from '../inventario/dados-stats.js';
 import { cfg } from '../nucleo/config.js';
@@ -15,11 +15,9 @@ import { log } from '../nucleo/registro.js';
 import { checkEpoch, exclusive } from '../nucleo/tarefas.js';
 import { lockedText } from './copias.js';
 import { masteryList, missingText, planOf, upgradeTier } from './maestria.js';
+import { learnerWorth, pickedTeam, roomFor, tooWeak } from './escolhido.js';
 import { sequence } from './ranking.js';
-
-// Inimigo acima do nível 50 conta como 50 (conferido em 12 batalhas reais: Dragon 500 e Corym 120/170).
-export const xpLevels = (roomId) => globalThis.state.utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).reduce((sum, v) => sum + Math.min(50, v.level || 0), 0);
-export const XP_PER_LEVEL = 562.5; // wiki, Experience Formula: soma dos níveis vencidos x 562,5, com sorteio de -9% a +10%
+import { xpOf } from './xp.js';
 
 // Mapas abertos onde vale treinar. Com XP faltando, usa a XP por stamina que você já teve em cada mapa
 // e, nos que ainda não conhece, estima pelo nível dos inimigos. Se também faltam cópias, os mapas onde
@@ -27,11 +25,8 @@ export const XP_PER_LEVEL = 562.5; // wiki, Experience Formula: soma dos níveis
 function trainingRooms(plan) {
   const forExp = plan.expLeft > 0;
   const drops = new Map(plan.missing ? dropSpots(plan.m.gameId, copyTiers().length ? null : plan.rarity).map((x) => [x.room.id, x.perStamina]) : []);
-  const stats = roomStats();
-  const rooms = openRooms().map((room) => {
-    return { room, same: drops.get(room.id) || 0, levels: xpLevels(room.id), seen: stats.get(room.id) };
-  });
-  for (const x of rooms) x.value = forExp ? (x.seen?.wins ? x.seen.xpWon / x.seen.wins : x.levels * XP_PER_LEVEL) / x.room.staminaCost : x.same;
+  const rooms = openRooms().map((room) => ({ room, same: drops.get(room.id) || 0 }));
+  for (const x of rooms) x.value = forExp ? xpOf(x.room.id) / x.room.staminaCost : x.same;
   return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
 }
 
@@ -47,7 +42,27 @@ async function lastTraining(plan, mine) {
   log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(old.room.id) + ', sem recalcular.');
   return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
 }
-async function pickTraining(plan, status, mine) {
+// No mapa escolhido, com ela fixa e as outras vagas para quem também ganha XP.
+async function chosenTraining(room, plan, status, mine) {
+  const spot = await pickedTeam({ room, id: plan.m.id }, status, mine);
+  if (!spot.good) throw new Stuck(tooWeak(spot));
+  const learners = learnerWorth();
+  const along = spot.team.criaturas.filter((c) => c.id !== plan.m.id && learners.has(c.id));
+  if (spot.known) log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(room.id) + ', sem recalcular.');
+  return { room, team: spot.team, forExp: true, same: dropSpots(plan.m.gameId).some((x) => x.room.id === room.id), along: along.map((c) => c.nome), alongIds: along.map((c) => c.id) };
+}
+// where: o mapa escolhido na tela. Vale para a XP; para as cópias, só se ela cair nele.
+async function pickTraining(plan, status, mine, where) {
+  const room = roomFor(where);
+  if (room && plan.expLeft > 0) return chosenTraining(room, plan, status, mine);
+  if (room && !bestiary()?.full) {
+    if (trainingRooms(plan).some((x) => x.room.id === room.id)) {
+      const spot = await pickedTeam({ room, min: cfg.copyChance }, status, mine).catch((error) => { if (error instanceof Stuck) return null; throw error; });
+      const { team } = spot?.good ? spot : (await searchTeams(room.id, 'velocidade', () => {}, mine, { quick: true })).teams.map((x) => ({ team: x }))[0] ?? {};
+      if (team && percentOf(team) >= cfg.copyChance) return { room, team, forExp: false, same: 1, along: [] };
+      log('Nenhum time vence ' + cfg.copyChance + '% em ' + roomName(room.id) + '. Para as cópias, procuro outro mapa.', 'warn');
+    } else log(roomName(room.id) + ' não dá as cópias de ' + speciesName(plan.m) + ' que faltam. Só para elas, vou a outro mapa.', 'warn');
+  }
   const old = await lastTraining(plan, mine);
   if (old) return old;
   const spot = await findTraining(plan, status, mine);
@@ -86,7 +101,7 @@ async function findTraining(plan, status, mine) {
     (closest ? '. O mais perto foi ' + closest.name + ', com ' + percentOf(closest) + '%.' : '.'));
 }
 
-async function beginTraining(id, { room, team, forExp, same, along }, status, mine, max) {
+async function beginTraining(id, { room, team, forExp, same, along, alongIds = [] }, status, mine, max) {
   // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
   const latest = planOf(id);
   if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
@@ -102,6 +117,7 @@ async function beginTraining(id, { room, team, forExp, same, along }, status, mi
   estado.farming = id; // as repetidas dela ficam guardadas também durante o treino
   await startBattle(() => {
     const now = planOf(id);
+    if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true; // outra entra no lugar de quem chegou ao máximo
     return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);
   }, max);
   return true;
@@ -109,15 +125,15 @@ async function beginTraining(id, { room, team, forExp, same, along }, status, mi
 
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
 // id null = fila: segue a sequência do ranking (as que você já tem), pulando as que não têm como avançar.
-export async function masterFully(id, status, mine) {
-  try { await masterLoop(id, status, mine); } finally { estado.farming = null; estado.diceOver = false; }
+export async function masterFully(id, status, mine, where = '') {
+  try { await masterLoop(id, status, mine, where); } finally { estado.farming = null; estado.diceOver = false; }
 }
 // Quem já está pronta sobe na hora; depois vale a ordem do ranking, e no fim as que não estão nele.
 function nextInLine(skipped) {
   const list = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
   return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
 }
-async function masterLoop(id, status, mine) {
+async function masterLoop(id, status, mine, where) {
   const skipped = new Set();
   let diceLeft = cfg.diceMax;
   let battles = 0;
@@ -147,8 +163,9 @@ async function masterLoop(id, status, mine) {
       if (spent) continue;
     }
     if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
+    if (spot?.alongIds?.some((x) => !(planOf(x)?.expLeft > 0))) spot = null;
     if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
-      try { spot = { ...(await pickTraining(plan, status, mine)), id: plan.m.id, noDice }; } catch (error) {
+      try { spot = { ...(await pickTraining(plan, status, mine, where)), id: plan.m.id, noDice }; } catch (error) {
         if (id !== null || !(error instanceof Stuck)) throw error;
         skipped.add(plan.m.id);
         log('Pulei ' + name + ': ' + error.message, 'warn');

@@ -16,8 +16,8 @@ A janela pergunta uma coisa só: **batalhar para quê?**
 
 | Objetivo | O que o bot faz |
 | --- | --- |
-| **Upar** | Leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo |
-| **Masterizar** | Leva uma criatura até o tier 4 no nível 50: treina, junta as cópias, sobe o tier e repete |
+| **Upar** | Leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo. O mapa pode ser o seu ou o boosted do dia |
+| **Masterizar** | Leva uma criatura até o tier 4 no nível 50: treina, junta as cópias, sobe o tier e repete. Também aceita um mapa escolhido |
 | **Farmar** | Busca uma criatura, um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted |
 | **Zerar mapas** | Acha um time para cada fase que falta e luta nela |
 
@@ -74,7 +74,7 @@ Depois, abra o **Roteiro**: ele olha a conta inteira e diz o que mais vale a pen
 | --- | --- |
 | Funcionou no jogo, em 30/12/2026 | Upar em grupo, treinar uma criatura, subir tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos |
 | Começou no jogo, sem ver até o fim | Farmar poções: caçou a task, mas ainda não vi a entrega |
-| Só em página e servidor falsos | Masterizar pela tela nova, Farmar por criatura, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
+| Só em página e servidor falsos | Masterizar pela tela nova, mapa escolhido, time com mais XP, Farmar por criatura, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
 
 ## Proteções
 

@@ -16,6 +16,8 @@ A linha de baixo mostra stamina, vagas no bestiário, pergaminhos, poções, gol
 
 A lista mostra quem ainda ganha XP e em que ordem entra no time. É só clicar em **Começar**: o bot escolhe o mapa e o time, e troca quem chega ao máximo. Da segunda vez em diante, ele começa pelo último treino, sem calcular tudo de novo.
 
+Em **Mapa** você pode mandar lutar em um mapa só, ou em **Boosted de hoje**, que muda junto com o jogo.
+
 ## 3. Masterizar: uma criatura até o máximo
 
 ![Masterizar](tutorial/masterizar.jpg)
@@ -24,6 +26,14 @@ A lista mostra quem ainda ganha XP e em que ordem entra no time. É só clicar e
 2. O quadro mostra o caminho tier por tier: XP que falta e cópias de cada cor.
 3. Escolha **Com dados** ou **Sem dados**. Cada opção diz quanto deve custar.
 4. **Começar.** O bot treina, caça as cópias e sobe o tier. Os dados só entram no fim de cada tier, para fechar as cópias da cor pedida.
+
+### Escolher o mapa
+
+![Masterizar em um mapa escolhido](tutorial/masterizar-mapa.jpg)
+
+Em **Mapa**, escolha onde treinar ou deixe **O bot escolhe**. A criatura fica fixa no time e as outras vagas vão para quem também ganha XP. Se as cópias que faltam não caem nesse mapa, só para elas o bot vai a outro.
+
+**Testar sem gastar stamina** luta em memória e diz a chance de vencer, quantas ganham XP e quantas vitórias faltam.
 
 > As cópias são consumidas sem perguntar de novo. Trave no jogo as que você não quer perder.
 

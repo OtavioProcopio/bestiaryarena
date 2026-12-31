@@ -32,13 +32,13 @@ export async function farmBest({ spots, done, what, status, mine, max }) {
   throw new Halt(closest ? 'O melhor time vence só ' + closest.chance + '% em ' + closest.name + ' e o mínimo é ' + cfg.copyChance + '%. Não vou gastar stamina.' : 'Nenhum mapa aberto dá isto hoje.');
 }
 
-export async function fightUntil({ room, team, done, what, status, mine, max = Infinity }) {
+export async function fightUntil({ room, team, done, what, status, mine, max = Infinity, min = cfg.copyChance }) {
   if (!team) {
     await ensureRoom(mine);
     status('Procurando um time para ' + roomName(room.id) + '...');
     team = await knownTeam(room.id, mine);
   }
-  if (!team || percentOf(team) < cfg.copyChance) throw new Halt('O melhor time vence só ' + (team ? percentOf(team) : 0) + '% em ' + roomName(room.id) + '. Não vou gastar stamina.');
+  if (!team || percentOf(team) < min) throw new Halt('O melhor time vence só ' + (team ? percentOf(team) : 0) + '% em ' + roomName(room.id) + '. Não vou gastar stamina.');
   let battles = 0;
   let failed = 0;
   while (!done()) {
@@ -51,7 +51,7 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
     estado.doing = what + ' em ' + roomName(room.id);
     await readyToFight(room.id, team, mine);
     const before = { ...tally };
-    await startBattle(done, cfg.masterBattles - battles);
+    await startBattle(done, Math.min(max, cfg.masterBattles) - battles);
     if (run.phase === 'idle') throw new Halt('A batalha não começou.');
     await sessionEnd(room.staminaCost, mine);
     const fought = tally.fights - before.fights || run.runs;

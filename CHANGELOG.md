@@ -1,5 +1,10 @@
 # Versões
 
+## 0.22.0
+- Masterizar e Upar: dá para escolher o mapa, inclusive **Boosted de hoje**, que acompanha o mapa do dia. Em Masterizar, a criatura fica fixa no time e as outras vagas vão para quem também ganha XP.
+- Botão Testar sem gastar stamina: diz a chance de vencer naquele mapa, o time, quantas ganham XP e quantas vitórias faltam.
+- Iniciar batalha e Melhor time: novo critério **Mais XP para todas as criaturas**, que leva o máximo de criaturas que ganham XP e ainda vence.
+
 ## 0.21.3
 - Masterizar e Upar mostram também as criaturas shiny quando você tem outra mais avançada da mesma espécie. As cópias da espécie ficam guardadas enquanto a shiny não chegar ao tier 4.
 - Times calculados ficam guardados de verdade. Antes, um item que caía, um nível que subia ou o boosted do dia jogavam a conta fora. Agora só se procura de novo ao abrir um mapa, ou quando o time guardado para de vencer.
