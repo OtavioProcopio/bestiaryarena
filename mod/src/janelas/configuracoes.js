@@ -14,6 +14,7 @@ const SECTIONS = [
   ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e guarda as cópias úteis.', ['sellNever', 'Nunca vender'], 'sell'],
   ['battle', 'autoplay', 'Batalha', null],
   ['clear', 'map', 'Zerar fases', null],
+  ['account', 'up', 'Evoluir a conta', 'As recompensas e a task vêm primeiro; depois XP, mapas por zerar, cópias e, por fim, a porcentagem dos mapas.'],
   ['master', 'star-tier-4', 'Masterizar', 'A evolução automática sobe o tier de quem já está no nível máximo, mesmo com batalha rodando. Só usa dados nas funções em que você liberar, em Bot > O que não pode. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.', null, 'evolve'],
   ['dice', 'mini-dicemanipulator', 'Dados', 'Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal.'],
   ['care', 'daycare', 'Creche', 'Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.', null, 'care'],

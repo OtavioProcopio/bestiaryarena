@@ -13,8 +13,12 @@ import { contextOf, openRooms, player, roomName, speciesName } from '../nucleo/j
 import { blocked, blockedText } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
-import { huntSpot, huntTask, taskState } from '../roteiro/caca.js';
+import { accountLeft, growAccount } from './conta.js';
+import { climbLeft, climbRooms } from './subir.js';
+import { huntAndClimb } from './task.js';
+import { huntSpot, taskState } from '../roteiro/caca.js';
 import { roomFor, trainPicked } from '../treino/escolhido.js';
+import { localPicker } from '../treino/da-sala.js';
 import { learnersNow, trainGroup } from '../treino/grupo.js';
 import { missingText, planOf } from '../treino/maestria.js';
 import { masterFully } from '../treino/treino.js';
@@ -25,7 +29,7 @@ import { dustSpots, goldSpots } from './mapas.js';
 // O que cada um precisa ligado para funcionar sozinho.
 const NEEDS = {
   upar: ['potion', 'sell', 'evolve', 'fuse', 'care'], masterizar: ['potion', 'sell', 'evolve', 'fuse', 'care'],
-  farmar: ['potion', 'sell', 'evolve', 'fuse', 'care'], zerar: ['potion', 'sell', 'fuse', 'care']
+  farmar: ['potion', 'sell', 'evolve', 'fuse', 'care'], conta: ['potion', 'sell', 'fuse', 'care'], zerar: ['potion', 'sell', 'fuse', 'care']
 };
 // Os automáticos que este objetivo liga: os de que ele precisa, menos o que você proibiu nele.
 // only: upar só as escolhidas não gasta cópias nem dados, então não liga a evolução.
@@ -46,21 +50,28 @@ export const FARM = {
   boosted: { icon: 'boosted-map', name: 'Boosted', spots: boostedSpot }
 };
 
-export function farmText({ what, id, amount }) {
+// Os mapas deste farm, só com o que você escolheu, se ele servir.
+export function spotsFor({ what, id, room }) {
+  const all = FARM[what].spots(id);
+  const chosen = room && FARM[what].odds && all.filter((x) => x.room.id === room);
+  return chosen?.length ? chosen : all;
+}
+
+export function farmText({ what, id, amount, room }) {
   if (what === 'pocoes') return potionText();
   if (what === 'selada') return sealedText({ id, amount });
-  const [best] = FARM[what].spots(id);
+  const [best] = spotsFor({ what, id, room });
   if (what === 'task' && !best) return taskState()?.done ? 'A task está pronta para entregar. O Roteiro entrega.' : 'Você não tem task de caça que dê para fazer agora.';
   if (!best) return what === 'boosted' ? 'O mapa boosted de hoje não está aberto para você.' : 'Nenhum mapa aberto dá isto hoje.';
   const where = roomName(best.room.id) + (best.boosted ? ' (boosted)' : '') + ', ' + best.room.staminaCost + ' de stamina por batalha.';
-  if (FARM[what].odds) { const wins = Math.ceil(amount / best.chance); return 'Melhor mapa: ' + where + ' Em média ' + big(wins) + ' vitória(s) e ' + big(wins * best.room.staminaCost) + ' de stamina.'; }
+  if (FARM[what].odds) { const wins = Math.ceil(amount / best.chance); return (room === best.room.id ? 'Mapa: ' : 'Melhor mapa: ') + where + ' Em média ' + big(wins) + ' vitória(s) e ' + big(wins * best.room.staminaCost) + ' de stamina.'; }
   if (what === 'task') { const t = taskState(); return t.name + ' ' + t.kills + ' de ' + t.need + '. Melhor mapa: ' + where; }
   return 'Melhor mapa: ' + where + (best.each ? ' Cerca de ' + best.each.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' ' + FARM[what].unit + ', por vitória.' : '');
 }
 
-function farming({ what, id, amount }) {
+function farming({ what, id, amount, room, team }) {
   const name = what === 'criatura' ? speciesName({ gameId: id }) : what === 'item' ? itemTitle(id) : FARM[what].name;
-  if (what === 'task') return { name: 'Task de caça', left: () => { const t = taskState(); return t?.gameId ? { text: t.name + ': ' + t.kills + ' de ' + t.need, part: t.kills / t.need } : null; }, run: huntTask };
+  if (what === 'task') return { name: 'Task de caça', left: () => { const t = taskState(); return t?.gameId ? { text: t.name + ': ' + t.kills + ' de ' + t.need, part: t.kills / t.need } : null; }, run: huntAndClimb };
   if (what === 'pocoes') return { name: 'Farmar poções', left: potionLeft, run: farmPotions };
   if (what === 'selada') {
     const had = sealedOf(id).length;
@@ -79,7 +90,7 @@ function farming({ what, id, amount }) {
     run: async (status, mine) => {
       if (what === 'criatura') estado.hunting = id;
       try {
-        const n = await farmBest({ spots: FARM[what].spots(id), done: counted ? () => got() >= amount : () => false, what: 'farmar ' + name, status, mine, max: cfg.masterBattles });
+        const n = await farmBest({ spots: spotsFor({ what, id, room }), picker: team === 'sala' ? localPicker(status, mine) : null, done: counted ? () => got() >= amount : () => false, what: 'farmar ' + name, status, mine, max: cfg.masterBattles });
         if (counted && got() < amount) throw new Halt('Limite de ' + n + ' batalhas: caíram ' + got() + ' de ' + amount + ' ' + name + '.');
         log('Farm de ' + name + ' terminado em ' + n + ' batalha(s).', 'good');
       } finally { estado.hunting = null; }
@@ -90,6 +101,8 @@ function farming({ what, id, amount }) {
 // goal: { kind, id, what, amount }. Devolve { name, left, run }.
 function build(goal) {
   if (goal.kind === 'farmar') return farming(goal);
+  if (goal.kind === 'conta') return { name: 'Evoluir a conta', left: accountLeft, run: growAccount };
+  if (goal.kind === 'zerar' && goal.what === 'subir') return { name: 'Subir a porcentagem', left: climbLeft, run: climbRooms };
   if (goal.kind === 'zerar') {
     const total = pendingRooms().length;
     return { name: 'Zerar mapas', left: () => { const n = pendingRooms().length; return { text: n ? n + ' mapa(s) aberto(s) por zerar, agora ' + roomName(pendingRooms()[0].id) : 'Nenhum mapa por zerar', part: Math.max(0, 1 - n / Math.max(1, total)) }; }, run: (status, mine) => clearRooms(mine) };

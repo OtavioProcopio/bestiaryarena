@@ -1,5 +1,5 @@
 // Configurações: campos da janela, padrões e o que fica salvo no navegador.
-import { DICE_NAMES, POTION_NAMES, SCROLL_NAMES, STORE_KEY, YES_NO } from './constantes.js';
+import { DICE_NAMES, POTION_NAMES, RARITY_MANY, SCROLL_NAMES, STORE_KEY, YES_NO } from './constantes.js';
 
 const PHONE = innerWidth <= 640; // no celular começa recolhido, embaixo, para o jogo aparecer, e procura time por mais tempo, porque simula menos por segundo
 
@@ -26,6 +26,7 @@ export const FIELDS = {
     ['sellAt', 'Só vender com o bestiário a partir de (% ocupado)', 90, 0, 100],
     ['sellBelow', 'Vender com genes abaixo de (%)', 50, 1, 100],
     ['sellMastered', 'Vender as repetidas de espécie já no tier 4', 1, 0, 1],
+    ['sellRare', 'Vender repetidas que nenhum mapa aberto dá', 0, 0, 1],
     ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
     ['freeSlots', 'Deixar vagas livres no bestiário', 5, 0, 50],
     ['squeezeAuto', 'Espremer amarelas sem uso, depois de vender as piores', 1, 0, 1],
@@ -42,9 +43,14 @@ export const FIELDS = {
     ['battleChance', 'Melhor time: só lutar se vencer pelo menos (%)', 60, 0, 100]
   ],
   clear: [
+    ['climbTo', 'Subir a porcentagem até o andar', 15, 1, 15],
     ['clearChance', 'Só tentar se vencer pelo menos (%)', 60, 10, 100],
     ['clearTries', 'Tentativas por fase', 3, 1, 20],
     ['clearBattles', 'Máximo de batalhas por ativação', 15, 1, 200]
+  ],
+  account: [
+    ['accountRarity', 'Só investir em criaturas a partir da cor', 5, 2, 5],
+    ['accountBattles', 'Máximo de batalhas por ativação', 300, 1, 5000]
   ],
   master: [
     ['masterChance', 'Só treinar onde vence pelo menos (%)', 85, 10, 100],
@@ -64,8 +70,8 @@ export const FIELDS = {
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, goalHelps: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: 'velocidade', blocked: 'livre:dice,upar:dice,farmar:dice,zerar:dice,zerar:evolve', upRoom: '', upOnly: '', masterRoom: '', farmWhat: 'criatura', farmCreature: 0, farmItem: 0, farmSealed: 0, farmCount: 1 };
+export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, goalHelps: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, sellRare: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
+export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: 'velocidade', clearWhat: 'zerar', blocked: 'livre:dice,upar:dice,farmar:dice,zerar:dice,zerar:evolve,conta:dice', rulesV: 2, upRoom: '', upOnly: '', masterRoom: '', farmWhat: 'criatura', farmCreature: 0, farmItem: 0, farmSealed: 0, farmCount: 1, farmRoom: '', farmTeam: 'sala' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
 function loadConfig() {
@@ -73,6 +79,9 @@ function loadConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
     for (const key of Object.keys(defaults)) if (typeof saved[key] === typeof defaults[key]) cfg[key] = saved[key];
+    // Listas guardadas antes de existir Evoluir a conta: ela entra com o padrão dela.
+    if (typeof saved.blocked === 'string' && saved.rulesV !== 2) cfg.blocked += ',conta:dice';
+    cfg.rulesV = 2;
     // Até a 0.25, o que você desmarcava valia para todos os objetivos e só deixava de ligar o automático.
     if (typeof saved.blocked !== 'string' && saved.goalOff) cfg.blocked += saved.goalOff.split(',').filter(Boolean).flatMap((key) => ['upar', 'masterizar', 'farmar', 'zerar'].map((goal) => ',' + goal + ':' + key)).join('');
     for (const [key, , value, min, max] of Object.values(FIELDS).flat()) {

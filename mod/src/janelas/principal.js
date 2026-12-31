@@ -149,7 +149,7 @@ export function buildMain() {
 function home() {
   const tiles = make('div', 'tiles');
   for (const [kind, icon, name, why] of GOALS) {
-    const tile = button('big', icon, '', () => { closeMenu(); openGoal(kind); });
+    const tile = button(kind === 'conta' ? 'big first' : 'big', icon, '', () => { closeMenu(); openGoal(kind); });
     const text = make('span');
     text.append(make('b', '', name), make('small', '', why));
     tile.append(text);

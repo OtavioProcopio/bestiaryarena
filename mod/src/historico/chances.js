@@ -49,4 +49,16 @@ export function dropSpots(gameId, rarity = null) {
   return spots.sort((a, b) => Number(b.open) - Number(a.open) || b.perStamina - a.perStamina);
 }
 
+// Espécies que caem neste mapa.
+export function speciesIn(roomId) {
+  const room = (globalThis.state.utils.ROOMS || []).find((r) => r.id === roomId);
+  return new Set([...globalThis.state.utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false), ...(room?.extraMonsterDrops || [])].map((v) => v.gameId));
+}
+// Espécies que algum mapa aberto dá. As outras só vêm de baú, pergaminho ou de mapas mais à frente.
+export function openSpecies() {
+  const all = new Set();
+  for (const room of openRooms()) try { for (const id of speciesIn(room.id)) all.add(id); } catch (_) { /* mapa sem inimigos agora */ }
+  return all;
+}
+
 export const SHINY = { battle: 1e-5, raid: 1e-4, scroll: 0.01 }; // código do jogo (batalha no 1º andar) e loja/wiki (pergaminho)

@@ -1,6 +1,6 @@
 // Batalhas, autoplay e fases.
 const assert = require('assert');
-const { useEngine, board, herd } = require('../ajuda/cenarios');
+const { useEngine, board, herd, farm } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 test('batalha manual: uma só', {}, async (h) => {
@@ -17,7 +17,7 @@ test('sair remove a janela e pausa o autoplay do bot', { board: { mode: 'autopla
   assert.equal(await h.page.locator('#bestiarybot-ng').count(), 0); assert.equal((await h.game()).session, 'stopped');
 });
 test('boosted: não gasta stamina se nenhum time vence', {}, async (h) => {
-  await useEngine(h, true); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await h.menu('Farmar...'); await h.page.locator('.tabs button', { hasText: 'Boosted' }).click(); await h.click('Começar'); await h.says('Não vou gastar stamina'); await h.page.waitForTimeout(1200);
+  await useEngine(h, true); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await h.menu('Farmar...'); await farm(h, 'boosted'); await h.click('Começar'); await h.says('Não vou gastar stamina'); await h.page.waitForTimeout(1200);
   const b = await board(h); assert.deepEqual([b.starts, b.stamina, b.mode], [0, 100, 'manual']);
 }, { teamSeconds: 1 });
 test('fases: zera as abertas em ordem, abre as próximas e pula raids', {}, async (h) => {

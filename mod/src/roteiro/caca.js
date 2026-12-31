@@ -47,13 +47,14 @@ export async function finishTask(mine) {
   return reply;
 }
 
-export async function huntTask(status, mine) {
+// picker: quem escolhe o time (veja batalha/farmar.js).
+export async function huntTask(status, mine, picker = null) {
   const task = taskState();
   if (!task?.gameId) throw new Halt('Você não tem task de caça agora.');
   const spot = huntSpot(task.gameId);
   if (!spot) throw new Halt('Nenhum mapa aberto tem ' + task.name + '.');
   const done = () => taskState()?.done !== false;
-  if (!done()) await farmBest({ spots: huntSpots(task.gameId), done, what: 'task de ' + task.name, status, mine });
+  if (!done()) await farmBest({ spots: huntSpots(task.gameId), done, what: 'task de ' + task.name, status, mine, picker });
   const got = gains(await finishTask(mine));
   act('recompensa', 'Task de ' + task.name + ' entregue!' + (got ? ' Ganhou ' + got + '.' : ''));
   if (taskState()?.canStart) await newTask(mine);

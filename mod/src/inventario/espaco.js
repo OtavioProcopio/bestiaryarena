@@ -4,6 +4,7 @@ import { evolveNext, evolveOne } from './evolucao.js';
 import { sellCreatures, sellable } from './venda.js';
 import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
+import { RARITY_FROM } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto, autoStart, count, estado } from '../nucleo/estado.js';
 import { bestiary, creatureText, genesOf, hasFlag, player, rarityOf, updatePlayer } from '../nucleo/jogo.js';
@@ -11,6 +12,7 @@ import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { exclusive } from '../nucleo/tarefas.js';
+import { strongest } from '../treino/ranking.js';
 import { masteryList } from '../treino/maestria.js';
 
 const SQUEEZE = { genes: 80, level: 10, dust: 10 }; // regra do Espremedor, lida do jogo
@@ -36,6 +38,10 @@ function worth(m, plan, mastered) {
   return { score: 5 + genesOf(m) / 100, why: 'não serve de cópia para nenhum tier' };
 }
 
+// Espécie das mais fortes do ranking que ainda não chegou ao tier 4: as repetidas, menos as cinzas, só saem quando não há mais nada.
+const STRONG = 50;
+const prize = (m, x, strong) => (!x.done && strong.has(m.gameId) && genesOf(m) >= RARITY_FROM[2] && x.score < STRONG ? { ...x, score: STRONG + genesOf(m) / 100, why: 'última opção: é das mais fortes do ranking' } : x);
+
 const USELESS = 15; // abaixo daqui não serve de cópia sem gastar dados
 // Primeiro vende o que não tem uso. Só depois espreme amarela sem uso, vende cópia guardada e, por último, espreme amarela que serviria de cópia.
 const turn = (x) => (x.score < USELESS ? 0 : 2) + (x.action === 'espremer' ? 1 : 0);
@@ -47,6 +53,7 @@ export function roomPlan(byHand = false) {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
   const plans = new Map();
   const main = new Set();
+  const strong = strongest();
   for (const x of masteryList({ shinies: true })) {
     main.add(x.m.id);
     // As cópias servem à principal da espécie; à shiny, quando é ela que está sendo treinada ou a única que falta.
@@ -54,7 +61,7 @@ export function roomPlan(byHand = false) {
     if (x.tier < 4) mastered.delete(x.m.gameId);
   }
   return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id))
-    .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
+    .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...prize(m, worth(m, plans.get(m.gameId), mastered), strong) }))
     .filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== 'espremer') && (byHand || can(x.action === 'espremer' ? 'squeeze' : 'sell'))).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
 }
 

@@ -26,6 +26,9 @@ export function ranking(stage = accountStage()) {
     .filter((x) => !x.name.startsWith('#')).sort((a, b) => b.power - a.power || a.gameId - b.gameId).map((x, i) => ({ ...x, place: i + 1 }));
 }
 
+const STRONGEST = 20;
+export const strongest = () => new Set(ranking().slice(0, STRONGEST).map((x) => x.gameId));
+
 // A ordem em que vale subir as criaturas nesta conta: força alta primeiro, descontando o que ainda custa chegar ao nível 50.
 // Cada uma: { gameId, name, power, place, plan (null = você não tem), bodies, cost, spot, blocked, value }
 export function sequence() {

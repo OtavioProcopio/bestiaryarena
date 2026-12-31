@@ -5,7 +5,7 @@ import { big, shortExp } from '../nucleo/formato.js';
 import { readState } from '../nucleo/jogo.js';
 import { begin, spent } from '../objetivos/objetivos.js';
 
-const ICONS = { upar: 'creature', masterizar: 'star-tier-4', farmar: 'goldpile', zerar: 'map' };
+const ICONS = { upar: 'creature', masterizar: 'star-tier-4', farmar: 'goldpile', zerar: 'map', conta: 'up' };
 export const SHORT = { potion: 'poção', fuse: 'juntar', open: 'abrir', sell: 'venda', care: 'creche', evolve: 'evolução', quest: 'quests' };
 const EVERY = 3000; // o que falta é uma conta: não precisa refazer a cada segundo
 

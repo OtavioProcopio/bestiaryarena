@@ -4,7 +4,7 @@ import { cfg, defaults, saveConfig } from '../nucleo/config.js';
 import { ACTIONS, MODES, blocked, modeNow, setBlocked } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 
-const ICONS = { livre: 'fight', upar: 'creature', masterizar: 'star-tier-4', farmar: 'goldpile', zerar: 'map' };
+const ICONS = { livre: 'fight', upar: 'creature', masterizar: 'star-tier-4', farmar: 'goldpile', zerar: 'map', conta: 'up' };
 const LOOK = {
   dice: ['mini-dicemanipulator', 'Os dados que rolam as repetidas até a cor que falta.'],
   evolve: ['up', 'Subir de tier come as repetidas.'],
@@ -16,7 +16,7 @@ const LOOK = {
   care: ['daycare', 'Confirmar níveis, pôr e tirar criaturas.']
 };
 const SHORT = { dice: 'Dados', evolve: 'Consumir cópias', sell: 'Vender', squeeze: 'Espremer', potion: 'Poção', open: 'Abrir pergaminhos', fuse: 'Juntar pergaminhos', care: 'Creche' };
-const label = (mode, action) => 'Não ' + (mode === 'masterizar' && action === 'evolve' ? 'consumir cópias para subir outras' : ACTIONS[action]);
+const label = (mode, action) => 'Não ' + (['masterizar', 'conta'].includes(mode) && action === 'evolve' ? 'consumir cópias para subir outras' : ACTIONS[action]);
 
 function checkbox(mode, action) {
   const box = make('input');

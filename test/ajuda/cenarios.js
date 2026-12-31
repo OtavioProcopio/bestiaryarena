@@ -65,4 +65,10 @@ const herd = (h, extra) => h.page.evaluate((extra) => {
 
 const DICE = { stamina1: 0, diceManipulator1: 900, diceManipulator2: 0, diceManipulator3: 0, diceManipulator4: 0, diceManipulator5: 5 };
 
-module.exports = { realistic, useRealistic, boardNow, calcAndTry, useEngine, board, herd, DICE };
+// Tela Farmar, já no tipo pedido.
+const GROUP = { criatura: 'Criatura', selada: 'Criatura', item: 'Item', gold: 'Recurso', poeira: 'Recurso', pocoes: 'Recurso', task: 'Do dia', boosted: 'Do dia' };
+async function farm(h, kind) {
+  await h.page.locator('.tabs button', { hasText: GROUP[kind] }).click();
+  if (kind !== 'item') await h.page.locator('select[name=farmKind]').selectOption(kind);
+}
+module.exports = { farm, realistic, useRealistic, boardNow, calcAndTry, useEngine, board, herd, DICE };

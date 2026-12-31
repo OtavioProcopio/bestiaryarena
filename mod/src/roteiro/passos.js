@@ -1,5 +1,6 @@
 // Roteiro: olha a conta inteira e diz o que vale mais a pena fazer agora, em ordem.
 import { GENE_NAMES, POTION_NAMES } from '../nucleo/constantes.js';
+import { openSpecies } from '../historico/chances.js';
 import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips } from '../inventario/itens.js';
 import { bodiesMissing, copyTiers } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
@@ -10,7 +11,7 @@ import { big } from '../nucleo/formato.js';
 import { contextOf, genesOf, hasFlag, hasFlagB, itemName, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
 import { learnersNow } from '../treino/grupo.js';
 import { masteryList, title, upgradeTier } from '../treino/maestria.js';
-import { sequence } from '../treino/ranking.js';
+import { sequence, strongest } from '../treino/ranking.js';
 import { huntSpot, huntTask, taskState } from './caca.js';
 import { quests } from './conta.js';
 import { BLANK_GOLD, awakenList, sealedFor, stonesFor, usableRunes, useAvarice, useBlank, useRunes, useStones } from './despertar.js';
@@ -59,6 +60,12 @@ export function nextSteps() {
   const quick = plans.filter((x) => x.tier < 4 && x.expLeft && !bodiesMissing(x)).map((x) => ({ x, s: stonesFor(x.m.id) })).filter((y) => y.s?.full).sort((a, b) => b.x.need / b.s.amount - a.x.need / a.s.amount)[0];
   if (quick) add(84, { id: 'pedras', icon: 'insightstone5', title: quick.s.amount + ' pedra(s) do saber em ' + speciesName(quick.x.m), why: 'Chega ao nível ' + quick.x.cap + ' na hora. As ' + quick.x.need + ' cópias ' + ['', 'cinzas', 'verdes', 'azuis', 'roxas', 'amarelas'][quick.x.rarity] + ' ' + (quick.x.missing ? 'saem com as repetidas e dados' : 'você já tem') + ', e subir o tier abre ' + quick.x.need + ' vagas.',
     action: { label: 'Usar', text: 'As pedras são gastas. Não dá para desfazer.', lines: [title(quick.x) + ': ' + quick.s.amount + ' de ' + stock('insightStone' + quick.s.tier) + ' pedras'], run: (mine) => useStones(quick.x.m.id, mine) } });
+
+  // Vendida que faz falta: o Caldeirão do jogo guarda as últimas 100 e devolve por 5 vezes o valor da venda (wiki).
+  const open = openSpecies();
+  const strong = strongest();
+  const lost = [...new Map((Array.isArray(p.soldMonsters) ? p.soldMonsters : []).filter((m) => m?.gameId && genesOf(m) !== null && (strong.has(m.gameId) || (open.size && !open.has(m.gameId))) && !p.monsters.some((x) => x.gameId === m.gameId)).sort((a, b) => genesOf(a) - genesOf(b)).map((m) => [m.gameId, m])).values()].slice(0, 3);
+  if (lost.length) add(81, { id: 'recomprar', icon: 'creature', title: 'Dá para recuperar ' + lost.map((m) => speciesName(m) + ' ' + genesOf(m) + '%').join(', '), why: 'Foi vendida e você não tem outra. No jogo, o Caldeirão Monstruoso devolve por 5 vezes o que ela rendeu' + (hasFlag('monsterSoup') ? '.' : ', e custa 15 mil de gold na loja.') + ' Ele guarda só as últimas 100.' });
 
   const task = taskState();
   if (task?.gameId && !task.done) {

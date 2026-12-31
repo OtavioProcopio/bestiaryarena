@@ -8,7 +8,8 @@ import { Halt } from '../nucleo/erros.js';
 import { roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, sleep } from '../nucleo/tarefas.js';
-import { SUPREME_RANK, huntSpot, huntTask, taskState } from '../roteiro/caca.js';
+import { huntAndClimb } from './task.js';
+import { SUPREME_RANK, huntSpot, taskState } from '../roteiro/caca.js';
 import { claimAll, readyRewards } from '../roteiro/recompensas.js';
 import { learnersNow, trainGroup } from '../treino/grupo.js';
 import { goldSpots } from './mapas.js';
@@ -61,7 +62,7 @@ export async function farmPotions(status, mine) {
     const task = huntable();
     if (task) {
       const before = tally.fights;
-      try { await huntTask(status, mine); } catch (error) {
+      try { await huntAndClimb(status, mine); } catch (error) {
         checkEpoch(mine);
         if (!(error instanceof Halt) || tally.fights > before) throw error;
         tooHard.add(task.gameId);

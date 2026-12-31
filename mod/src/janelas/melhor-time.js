@@ -7,14 +7,14 @@ import { setupTeam, testTeams } from '../batalha/sandbox.js';
 import { searchTeams } from '../batalha/times.js';
 import { buildDeck } from '../historico/exportar.js';
 import { make, openPanel, root } from './base.js';
-import { STAT_NAMES } from '../nucleo/constantes.js';
+import { openStart } from './iniciar.js';
+import { STAT_NAMES, TEAM_GOALS } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
 import { readState, roomNow, sessionActive } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
 import { learnerWorth } from '../treino/escolhido.js';
 
-export const GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga'], ['xp', 'Mais XP para todas as criaturas']];
 export let worker = null;
 export let suggested = null; // últimas sugestões do mapa calculado sozinho, com casas
 
@@ -38,6 +38,12 @@ function showTeams(list, r) {
       (r.times.length > 1 ? (i + 1) + 'º: ' : '') + 'vence em ' + wins + '% das simulações, rank ' + team.rank + ' de ' + r.maxRank + (team.ticks ? ', ' + team.ticks + ' ticks' : '') + (team.ganham === undefined ? '' : ', ' + team.ganham + ' ganham XP')));
     team.criaturas.forEach((c, j) => list.append(make('div', 'unit', (j + 1) + '. ' + describe(c) + (team.casas ? ', casa ' + team.casas[j] : ''))));
     if (team.presas) list.append(make('div', 'off', 'Corredor: ' + team.presas + ' criatura(s) não alcançam o inimigo. O cálculo está otimista.'));
+    // Só o cálculo do mapa aberto tem as casas certas para pôr o time no lugar.
+    if (team.casas && suggested?.teams === r.times) {
+      const acts = make('div', 'pickteam');
+      acts.append(make('button', 'btn', 'Usar este time', () => useTeam(team, 'manual')), make('button', 'btn', 'Lutar com este', () => { if (useTeam(team, 'autoplay')) openStart({ board: true }); }));
+      list.append(acts);
+    }
     list.append(make('div', 'test'));
   });
   if (r.ignorados) list.append(make('div', 'off', 'Confiança baixa: inimigos com habilidade ou item fora do cálculo.'));
@@ -148,7 +154,7 @@ export function openTeams(initialGoal) {
   openPanel('team', 'Melhor time', (body) => {
     const row = make('label', 'row', 'Objetivo');
     const goal = make('select');
-    for (const [value, label] of GOALS) { const o = make('option', '', label); o.value = value; goal.append(o); }
+    for (const [value, label] of TEAM_GOALS) { const o = make('option', '', label); o.value = value; goal.append(o); }
     row.append(goal);
     if (typeof initialGoal === 'string') goal.value = initialGoal;
     const status = make('p', '', 'Usa suas criaturas e todos os seus itens, até os já equipados.');
@@ -157,10 +163,7 @@ export function openTeams(initialGoal) {
     const end = make('div', 'end');
     const tryIt = make('button', 'btn calc try', 'Testar no sandbox', () => trySandbox(list, status));
     tryIt.disabled = true;
-    const use = make('button', 'btn calc try', 'Usar o 1º', () => useTeam(suggested.teams[0], 'manual'));
-    use.disabled = true;
     end.append(
-      use,
       tryIt,
       make('button', 'btn calc', 'Todos os mapas', () => calculate(null, goal.value, list, status)),
       make('button', 'btn calc', 'Mapa atual', () => searchCurrent(goal.value, list, status))

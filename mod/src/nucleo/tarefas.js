@@ -48,7 +48,7 @@ export async function runTask(name, fn, extra = {}) {
   estado.busy = true;
   estado.doing = name;
   const mine = estado.epoch;
-  const task = estado.task = { name, began: Date.now(), count: { ...count }, say: '', ...extra };
+  const task = estado.task = { name, epoch: mine, began: Date.now(), count: { ...count }, say: '', ...extra };
   const end = (ok, why) => { task.ended = { ok, why, at: Date.now(), count: { ...count } }; };
   notify('mudou');
   try {

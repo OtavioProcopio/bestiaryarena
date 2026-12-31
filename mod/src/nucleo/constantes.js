@@ -12,6 +12,7 @@ export const POTION_GAP_MS = 3000;
 export const FUSE_RATIO = { 1: 4, 2: 3, 3: 2, 4: 2 }; // wiki: Summon Scroll
 export const SCROLL_NAMES = ['', 'Crude', 'Ordinary', 'Refined', 'Special', 'Exceptional'];
 export const DICE_NAMES = ['', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+export const TEAM_GOALS = [['rank', 'Mais pontos de rank'], ['velocidade', 'Vencer mais rápido (farm)'], ['seguranca', 'Vencer com mais folga'], ['xp', 'Mais XP para todas as criaturas']];
 export const YES_NO = ['Não', 'Sim'];
 export const POTION_NAMES = ['', 'Mini', 'Strong', 'Great', 'Ultimate', 'Supreme'];
 export const POTION_POINTS = [0, 12, 24, 48, 96]; // a Supreme enche até o máximo e não cai em batalha

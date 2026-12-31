@@ -108,7 +108,7 @@ async function findTraining(plan, status, mine) {
     (closest ? '. O mais perto foi ' + closest.name + ', com ' + percentOf(closest) + '%.' : '.'));
 }
 
-async function beginTraining(id, { room, team, forExp, same, along, alongIds = [] }, status, mine, max) {
+async function beginTraining(id, { room, team, forExp, same, along, alongIds = [] }, status, mine, max, enough = () => false) {
   // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
   const latest = planOf(id);
   if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
@@ -122,6 +122,7 @@ async function beginTraining(id, { room, team, forExp, same, along, alongIds = [
   estado.doing = 'treino de ' + name + ' em ' + roomName(room.id);
   await readyToFight(room.id, team, mine);
   await startBattle(() => {
+    if (enough()) return true;
     const now = planOf(id);
     if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true; // outra entra no lugar de quem chegou ao máximo
     return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);
@@ -131,15 +132,16 @@ async function beginTraining(id, { room, team, forExp, same, along, alongIds = [
 
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
 // id null = fila: segue a sequência do ranking (as que você já tem), pulando as que não têm como avançar.
-export async function masterFully(id, status, mine, where = '') {
-  try { await masterLoop(id, status, mine, where); } finally { estado.farming = null; estado.diceOver = false; }
+// enough: hora de parar sem erro. max: batalhas desta vez.
+export async function masterFully(id, status, mine, where = '', { enough = () => false, max = cfg.masterBattles } = {}) {
+  try { await masterLoop(id, status, mine, where, enough, max); } finally { estado.farming = null; estado.diceOver = false; }
 }
 // Quem já está pronta sobe na hora; depois vale a ordem do ranking, e no fim as que não estão nele.
 function nextInLine(skipped) {
   const list = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
   return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
 }
-async function masterLoop(id, status, mine, where) {
+async function masterLoop(id, status, mine, where, enough, max) {
   estado.farming = id;
   if (id !== null && planOf(id)?.expLeft) await takeOut(id, mine);
   const skipped = new Set();
@@ -149,6 +151,7 @@ async function masterLoop(id, status, mine, where) {
   let spot = null; // reaproveita o mapa enquanto a meta for a mesma
   for (;;) {
     checkEpoch(mine);
+    if (enough()) return;
     const plan = id === null ? nextInLine(skipped) : planOf(id);
     if (!plan) throw new Halt(id === null ? 'Nenhuma outra criatura tem como avançar agora.' : 'Criatura não encontrada.');
     const name = speciesName(plan.m);
@@ -171,6 +174,7 @@ async function masterLoop(id, status, mine, where) {
       if (diceLeft <= 0) { log('Limite de ' + cfg.diceMax + ' dados atingido. Daqui em diante só conto cópia que cair na cor certa.', 'warn'); }
       if (spent) continue;
     }
+    if (battles >= max && max < cfg.masterBattles) return;
     if (battles >= cfg.masterBattles) throw new Halt('Limite de ' + cfg.masterBattles + ' batalhas atingido. Ainda ' + missingText(plan) + '.');
     if (spot?.alongIds?.some((x) => !(planOf(x)?.expLeft > 0))) spot = null;
     if (spot?.id !== plan.m.id || spot.forExp !== plan.expLeft > 0) {
@@ -185,7 +189,7 @@ async function masterLoop(id, status, mine, where) {
     // Abrir vaga ou evoluir pode ter consumido alguém do time.
     if (spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id))) { spot = null; continue; }
     const before = { ...tally };
-    if (!(await beginTraining(plan.m.id, spot, status, mine, cfg.masterBattles - battles))) continue;
+    if (!(await beginTraining(plan.m.id, spot, status, mine, max - battles, enough))) continue;
     if (run.phase === 'idle') throw new Halt('O treino não começou.');
     await sessionEnd(spot.room.staminaCost, mine);
     const fought = tally.fights - before.fights || run.runs;

@@ -1,0 +1,64 @@
+// Farmar levando no time as criaturas que caem no próprio mapa: elas ganham XP enquanto as cópias caem.
+import { percentOf, searchTeams } from '../batalha/times.js';
+import { recall, remember, world } from '../batalha/memoria.js';
+import { speciesIn } from '../historico/chances.js';
+import { cfg } from '../nucleo/config.js';
+import { Halt } from '../nucleo/erros.js';
+import { big } from '../nucleo/formato.js';
+import { player, roomName, speciesName } from '../nucleo/jogo.js';
+import { fillGaps, learnersNow } from './grupo.js';
+import { xpOf } from './xp.js';
+
+// As suas que caem neste mapa e ainda ganham XP: a principal de cada espécie.
+function locals(roomId) {
+  const drops = speciesIn(roomId);
+  return learnersNow().filter((x) => drops.has(x.m.gameId)).map((x) => x.m);
+}
+const whoOf = (roomId) => locals(roomId).map((m) => m.id).sort().join('+');
+
+// O time com o máximo delas que ainda vence. As vagas que sobram vão para outras que ganham XP. null = não dá.
+// closest: recebe a melhor chance encontrada levando pelo menos uma delas, para dizer o quanto falta.
+async function localTeam(room, status, mine, closest = () => {}) {
+  const mates = locals(room.id);
+  if (!mates.length) return null;
+  const ids = new Set(mates.map((m) => m.id));
+  const count = (t) => t.criaturas.filter((c) => ids.has(c.id)).length;
+  const key = 'sala:' + room.id;
+  const sign = world() + '/' + whoOf(room.id);
+  const old = await recall(key, cfg.masterChance, mine);
+  if (old && old.sign === sign && count(old.team)) return old.team;
+  status('Procurando um time em ' + roomName(room.id) + ' com ' + mates.map(speciesName).join(' e ') + '...');
+  const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), quick: true, learners: new Map(mates.map((m) => [m.id, 1])) });
+  const [best] = teams.filter((t) => percentOf(t) >= cfg.masterChance && count(t)).sort((a, b) => count(b) - count(a) || b.vitoria - a.vitoria);
+  if (!best) { closest(Math.max(0, ...teams.filter(count).map(percentOf))); return null; }
+  const team = await fillGaps(room, best, new Set(learnersNow().map((x) => x.m.id)), mine, ids);
+  remember(key, room.id, team, sign);
+  return team;
+}
+
+// Para farmBest: next procura o time, e stale diz que quem estava aprendendo mudou (chegou ao máximo ou subiu de tier).
+export function localPicker(status, mine) {
+  let who = null;
+  return {
+    next: async (room) => { const team = await localTeam(room, status, mine); who = whoOf(room.id); return team; },
+    stale: (room) => who !== null && who !== whoOf(room.id)
+  };
+}
+
+// O que esperar, sem lutar no jogo.
+export async function tryLocal(room, status, mine) {
+  const mates = locals(room.id);
+  const drops = [...speciesIn(room.id)];
+  const names = drops.map((gameId) => speciesName({ gameId })).join(', ');
+  const name = roomName(room.id);
+  if (!mates.length) {
+    const own = player().monsters.some((m) => drops.includes(m.gameId));
+    throw new Halt(name + ' dá ' + names + '. ' + (own ? 'As suas já estão no nível máximo do tier e não ganhariam XP.' : 'Você ainda não tem nenhuma delas.') + ' Vou com o time mais forte.');
+  }
+  let near = 0;
+  const team = await localTeam(room, status, mine, (n) => { near = n; });
+  if (!team) return name + ': levando ' + mates.map(speciesName).join(' ou ') + ', o melhor time vence ' + near + '% e o mínimo é ' + cfg.masterChance + '%. Ao Começar, vou com o mais forte. O mínimo muda em Mais opções.';
+  const growing = new Set(learnersNow().map((x) => x.m.id));
+  const up = team.criaturas.filter((c) => growing.has(c.id));
+  return name + ': vence ' + percentOf(team) + '% com ' + team.criaturas.map((c) => c.nome + ' nv ' + c.nivel).join(', ') + '. Ganham XP: ' + up.map((c) => c.nome).join(' e ') + ', ~' + big(Math.round(xpOf(room.id))) + ' cada por vitória.';
+}

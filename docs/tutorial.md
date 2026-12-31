@@ -6,11 +6,19 @@ As criaturas e os números dos prints são inventados. Para instalar, veja o [RE
 
 ![Tela inicial](tutorial/inicio.jpg)
 
-Tudo começa desligado. Os quatro botões grandes são os objetivos. Embaixo ficam o que fazer agora (**Roteiro**), a ordem das criaturas (**Melhores**), os **Automáticos** e o **Histórico**.
+Tudo começa desligado. Os cinco botões grandes são os objetivos. Embaixo ficam o que fazer agora (**Roteiro**), a ordem das criaturas (**Melhores**), os **Automáticos** e o **Histórico**.
 
 A linha de baixo mostra stamina, vagas no bestiário, pergaminhos, poções, gold e o mapa aberto.
 
-## 2. Upar: XP para quem você escolher
+## 2. Evoluir a conta: o bot segue sozinho
+
+![Evoluir a conta](tutorial/conta.jpg)
+
+A tela mostra a sequência de agora. Ao **Começar**, o bot faz o primeiro passo, olha a conta de novo e segue, trocando de mapa quando precisa.
+
+Em **Investir em**, escolha a cor mínima dos genes. De fábrica são **só amarelas**, e as shiny entram sempre. Ele consome cópias para subir o tier delas, mas não usa dados, a menos que você libere em **Proibir**. O limite de batalhas fica em **Mais opções**.
+
+## 3. Upar: XP para quem você escolher
 
 ![Upar](tutorial/upar.jpg)
 
@@ -20,7 +28,7 @@ Sem marcar ninguém, é só clicar em **Começar**: o bot escolhe o mapa e o tim
 
 Em **Mapa** você pode mandar lutar em um mapa só, ou em **Boosted de hoje**, que muda junto com o jogo.
 
-## 3. Masterizar: uma criatura até o máximo
+## 4. Masterizar: uma criatura até o máximo
 
 ![Masterizar](tutorial/masterizar.jpg)
 
@@ -39,11 +47,15 @@ Em **Mapa**, escolha onde treinar ou deixe **O bot escolhe**. A criatura fica fi
 
 > As cópias são consumidas sem perguntar de novo. Trave no jogo as que você não quer perder.
 
-## 4. Farmar
+## 5. Farmar
 
 ![Farmar](tutorial/farmar.jpg)
 
-Escolha o que buscar. Para criatura e item, diga quantos: o bot para sozinho quando conseguir. O quadro mostra o melhor mapa e a stamina média.
+Escolha a aba e o **Tipo**: criatura comum ou selada, item, gold, poeira, poções, task ou boosted. Para criatura e item, diga quantos: o bot para sozinho quando conseguir. O quadro mostra o melhor mapa e a stamina média.
+
+Em **Mapa**, cada opção mostra quem mais cai ali. Em **Time**, **Com quem cai no mapa** leva as suas dessas espécies que ainda ganham XP, então elas upam enquanto as cópias caem. **Testar sem gastar stamina** diz antes a chance de vencer e quem ganha XP. Se não der com elas, o bot vai com o time mais forte.
+
+Na **task** de uma criatura que você já masterizou, as batalhas aproveitam para subir a porcentagem do mapa.
 
 ### Poções de stamina
 
@@ -69,13 +81,21 @@ O que falta para cada criatura fica em **Criaturas > Despertar e seladas**. O bo
 
 ![Despertar e seladas](tutorial/despertar.jpg)
 
-## 5. Zerar mapas
+## 6. Zerar mapas
 
 ![Zerar mapas](tutorial/zerar.jpg)
 
 O bot acha um time para cada fase aberta que falta e luta. As que ele não consegue vencer são puladas sem gastar stamina. Em **Batalhar > Meus mapas**, **O que falta** diz o que melhorar para vencer.
 
-## 6. O que ele liga sozinho
+### Subir a porcentagem
+
+![Subir a porcentagem](tutorial/subir.jpg)
+
+Nos mapas que você já venceu, o bot sobe um andar por vez, de sala em sala, começando pelos mais baixos. Cada andar soma 20%: o 11 é 320% e o último, o 15, é 400%. Antes de cada um ele simula, e se o time não vence passa para o próximo mapa sem gastar stamina. Precisa da melhoria **Andares**, da loja.
+
+Andar mais alto dá um pouco mais de chance de shiny, mas ela continua muito rara. Do 11 em diante caem as seladas.
+
+## 7. O que ele liga sozinho
 
 Cada objetivo liga os automáticos de que precisa (poção, venda, subir tier, pergaminhos e creche) e, no fim, tudo volta ao que estava. Para ele não ligar nada, mude em **Configurações > Batalha**.
 
@@ -91,7 +111,7 @@ Limites, chances mínimas e o botão **Recalcular os times do zero** ficam em **
 
 ![Mais opções](tutorial/mais-opcoes.jpg)
 
-## 7. Enquanto roda
+## 8. Enquanto roda
 
 ![Andamento](tutorial/rodando.jpg)
 
@@ -99,23 +119,29 @@ A janela mostra o que está fazendo, o que falta e o que já gastou. O texto emb
 
 **STOP** para o objetivo e mantém o que você já tinha ligado antes. Outro **STOP** desliga tudo.
 
-## 8. Automáticos por conta própria
+## 9. Automáticos por conta própria
 
 ![Automáticos](tutorial/automaticos.jpg)
 
 Servem para quando você joga por conta própria. O botão ao lado de cada um abre os ajustes dele. Se a função que está rodando proíbe algum, aparece em vermelho.
 
-## 9. Roteiro
+## 10. Roteiro
 
 ![Roteiro](tutorial/roteiro.jpg)
 
 O que mais vale a pena na conta agora, em ordem. O que gasta algo sem volta mostra antes o que será gasto.
 
-## 10. Melhores
+## 11. Melhores
 
 ![Melhores criaturas](tutorial/melhores.jpg)
 
 A ordem que mais rende na sua conta. **Upar** e **Masterizar** abrem a tela do objetivo com a criatura já escolhida, e nada começa antes de você clicar em **Começar**. **Caçar** aparece nas que você ainda não tem e já começa a lutar.
+
+## 12. Melhor time
+
+![Melhor time](tutorial/melhor-time.jpg)
+
+Em **Batalhar > Melhor time**, clique em **Mapa atual**. Cada time tem dois botões: **Usar este time** só coloca no mapa, e **Lutar com este** abre a tela para começar.
 
 ## No celular
 

@@ -4,6 +4,7 @@ export const estado = {
   epoch: 0, // PARAR aumenta este número e invalida tudo o que está em andamento
   nextCallAt: 0,
   busy: false, // uma tarefa por vez
+  battles: 0, // batalhas que o bot viu terminar desde que abriu, mesmo que o jogo não entregue o resultado
   doing: '', // o que ela está fazendo agora, para mostrar na janela principal
   quick: false, // uma ação curta por vez, junto com a tarefa
   evolveAt: 0,

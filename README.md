@@ -16,10 +16,11 @@ A janela pergunta uma coisa só: **batalhar para quê?**
 
 | Objetivo | O que o bot faz |
 | --- | --- |
+| **Evoluir a conta** | Segue uma sequência sozinho, trocando de mapa: recompensas, task, tier, XP, mapas, cópias e porcentagem dos mapas. Investe nas amarelas e nas shiny |
 | **Upar** | Upa as criaturas que você marcar. Sem marcar, leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo. O mapa pode ser o seu ou o boosted do dia |
 | **Masterizar** | Leva uma criatura até o tier 4 no nível 50: treina, junta as cópias, sobe o tier e repete. Também aceita um mapa escolhido |
-| **Farmar** | Busca uma criatura, uma selada (para despertar), um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted |
-| **Zerar mapas** | Acha um time para cada fase que falta e luta nela |
+| **Farmar** | Busca uma criatura, uma selada (para despertar), um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted. O time pode levar as próprias criaturas que caem no mapa, para upar junto |
+| **Zerar mapas** | Acha um time para cada fase que falta e luta nela, ou sobe a porcentagem dos mapas já vencidos, um andar por vez |
 
 Cada objetivo liga sozinho os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. Você pode desmarcar qualquer um antes de começar. Enquanto roda, a mesma janela mostra o que está fazendo, o que falta e o que gastou.
 
@@ -61,7 +62,7 @@ Depois, abra o **Roteiro**: ele olha a conta inteira e diz o que mais vale a pen
 
 ## Limites
 
-- O jogo só tem **autoplay** para quem é Premium. Upar, Masterizar e Farmar usam o autoplay; Zerar mapas luta uma batalha por vez.
+- O jogo só tem **autoplay** para quem é Premium. Evoluir a conta, Upar, Masterizar, Farmar e Subir a porcentagem usam o autoplay; vencer as fases que faltam luta uma batalha por vez.
 - Use o bot em **um aparelho por vez**. Configurações, histórico e times guardados são de cada aparelho.
 - Raids, King of the Hill automático e mapas de vários andares ficam de fora dos objetivos.
 - O bot não gasta Beast Coins, não desperta criaturas e não responde à verificação humana.
@@ -74,7 +75,7 @@ Depois, abra o **Roteiro**: ele olha a conta inteira e diz o que mais vale a pen
 | --- | --- |
 | Funcionou no jogo, em 30/12/2026 | Upar em grupo, treinar uma criatura, subir tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos |
 | Começou no jogo, sem ver até o fim | Farmar poções: caçou a task, mas ainda não vi a entrega |
-| Só em página e servidor falsos | Masterizar pela tela nova, mapa escolhido, time com mais XP, Farmar por criatura, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
+| Só em página e servidor falsos | Evoluir a conta, subir a porcentagem, farmar com quem cai no mapa, Masterizar pela tela nova, mapa escolhido, time com mais XP, Farmar por criatura, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
 
 ## Proteções
 

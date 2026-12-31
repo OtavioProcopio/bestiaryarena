@@ -1,6 +1,6 @@
 // Melhor time, motor e sandbox.
 const assert = require('assert');
-const { useRealistic, boardNow, calcAndTry, useEngine, board } = require('../ajuda/cenarios');
+const { useRealistic, boardNow, calcAndTry, useEngine, board, farm } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 test('melhor time: calcula o mapa atual sem chamar o servidor', {}, async (h) => {
@@ -42,7 +42,7 @@ test('sandbox: não roda sem o sandbox desbloqueado', { noSandbox: true }, async
 test('motor: acha o time e a casa certos, sem servidor, e só põe no mapa quando pedido', {}, async (h) => {
   await useEngine(h); await h.menu('Melhor time...'); await h.page.locator('select').selectOption('velocidade'); await h.click('Mapa atual'); await h.page.getByText('no motor do jogo').waitFor();
   const t = await h.page.locator('.teams').textContent(); assert(/vence em 100% das simulações, rank \d de 3, 5 ticks/.test(t) && t.includes('Rat') && t.includes('casa 3'), t);
-  assert.equal((await board(h)).allies[0].databaseId, 'mapa'); await h.click('Usar o 1º'); await h.says('Time colocado');
+  assert.equal((await board(h)).allies[0].databaseId, 'mapa'); await h.page.locator('.teams').getByRole('button', { name: 'Usar este time' }).first().click(); await h.says('Time colocado');
   const b = await board(h); assert(!b.allies.some((a) => a.databaseId === 'creche' || a.tileIndex < 3 || a.tileIndex === 10));
   assert.deepEqual([b.mode, b.stamina, b.starts, (await h.calls()).length], ['manual', 100, 0, 0]);
 }, { teamSeconds: 2 });
@@ -57,7 +57,7 @@ test('motor: STOP cancela a procura', {}, async (h) => {
   await h.page.getByText('Cálculo interrompido').waitFor(); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(500); assert.equal(await h.page.evaluate(() => lutas), n);
 }, { teamSeconds: 60 });
 test('boosted: monta o melhor time e farma', {}, async (h) => {
-  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await h.menu('Farmar...'); await h.page.locator('.tabs button', { hasText: 'Boosted' }).click(); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); const b = await board(h);
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await h.menu('Farmar...'); await farm(h, 'boosted'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); const b = await board(h);
   assert.deepEqual([b.mode, b.room, b.starts], ['autoplay', 'boo', 1]);
 }, { teamSeconds: 1, battleMax: 2 });
 };

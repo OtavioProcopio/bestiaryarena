@@ -64,6 +64,7 @@ export async function stopBattle(reason) {
   while (Date.now() - begin < WAIT_MS) {
     const s = readState();
     if (s && s.mode !== 'autoplay') return endBattle(reason + (s.fighting ? ' A batalha atual termina sozinha.' : ''), 'warn');
+    if (s) countRuns(s);
     // A espera cobre o PARAR apertado logo após o clique em Start.
     if (s && !sessionActive(s) && (clicked || Date.now() - begin > 1500)) return endBattle(reason, 'warn');
     if (s && sessionActive(s) && !clicked) {
@@ -76,15 +77,20 @@ export async function stopBattle(reason) {
   endBattle('NÃO CONSEGUI PAUSAR o autoplay. Pause pelo botão do próprio jogo.', 'bad');
 }
 
+function countRuns(s) {
+  if (s.mode === 'autoplay' && s.runs > run.runs) { estado.battles += s.runs - run.runs; run.runs = s.runs; }
+}
+
 export function watchBattle(s) {
   if (run.phase !== 'watching') return;
   if (!s) return stopBattle('Estado do jogo sumiu.');
-  run.runs = Math.max(run.runs, s.runs);
+  countRuns(s);
   if (s.mode !== run.mode) return endBattle('Você trocou o modo de jogo. Parei de acompanhar.', 'warn');
   if (s.mode !== 'autoplay') {
     if (s.result === 'initial') run.fresh = true; // o resultado da batalha anterior já saiu da tela
     if (!s.fighting || s.rewards || (run.fresh && s.result !== 'initial')) {
       run.last = s.result;
+      estado.battles++;
       endBattle('Batalha encerrada: ' + ({ victory: 'vitória', defeat: 'derrota' }[s.result] || 'sem resultado') + '.', 'good');
     }
     return;

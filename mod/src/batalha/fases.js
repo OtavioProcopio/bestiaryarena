@@ -10,7 +10,18 @@ import { gotoRoom, openRooms, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, sleep, waitFor } from '../nucleo/tarefas.js';
 
-const tooHard = new Set(); // fases sem time bom o bastante nesta sessão: ficam para o fim da fila
+export const tooHard = new Set(); // fases sem time bom o bastante nesta sessão: ficam para o fim da fila
+// Diz se a conta cresceu desde a última vez: cada nível vale 1 e cada tier 100. Aí vale tentar de novo o que não dava.
+export function growthWatch() {
+  let then = null;
+  return () => {
+    const now = player().monsters.reduce((sum, m) => sum + (m.tier ?? 0) * 100 + globalThis.state.utils.expToCurrentLevel(m.exp || 0), 0);
+    if (then !== null && now <= then + 50 && now >= then - 50) return false;
+    const grew = then !== null && now > then;
+    then = now;
+    return grew;
+  };
+}
 export const pendingRooms = () => openRooms().filter((room) => !player().rooms?.[room.id]).sort((a, b) => Number(tooHard.has(a.id)) - Number(tooHard.has(b.id)));
 
 // Uma batalha de verdade no modo manual. Devolve true se venceu.

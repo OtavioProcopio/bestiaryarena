@@ -2,9 +2,9 @@
 import { startHere } from '../batalha/iniciar.js';
 import { button, ico, make, openPanel, windows } from './base.js';
 import { openSettings } from './configuracoes.js';
-import { GOALS } from './melhor-time.js';
 import { ruleChips } from './regras.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
+import { TEAM_GOALS } from '../nucleo/constantes.js';
 import { readState } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
@@ -23,7 +23,9 @@ function cards(name, options, value, onPick) {
   return box;
 }
 
-export function openStart() {
+// board: o time já está no mapa porque você acabou de escolher; a preferência guardada não muda.
+export function openStart({ board = false } = {}) {
+  let best = board ? 0 : cfg.startBest;
   if (!readState()) return log('Estado do jogo indisponível.', 'bad');
   const win = openPanel('start', 'Iniciar batalha', (body) => {
     const here = make('p', 'here');
@@ -34,15 +36,15 @@ export function openStart() {
     meter.hidden = true;
     const goal = make('select');
     goal.name = 'startGoal';
-    for (const [value, label] of GOALS) { const o = make('option', '', label); o.value = value; goal.append(o); }
-    goal.value = GOALS.some(([value]) => value === cfg.startGoal) ? cfg.startGoal : 'velocidade';
+    for (const [value, label] of TEAM_GOALS) { const o = make('option', '', label); o.value = value; goal.append(o); }
+    goal.value = TEAM_GOALS.some(([value]) => value === cfg.startGoal) ? cfg.startGoal : 'velocidade';
     const max = make('input');
     Object.assign(max, { type: 'number', name: 'startMax', min: 1, max: 1000, value: cfg.battleMax });
     const goalRow = make('label', 'row');
     goalRow.append(make('span', '', 'Procurar o time que consegue'), goal);
     const maxRow = make('label', 'row');
     maxRow.append(make('span', '', 'Parar depois de quantas batalhas'), max);
-    const adapt = () => { goalRow.hidden = !cfg.startBest; maxRow.hidden = !cfg.startAuto; };
+    const adapt = () => { goalRow.hidden = !best; maxRow.hidden = !cfg.startAuto; };
     const go = button('btn go', 'fight', 'Começar', async () => {
       const limit = Number(max.value);
       max.setAttribute('aria-invalid', String(!(Number.isInteger(limit) && limit >= 1 && limit <= 1000)));
@@ -50,7 +52,7 @@ export function openStart() {
       Object.assign(cfg, { battleMax: limit, startGoal: goal.value });
       saveConfig();
       go.disabled = true;
-      const ok = await runTask('Iniciar batalha', (mine) => startHere({ best: !!cfg.startBest, goal: goal.value, mode: cfg.startAuto ? 'autoplay' : 'manual' }, (text, percent) => {
+      const ok = await runTask('Iniciar batalha', (mine) => startHere({ best: !!best, goal: goal.value, mode: cfg.startAuto ? 'autoplay' : 'manual' }, (text, percent) => {
         status.textContent = text;
         meter.hidden = false;
         fill.style.width = percent + '%';
@@ -63,7 +65,7 @@ export function openStart() {
     end.append(button('btn', 'upgrades', 'Configurar', () => openSettings('battle')), go);
     body.append(
       here,
-      cards('startTeam', [['1', 'autosetup', 'Melhor time', 'Procuro e coloco no mapa.'], ['0', 'creature', 'Time do mapa', 'Uso quem já está lá.']], String(cfg.startBest), (v) => { cfg.startBest = Number(v); saveConfig(); adapt(); }),
+      cards('startTeam', [['1', 'autosetup', 'Melhor time', 'Procuro e coloco no mapa.'], ['0', 'creature', 'Time do mapa', 'Uso quem já está lá.']], String(best), (v) => { best = cfg.startBest = Number(v); saveConfig(); adapt(); }),
       cards('startMode', [['1', 'autoplay', 'Autoplay', 'Repete até o limite.'], ['0', 'fight', 'Uma batalha', 'Luta uma vez e para.']], String(cfg.startAuto), (v) => { cfg.startAuto = Number(v); saveConfig(); adapt(); }),
       goalRow, maxRow, ruleChips('livre'), status, meter, end
     );

@@ -1,5 +1,6 @@
 // "Batalhar para...": uma tela por objetivo, com pouca coisa para escolher e o resto em "Mais opções".
 import { forgetAll, lastRoom } from '../batalha/memoria.js';
+import { floorName, reached } from '../batalha/andares.js';
 import { pendingRooms } from '../batalha/fases.js';
 import { button, closeWindow, face, make, openPanel, tabs } from './base.js';
 import { openSettings } from './configuracoes.js';
@@ -11,28 +12,38 @@ import { blocked } from '../nucleo/regras.js';
 import { openRules, ruleChips } from './regras.js';
 import { startOrSwap } from './trocar.js';
 import { auto } from '../nucleo/estado.js';
-import { YES_NO } from '../nucleo/constantes.js';
+import { RARITY_MANY, YES_NO } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
-import { genesOf, inDaycareNow, player, roomName } from '../nucleo/jogo.js';
+import { genesOf, inDaycareNow, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
-import { FARM, begin, farmChoices, farmText } from '../objetivos/objetivos.js';
+import { tryLocal } from '../treino/da-sala.js';
+import { speciesIn } from '../historico/chances.js';
+import { FARM, begin, farmChoices, farmText, spotsFor } from '../objetivos/objetivos.js';
+import { accountSteps } from '../objetivos/conta.js';
+import { climbText, climbable } from '../objetivos/subir.js';
 import { trySealed } from '../objetivos/seladas.js';
 import { awakenList } from '../roteiro/despertar.js';
 import { groupOrder } from '../treino/grupo.js';
 import { masteryList, title } from '../treino/maestria.js';
 
 export const GOALS = [
+  ['conta', 'up', 'Evoluir a conta', 'Sigo a sequência sozinho, trocando de mapa'],
   ['upar', 'creature', 'Upar', 'Mais XP para várias'],
   ['masterizar', 'star-tier-4', 'Masterizar', 'Uma criatura até o máximo'],
   ['farmar', 'goldpile', 'Farmar', 'Criatura, item, gold ou poção'],
   ['zerar', 'map', 'Zerar mapas', 'Vencer as fases que faltam']
 ];
 const MORE = {
+  conta: ['accountRarity', 'accountBattles', 'masterChance', 'copyChance', 'supremeLeft'],
   upar: ['masterBattles', 'masterChance', 'supremeLeft'], masterizar: ['masterBattles', 'masterChance', 'copyChance', 'diceMax', 'diceCopyTier'],
-  farmar: ['masterBattles', 'copyChance', 'supremeLeft'], zerar: ['clearBattles', 'clearChance', 'clearTries']
+  farmar: ['masterBattles', 'copyChance', 'supremeLeft'], zerar: ['clearBattles', 'clearChance', 'clearTries', 'climbTo']
 };
-const SETTINGS = { upar: 'master', masterizar: 'master', farmar: 'battle', zerar: 'clear' };
+const SETTINGS = { conta: 'account', upar: 'master', masterizar: 'master', farmar: 'battle', zerar: 'clear' };
+
+// Farmar: quatro coisas para buscar, e dentro delas os tipos.
+const GROUPS = [['criatura', 'creature', 'Criatura', ['criatura', 'selada']], ['item', 'equips', 'Item', ['item']], ['recurso', 'goldpile', 'Recurso', ['gold', 'poeira', 'pocoes']], ['dia', 'quest', 'Do dia', ['task', 'boosted']]];
+const KINDS = { criatura: 'Comum', selada: 'Selada (andar 11 em diante)', gold: 'Gold', poeira: 'Poeira', pocoes: 'Poções de stamina', task: 'Task de caça', boosted: 'Mapa boosted' };
 
 // Um campo de Configurações que vale na hora em que você muda.
 function field(key) {
@@ -102,59 +113,109 @@ const FORMS = {
     const area = make('div');
     const info = make('p', 'here');
     let what = FARM[first] ? first : FARM[cfg.farmWhat] ? cfg.farmWhat : 'criatura';
-    const picked = () => ({ kind: 'farmar', what, id: what === 'criatura' ? cfg.farmCreature : what === 'selada' ? cfg.farmSealed : what === 'item' ? cfg.farmItem : null, amount: cfg.farmCount });
+    const slot = () => ({ criatura: 'farmCreature', item: 'farmItem', selada: 'farmSealed' })[what];
+    const picked = () => ({ kind: 'farmar', what, id: slot() ? cfg[slot()] : null, amount: cfg.farmCount, room: FARM[what].odds ? cfg.farmRoom : '', team: cfg.farmTeam });
     const result = make('p', 'here tested');
     const test = button('btn', 'sandbox', 'Testar sem gastar stamina', async () => {
       test.disabled = true;
       result.hidden = false;
       const say = (t) => { result.textContent = t; };
-      const ok = await runTask('Testar selada', async (mine) => say(await trySealed(cfg.farmSealed, say, mine)));
+      const goal = picked();
+      const ok = await runTask('Testar farm', async (mine) => {
+        try { say(await (what === 'selada' ? trySealed(cfg.farmSealed, say, mine) : tryLocal(spotsFor(goal)[0].room, say, mine))); } catch (error) { if (!(error instanceof Halt) || error.message === 'Parado.') throw error; say(error.message); }
+      });
       if (!ok) say('Não deu desta vez. O motivo está no log.');
       test.disabled = false;
     });
-    const show = () => { info.textContent = farmText(picked()); test.hidden = what !== 'selada' || !FARM.selada.spots(cfg.farmSealed).length; result.hidden = true; saveConfig(); };
-    const { bar, pick } = tabs(Object.entries(FARM).map(([key, x]) => [key, x.icon, x.name]), (key) => {
-      what = cfg.farmWhat = key;
+    const line = (text, node) => { const row = make('label', 'row'); row.append(make('span', '', text), node); return row; };
+    const list = (name, options, value, onPick) => {
+      const select = make('select', 'pick-map');
+      select.name = name;
+      for (const [key, text] of options) { const o = make('option', '', text); o.value = key; select.append(o); }
+      select.value = value;
+      select.addEventListener('change', () => onPick(select.value));
+      return select;
+    };
+    // Com o mapa escolhido o bot fica nele. A lista diz quem mais cai em cada um.
+    function mapRow() {
+      const spots = FARM[what].spots(cfg[slot()]);
+      if (!spots.some((x) => x.room.id === cfg.farmRoom)) cfg.farmRoom = '';
+      const about = (x) => { const others = [...speciesIn(x.room.id)].filter((id) => what !== 'criatura' || id !== cfg.farmCreature).map((gameId) => speciesName({ gameId })); return roomName(x.room.id) + (others.length ? (what === 'criatura' ? ', com ' : ': ') + others.join(', ') : ''); };
+      return line('Mapa', list('farmRoom', [['', 'O bot escolhe'], ...spots.map((x) => [x.room.id, about(x)])], cfg.farmRoom, (v) => { cfg.farmRoom = v; show(); }));
+    }
+    const teamed = () => !['selada', 'pocoes', 'task'].includes(what); // estes já têm o time certo deles
+    function show() {
+      info.textContent = farmText(picked());
+      test.hidden = !(what === 'selada' || (teamed() && cfg.farmTeam === 'sala')) || !spotsFor(picked()).length;
+      result.hidden = true;
+      saveConfig();
+    }
+    function draw() {
       area.replaceChildren();
-      if (FARM[key].counted) {
-        const slot = { item: 'farmItem', selada: 'farmSealed' }[key] ?? 'farmCreature';
-        const list = farmChoices(key);
-        if (!list.some((x) => x.id === cfg[slot])) cfg[slot] = (key === 'selada' && awakenList().find((x) => list.some((c) => c.id === x.m.gameId))?.m.gameId) || (key === 'criatura' && masteryList().find((x) => x.missing && list.some((c) => c.id === x.m.gameId))?.m.gameId) || list[0]?.id || 0;
-        const row = make('label', 'row');
-        const select = make('select', 'pick');
-        for (const x of list) { const o = make('option', '', x.name); o.value = x.id; select.append(o); }
-        select.value = cfg[slot];
-        select.addEventListener('change', () => { cfg[slot] = Number(select.value); show(); });
-        row.append(make('span', '', key === 'item' ? 'Qual item' : 'Qual criatura'), select);
-        const many = make('label', 'row');
+      const kinds = GROUPS.find(([, , , keys]) => keys.includes(what))[3];
+      if (kinds.length > 1) area.append(line('Tipo', list('farmKind', kinds.map((key) => [key, KINDS[key]]), what, (v) => { what = cfg.farmWhat = v; draw(); })));
+      if (slot()) {
+        const all = farmChoices(what);
+        if (!all.some((x) => x.id === cfg[slot()])) cfg[slot()] = (what === 'selada' && awakenList().find((x) => all.some((c) => c.id === x.m.gameId))?.m.gameId) || (what === 'criatura' && masteryList().find((x) => x.missing && all.some((c) => c.id === x.m.gameId))?.m.gameId) || all[0]?.id || 0;
+        const who = list('farmWho', all.map((x) => [x.id, x.name]), cfg[slot()], (v) => { cfg[slot()] = Number(v); cfg.farmRoom = ''; draw(); });
+        who.className = 'pick';
         const count = make('input');
         Object.assign(count, { type: 'number', min: 1, max: 99, value: cfg.farmCount, name: 'farmCount' });
         count.addEventListener('change', () => { cfg.farmCount = Math.max(1, Math.min(99, Math.round(Number(count.value)) || 1)); count.value = cfg.farmCount; show(); });
-        many.append(make('span', '', 'Quantas'), count);
-        area.append(row, many);
+        area.append(line(what === 'item' ? 'Qual item' : 'Qual criatura', who), line('Quantas', count));
       }
+      if (FARM[what].odds) area.append(mapRow());
+      if (teamed()) area.append(line('Time', list('farmTeam', [['sala', 'Com quem cai no mapa, para upar junto'], ['forte', 'O mais forte']], cfg.farmTeam, (v) => { cfg.farmTeam = v; show(); })));
       show();
+    }
+    const { bar, pick } = tabs(GROUPS.map(([key, icon, name]) => [key, icon, name]), (key) => {
+      const [, , , kinds] = GROUPS.find(([k]) => k === key);
+      if (!kinds.includes(what)) what = cfg.farmWhat = kinds[0];
+      draw();
     });
-    bar.classList.add('wrap');
-    pick(what);
+    pick(GROUPS.find(([, , , kinds]) => kinds.includes(what))[0]);
     return {
       nodes: [bar, area, info, test, result],
-      more: [button('btn', 'fight', 'Lutar no mapa aberto no jogo', openStart)],
+      more: [button('btn', 'fight', 'Lutar no mapa aberto no jogo', () => openStart())],
       goal: () => {
         const goal = picked();
-        if (what !== 'task' && FARM[what].spots(goal.id).length) return goal;
-        if (what === 'task' && FARM.task.spots().length) return goal;
+        if (spotsFor(goal).length) return goal;
         log('Farmar: ' + farmText(goal), 'warn');
         return null;
       }
     };
   },
+  conta() {
+    const pick = make('select', 'pick-map');
+    pick.name = 'accountColor';
+    for (const n of [5, 4, 3, 2]) { const o = make('option', '', n === 5 ? 'Só amarelas' : RARITY_MANY[n][0].toUpperCase() + RARITY_MANY[n].slice(1) + ' ou melhores'); o.value = n; pick.append(o); }
+    pick.value = cfg.accountRarity;
+    const row = make('label', 'row');
+    row.append(make('span', '', 'Investir em'), pick);
+    const box = make('div', 'list path');
+    const draw = () => {
+      const steps = accountSteps();
+      box.replaceChildren(make('div', 'head', steps.length ? 'A sequência de agora' : 'Nada a fazer com esta cor'), ...steps.slice(0, 7).map((x, i) => make('div', '', (i + 1) + '. ' + x.text)), ...(steps.length > 7 ? [make('div', 'off', 'e mais ' + (steps.length - 7))] : []));
+    };
+    pick.addEventListener('change', () => { cfg.accountRarity = Number(pick.value); saveConfig(); draw(); });
+    draw();
+    return { nodes: [make('p', '', 'Faço um passo de cada vez e troco de mapa sozinho. Olho a conta de novo a cada 40 batalhas, no máximo. As shiny entram sempre. Consome cópias para subir o tier de quem está na lista.'), row, box], goal: () => ({ kind: 'conta' }) };
+  },
   zerar() {
     const rooms = pendingRooms();
-    if (!rooms.length) throw new Halt('Nenhuma fase aberta por zerar. Raids e mapas de vários andares ficam de fora.');
+    if (!rooms.length && !climbable().length) throw new Halt('Nenhuma fase aberta por zerar. ' + climbText());
+    let what = rooms.length && !(cfg.clearWhat === 'subir' && climbable().length) ? 'zerar' : 'subir';
+    const info = make('p');
     const box = make('div', 'list');
-    box.append(make('div', 'head', rooms.length + ' por zerar'), ...rooms.map((x) => make('div', '', roomName(x.id) + ': ' + x.staminaCost + ' de stamina')));
-    return { nodes: [make('p', '', 'Acho um time para cada fase e luto se a chance for de ' + cfg.clearChance + '% ou mais. As próximas vão abrindo.'), box], goal: () => ({ kind: 'zerar' }) };
+    const { bar, pick } = tabs([['zerar', 'map', 'Vencer os que faltam'], ['subir', 'up', 'Subir a porcentagem']], (key) => {
+      what = cfg.clearWhat = key;
+      saveConfig();
+      const list = key === 'zerar' ? rooms.map((x) => roomName(x.id) + ': ' + x.staminaCost + ' de stamina') : climbable().map((x) => roomName(x.id) + ': ' + floorName(reached(x.id)));
+      info.textContent = key === 'zerar' ? 'Acho um time para cada fase e luto se a chance for de ' + cfg.clearChance + '% ou mais. As próximas vão abrindo.' : climbText() + ' Subo um andar de cada mapa por vez, sempre levando quem ganha XP se ainda vencer.';
+      box.replaceChildren(make('div', 'head', list.length + (key === 'zerar' ? ' por zerar' : ' para subir')), ...list.map((x) => make('div', '', x)));
+    });
+    pick(what);
+    return { nodes: [bar, info, box], goal: () => { if (what === 'zerar' ? pendingRooms().length : climbable().length) return { kind: 'zerar', what }; log('Zerar mapas: ' + (what === 'subir' ? climbText() : 'nenhuma fase por zerar.'), 'warn'); return null; } };
   }
 };
 

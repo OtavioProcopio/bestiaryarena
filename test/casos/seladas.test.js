@@ -1,6 +1,6 @@
 // Andares, criaturas seladas e despertar.
 const assert = require('assert');
-const { useEngine, board } = require('../ajuda/cenarios');
+const { useEngine, board, farm } = require('../ajuda/cenarios');
 
 const FLOORS = 1 << 5;
 module.exports = (test) => {
@@ -12,7 +12,7 @@ const ready = (h, floor, top) => h.page.evaluate(({ floor, top }) => {
     if (b.floor >= 11 && game.cair && !b.gameStarted) { game.cair = false; game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('selo', 2, 8, { exp: 1, tier: 5 })] }; }
     if (b.autoplay.state === 'stopped' && !b.gameStarted) b.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50);
 }, { floor, top });
-const open = async (h) => { await h.menu('Farmar...'); await h.page.locator('.tabs button', { hasText: 'Selada' }).click(); await h.page.locator('select.pick').selectOption({ label: 'Bear' }); };
+const open = async (h) => { await h.menu('Farmar...'); await farm(h, 'selada'); await h.page.locator('select.pick').selectOption({ label: 'Bear' }); };
 
 test('selada: sobe um andar por vez até onde o time aguenta, repete lá e para quando cai', { player: { flagsB: FLOORS } }, async (h) => {
   await useEngine(h); await ready(h, 9, 12); await open(h); assert((await h.page.locator('.here').first().innerText()).includes('Você já venceu até o andar 9 (280%)'));
@@ -21,7 +21,7 @@ test('selada: sobe um andar por vez até onde o time aguenta, repete lá e para 
   const floors = await h.page.evaluate(() => game.andares); assert.deepEqual([...new Set(floors)], [10, 11, 12]); assert.equal((await h.calls()).length, 0);
 }, { teamSeconds: 1 });
 test('selada: time fraco não gasta stamina e fica sabendo até que andar chega', { player: { flagsB: FLOORS } }, async (h) => {
-  await useEngine(h); await ready(h, 2, 4); await open(h); await h.click('Testar sem gastar stamina'); await h.says('Hoje ele segura até o andar 4 (180%)', 30000); assert.equal((await board(h)).starts, 0);
+  await useEngine(h); await ready(h, 2, 4); await open(h); await h.click('Testar sem gastar stamina'); await h.page.locator('.tested', { hasText: 'Hoje ele segura até o andar 4 (180%)' }).waitFor({ timeout: 30000 }); assert.equal((await board(h)).starts, 0);
 }, { teamSeconds: 1 });
 test('selada: sem a melhoria Andares, diz o que comprar e não começa', { player: { flagsB: 0 } }, async (h) => {
   await useEngine(h); await ready(h, 0, 15); await open(h); assert((await h.page.locator('.here').first().innerText()).includes('compre a melhoria Andares')); await h.click('Começar'); assert.equal((await board(h)).starts, 0);

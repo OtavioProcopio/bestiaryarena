@@ -2,9 +2,10 @@
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
 import { act } from '../historico/batalhas.js';
+import { openSpecies } from '../historico/chances.js';
 import { copyTiers, rollable } from './dados-stats.js';
 import { cfg, splitNames } from '../nucleo/config.js';
-import { MAX_SELL_EXP } from '../nucleo/constantes.js';
+import { MAX_SELL_EXP, RARITY_FROM } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
 import { bestiary, creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
@@ -26,6 +27,11 @@ export function sellable(onlyIds, below = cfg.sellBelow) {
     list.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
     list.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
   }
+  // Repetida que nenhum mapa aberto dá não tem como voltar. Só sobra de verdade quando a espécie já chegou ao tier 4
+  // ou quando ela é cinza: assim o bestiário não trava cheio de criatura fraca.
+  const reachable = cfg.sellRare ? null : openSpecies();
+  const topped = new Set(p.monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
+  const rare = (m) => !!reachable?.size && genesOf(m) >= RARITY_FROM[2] && !reachable.has(m.gameId) && !topped.has(m.gameId);
   const never = splitNames(cfg.sellNever);
   return p.monsters.filter((m) => {
     const id = String(m.id);
@@ -33,7 +39,7 @@ export function sellable(onlyIds, below = cfg.sellBelow) {
     return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) &&
       !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened &&
       !(Number(m.tier) >= 5) && !isGazer(m) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
-      !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) &&
+      !inUse.has(id) && !best.has(id) && !rare(m) && !never.includes(speciesName(m).toLowerCase()) &&
       (!onlyIds || onlyIds.has(id));
   });
 }

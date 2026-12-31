@@ -1,5 +1,16 @@
 # Versões
 
+## 0.27.0
+- **Evoluir a conta** (botão novo no início): o bot segue uma sequência sozinho e troca de mapa quando precisa. Pega recompensas, faz a task, sobe o tier de quem está pronta, upa, zera mapas, junta cópias e, por fim, sobe a porcentagem dos mapas. Investe só nas amarelas e nas shiny; dá para incluir roxas, azuis ou verdes. Dados vêm proibidos.
+- Zerar mapas > **Subir a porcentagem**: um andar por vez, de sala em sala, até onde o seu time vence. Simula antes e não gasta stamina no andar que não dá. Precisa da melhoria Andares.
+- **Task de criatura já masterizada**: as batalhas aproveitam para subir a porcentagem do mapa.
+- Farmar ficou com quatro abas (Criatura, Item, Recurso e Do dia). Dá para escolher o **mapa**, que mostra quem mais cai nele, e o **time**: com as criaturas que caem ali e ainda ganham XP, ou o mais forte. **Testar sem gastar stamina** diz antes se dá.
+- Melhor time: cada time mostrado tem **Usar este time** e **Lutar com este**.
+- Venda: repetida verde ou melhor que nenhum mapa aberto dá não é mais vendida antes de a espécie chegar ao tier 4. As das 20 espécies mais fortes do ranking são as últimas a sair. As cinzas continuam saindo.
+- Roteiro: avisa quando uma criatura forte ou rara que você vendeu ainda pode ser recomprada no Caldeirão Monstruoso.
+- Correção: logo depois do STOP em Masterizar, com a evolução automática ligada, ela ainda podia usar dados com outra criatura por um instante.
+- Time que perde alguém no meio do farm é refeito, em vez de parar com erro.
+
 ## 0.26.0
 - **O que não pode** (menu Bot, e na tela de cada objetivo): uma lista de proibições para Batalha normal, Upar, Masterizar, Farmar e Zerar mapas, com caixas para dados, consumir cópias, vender, espremer, poção, abrir e juntar pergaminhos e creche. A trava é conferida antes de cada pedido ao jogo, então vale para o objetivo e para os automáticos, e muda na hora.
 - De fábrica, **dados só rolam em Masterizar**. Antes, a evolução automática podia gastar dados com qualquer criatura que caísse, em qualquer batalha, e a tela só falava em consumir cópias.
