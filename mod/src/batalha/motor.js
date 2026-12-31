@@ -39,19 +39,21 @@ export function engine() {
   const rarity = find(['"rarity-5"', '"rarity-1"'], (m) => typeof m._e === 'function')._e;
   if (!rules.Fc || !caps || !isAwaken) fail();
 
-  // Só o primeiro andar.
-  function arena(roomId) {
-    const room = maps.aD({ roomId, floor: 0 });
+  // Em cada andar os inimigos são os mesmos, com 4 a mais em cada gene. Do 11 em diante, vêm despertados.
+  const perFloor = Number.isFinite(rules.B$5) ? rules.B$5 : 4;
+  function arena(roomId, floor = 0) {
+    const room = maps.aD({ roomId, floor });
+    const genes = Object.fromEntries(Object.entries(rules.Fc).map(([g, n]) => [g, n + perFloor * floor]));
     const villains = utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false).map((v) => ({
-      ...v, tier: tiers.DG({ floor: 0, level: v.level }), genes: { ...rules.Fc }, awaken: false, equip: v.equip ? { ...v.equip } : null
-    }));
+      ...v, tier: tiers.DG({ floor, level: v.level }), genes: { ...genes }, equip: v.equip ? { ...v.equip } : null
+    })).map((v) => ({ ...v, awaken: isAwaken(v.tier) }));
     // No King of the Hill o mapa não tem criaturas fixas: elas são as do rei atual, e o jogo já as devolve acima.
     const file = room.file ?? room.terrain;
     if (!villains.length) throw new Halt('Este mapa está sem inimigos agora. Abra de novo quando houver um rei.');
     const { hitboxes, blocked } = file.data;
     const taken = new Set([...(blocked || []), ...villains.map((v) => v.tileIndex)]);
     return {
-      roomId, villains, file, maxTeam: room.maxTeamSize, maxTicks: room.maxGameDurationTicks,
+      roomId, floor, villains, file, maxTeam: room.maxTeamSize, maxTicks: room.maxGameDurationTicks,
       tiles: hitboxes.map((h, i) => (h || taken.has(i) ? -1 : i)).filter((i) => i >= 0)
     };
   }
@@ -67,7 +69,7 @@ export function engine() {
     const pieces = [...place.villains, ...team.map(({ m, e, tile }) => ({
       ...ally(m), tileIndex: tile, equip: e ? { gameId: e.gameId, tier: e.tier, stat: e.stat, id: e.id } : null
     }))].sort((a, b) => Number(b.villain) - Number(a.villain) || a.tileIndex - b.tileIndex);
-    const world = new World({ seed, floor: 0, maxDurationTicks: place.maxTicks, perfMode: true, sandbox: true });
+    const world = new World({ seed, floor: place.floor, maxDurationTicks: place.maxTicks, perfMode: true, sandbox: true });
     let winner = null;
     let off;
     try {

@@ -82,12 +82,12 @@ export function seenIn(roomId, stats = roomStats()) {
   const today = contextOf('daily')?.boostedMap?.roomId === roomId ? stats.get(roomId + '*') : null;
   return today?.wins ? today : stats.get(roomId);
 }
-// Resumo por mapa. O boosted fica separado, porque lá as recompensas são outras.
+// Resumo por mapa. O boosted e cada andar ficam separados, porque lá as recompensas são outras.
 export function roomStats() {
   const map = new Map();
   for (const b of data.batalhas) {
-    const key = b.m + (b.b ? '*' : '');
-    const s = map.get(key) || { id: b.m, boosted: !!b.b, n: 0, wins: 0, xp: 0, xpWon: 0, gold: 0, stamina: 0, drops: 0 };
+    const key = b.m + (b.b ? '*' : '') + (b.f ? '^' + b.f : ''); // cada andar tem XP e gold próprios
+    const s = map.get(key) || { id: b.m, floor: b.f || 0, boosted: !!b.b, n: 0, wins: 0, xp: 0, xpWon: 0, gold: 0, stamina: 0, drops: 0 };
     s.n++; s.wins += b.w; s.xp += b.x; s.xpWon += b.w ? b.x : 0; s.gold += b.o; s.stamina += b.c; s.drops += b.d ? 1 : 0;
     map.set(key, s);
   }

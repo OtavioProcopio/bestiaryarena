@@ -39,3 +39,5 @@ Detalhes da estimativa em [otimizador/SUPOSICOES.md](../otimizador/SUPOSICOES.md
 - Cada gene rolado por um dado sai de 1 a 20 com a mesma chance.
 - Pausar o autoplay deixa a batalha atual terminar.
 - A verificação humana é reconhecível na página.
+
+**Seladas:** por vitória, a chance é de 2% no andar 11 e sobe 2 pontos por andar, até 10% no 15 (mais 5 pontos no boosted), dividida entre as criaturas do mapa. A stamina é a mesma em todos os andares. Os inimigos ganham 4 em cada gene por andar e vêm despertados do 11 em diante. Regras lidas no código do jogo em 31/12/2026.

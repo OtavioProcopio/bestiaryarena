@@ -18,6 +18,7 @@ import { learnersNow, trainGroup } from '../treino/grupo.js';
 import { missingText, planOf } from '../treino/maestria.js';
 import { masterFully } from '../treino/treino.js';
 import { farmPotions, potionLeft, potionText, potionsIn } from './estamina.js';
+import { farmSealed, sealedOf, sealedSpots, sealedText } from './seladas.js';
 import { dustSpots, goldSpots } from './mapas.js';
 
 // O que cada um precisa ligado para funcionar sozinho.
@@ -37,6 +38,7 @@ const boostedSpot = () => { const id = contextOf('daily')?.boostedMap?.roomId; c
 // O que dá para farmar: mapas do melhor para o pior e um texto com a conta.
 export const FARM = {
   criatura: { icon: 'creature', name: 'Criatura', spots: (id) => dropSpots(id).filter((x) => x.open), counted: true, odds: true },
+  selada: { icon: 'star-tier-sealed', name: 'Selada', spots: (id) => sealedSpots(id), counted: true },
   item: { icon: 'equips', name: 'Item', spots: (id) => itemSpots(id), counted: true, odds: true },
   gold: { icon: 'goldpile', name: 'Gold', spots: goldSpots, unit: 'de gold, contando a venda do que cai' },
   poeira: { icon: 'dust', name: 'Poeira', spots: dustSpots, unit: 'de poeira, desencantando os itens e espremendo as amarelas' },
@@ -47,6 +49,7 @@ export const FARM = {
 
 export function farmText({ what, id, amount }) {
   if (what === 'pocoes') return potionText();
+  if (what === 'selada') return sealedText({ id, amount });
   const [best] = FARM[what].spots(id);
   if (what === 'task' && !best) return taskState()?.done ? 'A task está pronta para entregar. O Roteiro entrega.' : 'Você não tem task de caça que dê para fazer agora.';
   if (!best) return what === 'boosted' ? 'O mapa boosted de hoje não está aberto para você.' : 'Nenhum mapa aberto dá isto hoje.';
@@ -60,6 +63,11 @@ function farming({ what, id, amount }) {
   const name = what === 'criatura' ? speciesName({ gameId: id }) : what === 'item' ? itemTitle(id) : FARM[what].name;
   if (what === 'task') return { name: 'Task de caça', left: () => { const t = taskState(); return t?.gameId ? { text: t.name + ': ' + t.kills + ' de ' + t.need, part: t.kills / t.need } : null; }, run: huntTask };
   if (what === 'pocoes') return { name: 'Farmar poções', left: potionLeft, run: farmPotions };
+  if (what === 'selada') {
+    const had = sealedOf(id).length;
+    const title = speciesName({ gameId: id });
+    return { name: 'Selada de ' + title, left: () => { const n = Math.max(0, sealedOf(id).length - had); return { text: Math.min(n, amount) + ' de ' + amount + ' selada(s) de ' + title, part: n / amount }; }, run: (status, mine) => farmSealed({ gameId: id, amount, status, mine }) };
+  }
   const own = () => (what === 'item' ? player().equips : player().monsters).filter((x) => x.gameId === id).length;
   const start = { own: own(), at: Date.now(), fights: tally.fights };
   // Conta pelo que caiu nas batalhas; a diferença no bestiário serve se o registro falhar.

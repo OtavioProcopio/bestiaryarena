@@ -2,7 +2,7 @@
 import { Halt } from '../nucleo/erros.js';
 import { act } from '../historico/batalhas.js';
 import { GENES, RUNE_NAMES } from '../nucleo/constantes.js';
-import { contextOf, genesOf, inDaycareNow, player, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
+import { contextOf, genesOf, inDaycareNow, isGazer, player, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
 import { planOf } from '../treino/maestria.js';
 import { quests, receive } from './conta.js';
@@ -16,7 +16,6 @@ const XP_PER_STAMINA = 9000;
 const COPY_COST = [0, 0, 5, 15, 50, 150];
 const PATH_BONUS = 3000; // a trilha de quests do despertar só aceita o Bear e devolve 50 mil de gold, 20 runas, pedras e Gazers
 
-const isGazer = (m) => /gazer/i.test(speciesName(m));
 export const sealedFor = (gameId) => player().monsters.filter((m) => m.tier === 5 && (m.gameId === gameId || isGazer(m)));
 
 function outlook(m) {
@@ -40,6 +39,16 @@ export function awakenList() {
     if (!best.has(m.gameId) || best.get(m.gameId).effort > x.effort) best.set(m.gameId, x);
   }
   return [...best.values()].sort((a, b) => a.effort - b.effort);
+}
+
+// Cada ponto de gene absorvido custa 1.000 de gold, no despertar e no Dr. Mefistófeles.
+export const POINT_GOLD = 1000;
+// Despertadas com genes por completar e o que cada selada ou Gazer que você tem acrescentaria. Fica o maior valor de cada gene.
+export function injections() {
+  return player().monsters.filter((m) => m.tier === 6 && genesOf(m) !== null && genesOf(m) < 100).map((m) => ({
+    m, missing: GENES.filter((g) => m[g] < 20).map((g) => ({ gene: g, need: 20 - m[g] })),
+    options: sealedFor(m.gameId).map((s) => ({ s, gain: GENES.reduce((sum, g) => sum + Math.max(0, s[g] - m[g]), 0) })).filter((x) => x.gain).sort((a, b) => Number(isGazer(a.s)) - Number(isGazer(b.s)) || b.gain - a.gain)
+  }));
 }
 
 // Runas que já dão para usar nela: [{ gene, amount }]

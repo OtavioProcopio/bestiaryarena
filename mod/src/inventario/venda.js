@@ -6,7 +6,7 @@ import { copyTiers, rollable } from './dados-stats.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { MAX_SELL_EXP } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
-import { bestiary, creatureText, genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { bestiary, creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { complete, masteryList } from '../treino/maestria.js';
@@ -32,7 +32,7 @@ export function sellable(onlyIds, below = cfg.sellBelow) {
     const genes = genesOf(m);
     return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) &&
       !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened &&
-      !(Number(m.tier) >= 5) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
+      !(Number(m.tier) >= 5) && !isGazer(m) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
       !inUse.has(id) && !best.has(id) && !never.includes(speciesName(m).toLowerCase()) &&
       (!onlyIds || onlyIds.has(id));
   });

@@ -25,7 +25,7 @@ test('objetivos: farmar uma criatura para sozinho na quantidade e não vende o q
   await h.page.getByText('Farmar Rat: pronto').waitFor({ timeout: 20000 }); assert(!(await h.calls()).some((c) => ['f1', 'f2'].includes(c[1]))); assert.equal((await board(h)).starts, 1);
 }, { teamSeconds: 1, goalOff: 'potion,evolve,fuse,care' });
 test('objetivos: cada tipo de farm diz o melhor mapa ou por que não dá', { player: { equips: [] } }, async (h) => {
-  await useEngine(h); await herd(h, []); await tile(h, 'Farmar'); const here = h.page.locator('.body .here'); const tab = (n) => h.page.locator('.tabs button', { hasText: n }).click();
+  await useEngine(h); await herd(h, []); await tile(h, 'Farmar'); const here = h.page.locator('.body .here:not(.tested)'); const tab = (n) => h.page.locator('.tabs button', { hasText: n }).click();
   await tab('Gold'); assert(/Sewers.*de gold/.test(await here.innerText()), await here.innerText()); await tab('Poeira'); assert(/poeira|Nenhum mapa/.test(await here.innerText()));
   await tab('Item'); assert(/Nenhum mapa/.test(await here.innerText())); await h.click('Começar'); await h.says('Nenhum mapa aberto dá isto'); assert.equal((await board(h)).starts, 0);
   await h.load(); await tile(h, 'Farmar'); assert.equal(await h.page.locator('.tabs [aria-selected=true]').innerText(), 'Item');
@@ -33,14 +33,14 @@ test('objetivos: cada tipo de farm diz o melhor mapa ou por que não dá', { pla
 const TASK = (extra) => ({ player: { exp: 0, lastLevelReward: 1, questLog: { task: { rank: 23, points: 1, gameId: 1, killCount: 49, resetAt: 0, ...extra } } } });
 test('objetivos: farmar poções caça a task, entrega, pega a próxima e treina enquanto espera', TASK(), async (h) => {
   await useEngine(h); await herd(h, []); await idle(h); await tile(h, 'Farmar'); await h.page.locator('.tabs button', { hasText: 'Poções' }).click();
-  const text = await h.page.locator('.body .here').innerText(); assert(/mesma parte da stamina.*1 poção Ultimate; com mais 6 .*Supreme.*caçar Rat \(49 de 50\) em Sewers/.test(text), text);
+  const text = await h.page.locator('.body .here:not(.tested)').innerText(); assert(/mesma parte da stamina.*1 poção Ultimate; com mais 6 .*Supreme.*caçar Rat \(49 de 50\) em Sewers/.test(text), text);
   await h.click('Começar'); await h.says('Autoplay iniciado', 20000); await h.page.locator('.left', { hasText: '49 de 50, vale 1 poção Ultimate' }).waitFor();
   await h.page.evaluate(() => { const p = game.ctx.player; game.ctx.player = { ...p, questLog: { ...p.questLog, task: { ...p.questLog.task, killCount: 50 } } }; });
   await h.says('Task de Rat entregue', 20000); await h.says('Nova task'); assert.deepEqual((await h.calls()).map((c) => c[0]).filter((c) => c.startsWith('quest')), ['quest.finishHuntingTask', 'quest.setNewHuntingTask']);
   await h.click('STOP');
 }, { teamSeconds: 1, goalOff: 'potion,sell,evolve,fuse,care' });
 test('objetivos: farmar poções treina até a próxima task ficar pronta', TASK({ gameId: null, resetAt: Date.now() + 1e8 }), async (h) => {
-  await useEngine(h); await herd(h, []); await idle(h); await tile(h, 'Farmar'); await h.page.locator('.tabs button', { hasText: 'Poções' }).click(); assert(/próxima task, em \d+ h/.test(await h.page.locator('.body .here').innerText()));
+  await useEngine(h); await herd(h, []); await idle(h); await tile(h, 'Farmar'); await h.page.locator('.tabs button', { hasText: 'Poções' }).click(); assert(/próxima task, em \d+ h/.test(await h.page.locator('.body .here:not(.tested)').innerText()));
   await h.click('Começar'); await h.says('Treino em grupo em', 20000); await h.says('Autoplay iniciado', 20000); assert.equal((await h.calls()).length, 0);
   await h.page.evaluate(() => { const p = game.ctx.player; game.ctx.player = { ...p, questLog: { ...p.questLog, task: { ...p.questLog.task, resetAt: 0 } } }; }); await h.says('Nova task', 20000); await h.click('STOP');
 }, { teamSeconds: 1, goalOff: 'potion,sell,evolve,fuse,care' });

@@ -43,7 +43,7 @@ export function openData(first = 'mapas') {
         table.append(row(['Mapa', 'Lutas', 'Vitórias', 'XP/st.', 'Gold/st.', 'Criaturas'], 'th'));
         const per = (value, s) => (s.stamina ? big(value / s.stamina) : '-');
         for (const s of [...roomStats().values()].sort((a, b) => b.xp / (b.stamina || 1) - a.xp / (a.stamina || 1))) {
-          table.append(row([roomName(s.id) + (s.boosted ? ' (boosted)' : ''), s.n, Math.round(100 * s.wins / s.n) + '%', per(s.xp, s), per(s.gold, s), s.drops], 'td'));
+          table.append(row([roomName(s.id) + (s.floor ? ' andar ' + s.floor : '') + (s.boosted ? ' (boosted)' : ''), s.n, Math.round(100 * s.wins / s.n) + '%', per(s.xp, s), per(s.gold, s), s.drops], 'td'));
         }
         return [table];
       },

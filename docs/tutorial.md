@@ -57,6 +57,18 @@ Todo mapa devolve em poções a mesma parte da stamina gasta, então não existe
 
 A poção Supreme nunca é usada sem você liberar. Em **Mais opções**, **Supreme que ainda posso usar** diz quantas; cada uso desconta uma, e no zero ele para de usar.
 
+### Selada: para passar do nível 50
+
+![Farmar selada](tutorial/selada.jpg)
+
+Para despertar uma criatura você precisa de uma **selada** da mesma espécie, ou de um Gazer. Shiny não entra nisso. Selada só cai do andar 11 (320%) para cima, então antes compre a melhoria **Andares** na loja.
+
+Escolha a espécie e clique em **Testar sem gastar stamina**: o bot diz se o seu time aguenta, em que mapa e andar, e quanto custa em média. Em **Começar**, ele sobe um andar por vez e fica no melhor até cair. Se o time não aguenta, ele diz até que andar chega e não luta.
+
+O que falta para cada criatura fica em **Criaturas > Despertar e seladas**. O bot não desperta nem injeta sozinho.
+
+![Despertar e seladas](tutorial/despertar.jpg)
+
 ## 5. Zerar mapas
 
 ![Zerar mapas](tutorial/zerar.jpg)

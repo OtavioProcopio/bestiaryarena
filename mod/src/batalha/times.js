@@ -52,9 +52,9 @@ function summary(team, all) {
 }
 
 // Luta em memória com um time pronto. team: [{ m, e, tile }]
-export async function rateTeam(roomId, team, mine, fights = FINAL_SEEDS) {
+export async function rateTeam(roomId, team, mine, fights = FINAL_SEEDS, floor = 0) {
   const sim = engine();
-  const place = sim.arena(roomId);
+  const place = sim.arena(roomId, floor);
   const all = [];
   for (let i = 0; i < fights; i++) { if (i % 2 === 0) { await pause(); checkEpoch(mine); } all.push(sim.fight(place, team, randomSeed())); }
   return summary(team, all);
@@ -80,11 +80,12 @@ export async function bestSaved(roomId, mine) {
 // learners: ids das que precisam de XP; aí vale o time que vence levando o máximo delas.
 // deck: { monsters, equips } imaginados, para saber o que mudaria o resultado; nada disso é guardado.
 // starts: times já conhecidos, de onde a procura também parte.
+// floor: andar do mapa. O que se acha acima do primeiro não entra nos times guardados do mapa.
 // must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem.
-export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [] } = {}) {
+export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
   const sim = engine();
   const p = deck ? { ...player(), ...deck } : player();
-  const place = sim.arena(roomId);
+  const place = sim.arena(roomId, floor);
   const inDaycare = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
   // O jogo não aceita a mesma espécie duas vezes; de cada uma vai só a mais forte.
   const strongest = new Map();
@@ -183,12 +184,12 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   const checked = [];
   for (const { team } of best.slice(0, 6)) checked.push({ team, ...(await score(team, finalSeeds)) });
   checked.sort((a, b) => b.points - a.points);
-  if (!must && !learners && !deck) try {
+  if (!must && !learners && !deck && !floor) try {
     const teams = checked.slice(0, 3).map(({ team }) => team.map((x) => ({ monsterId: x.m.id, equipId: x.e?.id ?? null, tileIndex: x.tile })));
     localStorage.setItem(TEAMS_KEY, JSON.stringify({ ...loadTeams(), [roomId]: teams }));
   } catch (_) { /* sem espaço: só não lembra */ }
   const teams = checked.slice(0, 3).map(({ team, all }) => summary(team, all));
-  if (!must && !learners && !deck && teams.length) {
+  if (!must && !learners && !deck && !floor && teams.length) {
     const v = percentOf(teams[0]);
     const before = loadMaps()[roomId];
     noteMap(roomId, { v, p: power(), t: teams[0].ticks, ...(v < cfg.clearChance && before?.falta && { falta: before.falta }) });

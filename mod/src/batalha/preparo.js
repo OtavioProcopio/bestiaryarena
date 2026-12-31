@@ -10,9 +10,9 @@ import { contextOf, findStart, readStamina, readState, roomNow, sessionActive } 
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, sleep, waitFor } from '../nucleo/tarefas.js';
 
-export function placeTeam(team, mode) {
+export function placeTeam(team, mode, floor = 0) {
   if (contextOf('board').mode !== mode) globalThis.state.board.send({ type: 'setPlayMode', mode });
-  setupTeam(team);
+  setupTeam(team, floor);
 }
 
 // wait: sem poção automática, espera a stamina voltar sozinha em vez de encerrar a tarefa.
@@ -39,10 +39,10 @@ export async function ensureStamina(cost, mine, wait = false) {
 }
 
 // Última conferência antes de gastar stamina: o mapa e o time na tela têm de ser os que eu coloquei.
-export async function readyToFight(roomId, team, mine) {
+export async function readyToFight(roomId, team, mine, floor = 0) {
   if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar com este time.');
   const onBoard = (contextOf('board').boardConfig || []).filter((b) => b.type === 'player').map((b) => String(b.databaseId)).sort().join();
-  if (roomNow()?.id !== roomId || onBoard !== team.criaturas.map((c) => String(c.id)).sort().join()) throw new Halt('O mapa ou o time mudou antes da batalha. Parei sem gastar stamina.');
+  if (roomNow()?.id !== roomId || (contextOf('board').floor ?? 0) !== floor || onBoard !== team.criaturas.map((c) => String(c.id)).sort().join()) throw new Halt('O mapa ou o time mudou antes da batalha. Parei sem gastar stamina.');
 }
 
 // Espera o autoplay parar e a última batalha terminar.

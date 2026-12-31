@@ -5,7 +5,7 @@ import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
 import { MAX_SELL_EXP, RARITY_NAMES } from '../nucleo/constantes.js';
 import { shortExp } from '../nucleo/formato.js';
-import { creatureText, genesOf, inUseIds, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
 
 const COPY_EFFORT = [0, 1, 2, 5, 12, 30]; // peso aproximado de achar uma cópia, só para ordenar as sugestões
@@ -16,7 +16,7 @@ export const complete = (m) => genesOf(m) === 100;
 // Repetidas desta cor que podem ser consumidas, das piores para as melhores.
 export const copiesOf = (m, rarity, inUse = inUseIds(player())) => player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
   !(m.shiny && ((x.tier ?? 0) > (m.tier ?? 0) || x.exp > m.exp)) && // a shiny nunca consome a que está mais avançada que ela
-  genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
+  genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !isGazer(x) && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
 
 function mastery(m, inUse = inUseIds(player())) {
   const sim = engine();

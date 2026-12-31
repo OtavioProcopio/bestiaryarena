@@ -32,7 +32,7 @@ function fakeGame(opts) {
         g.end = setTimeout(() => { ctx.gameTimer = { state: 'victory', currentTick: 200, readableGrade: 'S+', rankPoints: 5 }; }, opts.slow || 400);
       }
       if (k === 'board' && !ctx.board.gameStarted && g.world) { g.world = false; clearTimeout(g.end); }
-      if (e.type === 'selectRoomById') ctx[k].selectedMap.selectedRoom.id = e.roomId; }
+      if (e.type === 'selectRoomById') { ctx[k].selectedMap.selectedRoom.id = e.roomId; ctx[k].floor = 0; } if (e.type === 'setFloor') ctx[k].floor = e.floor; }
   });
   if (!opts.noState) window.state = { GAME_VERSION: 7, board: part('board'), player: part('player'), gameTimer: part('gameTimer'), daily: part('daily'),
     utils: { ROOMS: [{ id: 'r', type: 'single', maxTeamSize: 4, staminaCost: 3, file: { data: { hitboxes: [true, false] } } }, { id: 'boo', type: 'multi' }],
@@ -84,7 +84,7 @@ function fakeGame(opts) {
     g.battles++; ctx.board.gameStarted = true; ctx.gameTimer = { state: 'initial', currentTick: 0 }; setTimeout(() => { ctx.gameTimer.currentTick = 20; }, 300); if (ctx.board.mode !== 'sandbox') g.stamina -= 3; draw();
     setTimeout(() => {
       ctx.board.gameStarted = false; ctx.gameTimer.state = opts.lose ? 'defeat' : 'victory';
-      if (!opts.lose && ctx.player.rooms) ctx.player = { ...ctx.player, rooms: { ...ctx.player.rooms, [ctx.board.selectedMap.selectedRoom.id]: { count: 1 } } };
+      if (!opts.lose && ctx.player.rooms) ctx.player = { ...ctx.player, rooms: { ...ctx.player.rooms, [ctx.board.selectedMap.selectedRoom.id]: { ...(ctx.board.floor && { floor: Math.max(ctx.board.floor, ctx.player.rooms[ctx.board.selectedMap.selectedRoom.id]?.floor ?? 0) }), count: 1 } } };
       // Como no jogo: no modo manual, a batalha só sai da tela quando as recompensas são fechadas.
       if (ctx.board.mode === 'manual') { ctx.gameTimer = { state: 'initial', currentTick: 105 }; ctx.board = { ...ctx.board, gameStarted: true, openRewards: true, serverResults: { rewardScreen: { victory: !opts.lose } } }; }
       const a = ctx.board.autoplay; if (a.state !== 'initial') a.session.completedRuns++;

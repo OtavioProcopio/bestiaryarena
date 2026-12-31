@@ -1,5 +1,6 @@
 // Chances de genes, drops e shiny.
 import { data } from './batalhas.js';
+import { RED } from '../batalha/andares.js';
 import { contextOf, openRooms, player, rarityOf } from '../nucleo/jogo.js';
 
 // Genes de um drop: 5 dados de 20. Em cada um valem dois lançamentos e fica o menor, menos em N deles.
@@ -22,7 +23,7 @@ export function geneOdds(level, boosted) {
 
 // Fração das vitórias que dão criatura; com poucos dados, supõe que todas dão.
 function dropRate() {
-  const wins = data.batalhas.filter((b) => b.w);
+  const wins = data.batalhas.filter((b) => b.w && !(b.f >= RED)); // nos andares vermelhos quase nada cai
   return wins.length >= 20 ? wins.filter((b) => b.d).length / wins.length : 1;
 }
 
@@ -43,7 +44,7 @@ export function dropSpots(gameId, rarity = null) {
     const same = all.filter((v) => v.gameId === gameId);
     if (!same.length) continue;
     const chance = rate * same.reduce((sum, v) => sum + (rarity === null ? 1 : geneOdds(v.level || 0, boosted)[rarity]), 0) / all.length;
-    if (chance > 0) spots.push({ room, open: open.has(room.id), boosted, chance, perStamina: chance / room.staminaCost });
+    if (chance > 0) spots.push({ room, open: open.has(room.id), boosted, chance, share: same.length / all.length, perStamina: chance / room.staminaCost });
   }
   return spots.sort((a, b) => Number(b.open) - Number(a.open) || b.perStamina - a.perStamina);
 }

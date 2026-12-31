@@ -1,5 +1,12 @@
 # Versões
 
+## 0.25.0
+- Farmar > **Selada**: escolha a espécie. O bot simula seu time do andar 11 (320%) ao 15 (400%), escolhe o mapa e o andar que custam menos stamina, sobe um andar por vez e repete até cair. Se o time não aguenta, diz até que andar ele chega e não gasta stamina. Precisa da melhoria Andares.
+- Despertar e seladas: o que falta na conta e em cada criatura, quantas seladas você tem, onde cai a que falta e, nas já despertadas, a melhor injeção e o custo em gold. O bot não desperta nem injeta sozinho.
+- Gazer nunca é vendido nem consumido, mesmo sem trava. Selada e despertada já eram protegidas.
+- Os outros objetivos voltam ao primeiro andar antes de lutar. Antes, lutavam no último andar que você tinha usado no mapa.
+- Histórico: cada andar aparece separado, com a XP e o gold dele.
+
 ## 0.24.0
 - Upar: dá para marcar uma ou mais criaturas. Elas têm prioridade no time e o treino para quando todas chegam ao nível máximo do tier. Nesse modo ele não liga a evolução, então não consome cópias nem dados. Sem marcar ninguém, o bot escolhe, como antes.
 - Quem você escolher em Upar ou Masterizar sai da creche para lutar.

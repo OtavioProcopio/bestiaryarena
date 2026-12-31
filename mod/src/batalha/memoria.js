@@ -31,7 +31,7 @@ export async function recall(key, min, mine) {
   x.setup.forEach((b, i) => { if (b.equipId) team[i].e = p.equips.find((e) => e.id === b.equipId) ?? null; });
   x.setup.forEach((b, i) => { if (b.equipId && !team[i].e) team[i].e = p.equips.filter((e) => e.gameId === b.equipGame && !team.some((t) => t.e === e)).sort((a, c) => c.tier - a.tier)[0] ?? null; });
   if (!team.every((t) => t.m && !inDaycareNow(t.m.id))) return null;
-  const rated = await rateTeam(room.id, team, mine, FINAL_SEEDS);
+  const rated = await rateTeam(room.id, team, mine, FINAL_SEEDS, x.info?.floor ?? 0);
   return percentOf(rated) >= min - SLACK ? { room, team: rated, sign: x.sign, info: x.info } : null;
 }
 // Quem está nos últimos treinos guardados: a creche não leva, para o próximo começar sem refazer a conta.

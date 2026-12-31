@@ -13,7 +13,10 @@ import { YES_NO } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
 import { genesOf, inDaycareNow, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
+import { runTask } from '../nucleo/tarefas.js';
 import { FARM, begin, farmChoices, farmText, helpers, setHelper } from '../objetivos/objetivos.js';
+import { trySealed } from '../objetivos/seladas.js';
+import { awakenList } from '../roteiro/despertar.js';
 import { groupOrder } from '../treino/grupo.js';
 import { masteryList, title } from '../treino/maestria.js';
 
@@ -101,15 +104,24 @@ const FORMS = {
     const area = make('div');
     const info = make('p', 'here');
     let what = FARM[first] ? first : FARM[cfg.farmWhat] ? cfg.farmWhat : 'criatura';
-    const picked = () => ({ kind: 'farmar', what, id: what === 'criatura' ? cfg.farmCreature : what === 'item' ? cfg.farmItem : null, amount: cfg.farmCount });
-    const show = () => { info.textContent = farmText(picked()); saveConfig(); };
+    const picked = () => ({ kind: 'farmar', what, id: what === 'criatura' ? cfg.farmCreature : what === 'selada' ? cfg.farmSealed : what === 'item' ? cfg.farmItem : null, amount: cfg.farmCount });
+    const result = make('p', 'here tested');
+    const test = button('btn', 'sandbox', 'Testar sem gastar stamina', async () => {
+      test.disabled = true;
+      result.hidden = false;
+      const say = (t) => { result.textContent = t; };
+      const ok = await runTask('Testar selada', async (mine) => say(await trySealed(cfg.farmSealed, say, mine)));
+      if (!ok) say('Não deu desta vez. O motivo está no log.');
+      test.disabled = false;
+    });
+    const show = () => { info.textContent = farmText(picked()); test.hidden = what !== 'selada' || !FARM.selada.spots(cfg.farmSealed).length; result.hidden = true; saveConfig(); };
     const { bar, pick } = tabs(Object.entries(FARM).map(([key, x]) => [key, x.icon, x.name]), (key) => {
       what = cfg.farmWhat = key;
       area.replaceChildren();
       if (FARM[key].counted) {
-        const slot = key === 'item' ? 'farmItem' : 'farmCreature';
+        const slot = { item: 'farmItem', selada: 'farmSealed' }[key] ?? 'farmCreature';
         const list = farmChoices(key);
-        if (!list.some((x) => x.id === cfg[slot])) cfg[slot] = (key === 'criatura' && masteryList().find((x) => x.missing && list.some((c) => c.id === x.m.gameId))?.m.gameId) || list[0]?.id || 0;
+        if (!list.some((x) => x.id === cfg[slot])) cfg[slot] = (key === 'selada' && awakenList().find((x) => list.some((c) => c.id === x.m.gameId))?.m.gameId) || (key === 'criatura' && masteryList().find((x) => x.missing && list.some((c) => c.id === x.m.gameId))?.m.gameId) || list[0]?.id || 0;
         const row = make('label', 'row');
         const select = make('select', 'pick');
         for (const x of list) { const o = make('option', '', x.name); o.value = x.id; select.append(o); }
@@ -128,7 +140,7 @@ const FORMS = {
     bar.classList.add('wrap');
     pick(what);
     return {
-      nodes: [bar, area, info],
+      nodes: [bar, area, info, test, result],
       more: [button('btn', 'fight', 'Lutar no mapa aberto no jogo', openStart)],
       goal: () => {
         const goal = picked();
@@ -177,5 +189,6 @@ export function openGoal(kind, choice) {
   });
   win.reopen = (id) => openGoal(kind, id);
 }
+export function openSealed(gameId) { cfg.farmSealed = gameId; openGoal('farmar', 'selada'); }
 export const openLevel = (id) => openGoal('upar', id);
 export const openMastery = (id) => openGoal('masterizar', id);

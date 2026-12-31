@@ -60,6 +60,7 @@ export const findPause = () => findButton((b) => b.querySelector('svg.lucide-pau
 export function speciesName(monster) {
   try { return globalThis.state.utils.getMonster(monster.gameId).metadata.name || '#' + monster.gameId; } catch (_) { return '#' + monster.gameId; }
 }
+export const isGazer = (m) => /gazer/i.test(speciesName(m)); // serve de selada para qualquer espécie
 export const genesOf = (m) => (GENES.every((g) => Number.isFinite(m[g])) ? GENES.reduce((sum, g) => sum + m[g], 0) : null);
 
 export const rarityOf = (genes) => (genes >= 80 ? 5 : genes >= 70 ? 4 : genes >= 60 ? 3 : genes >= 50 ? 2 : genes >= 40 ? 1 : 0);
@@ -123,11 +124,15 @@ export const openRooms = () => (globalThis.state.utils.ROOMS || []).filter((room
 });
 export const roomName = (id) => globalThis.state.utils.ROOM_NAME?.[id] ?? id;
 
-export function gotoRoom(roomId) {
+// Quem não diz o andar quer o primeiro: o jogo mantém o último usado no mapa.
+export function gotoRoom(roomId, floor = 0) {
   const s = readState();
   if (!s || s.fighting || sessionActive(s) || run.phase !== 'idle' || estado.testing) throw new Halt('Termine a batalha atual antes.');
   if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: 'selectRoomById', roomId });
   if (roomNow()?.id !== roomId) throw new Halt('O jogo não abriu o mapa ' + roomName(roomId) + '.');
+  const onFloor = () => contextOf('board').floor ?? 0;
+  if (onFloor() !== floor) globalThis.state.board.send({ type: 'setFloor', floor });
+  if (onFloor() !== floor) throw new Halt('O jogo não abriu o andar ' + floor + ' de ' + roomName(roomId) + '.');
 }
 export const inDaycareNow = (id) => (player()?.daycareSlots || []).some((d) => String(d?.monsterId) === String(id));
 

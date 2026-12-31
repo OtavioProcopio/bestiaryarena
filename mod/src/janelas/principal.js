@@ -16,7 +16,8 @@ import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openTeams, worker } from './melhor-time.js';
 import { openRanking } from './ranking.js';
-import { openAwaken, openPlan, openShop } from './roteiro.js';
+import { openAwaken } from './despertar.js';
+import { openPlan, openShop } from './roteiro.js';
 import { openShiny } from './shiny.js';
 import { cfg, defaults, saveConfig } from '../nucleo/config.js';
 import { VERSION } from '../nucleo/constantes.js';
@@ -52,7 +53,7 @@ const MENUS = {
     ['Melhores criaturas...', openRanking, undefined, 'star-tier-4'],
     ['Rodar stats (dados)...', () => openDice(), undefined, 'mini-dicemanipulator'],
     ['Vender criaturas...', askSell, undefined, 'goldpile'],
-    ['Despertar e runas...', openAwaken, undefined, 'star-tier-awaken'],
+    ['Despertar e seladas...', openAwaken, undefined, 'star-tier-awaken'],
     ['Caça a shiny...', openShiny, undefined, 'shiny-star']
   ],
   Itens: () => [

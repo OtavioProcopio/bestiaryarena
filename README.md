@@ -18,7 +18,7 @@ A janela pergunta uma coisa só: **batalhar para quê?**
 | --- | --- |
 | **Upar** | Upa as criaturas que você marcar. Sem marcar, leva no time o máximo de criaturas que ainda ganham XP e troca quem chega ao nível máximo. O mapa pode ser o seu ou o boosted do dia |
 | **Masterizar** | Leva uma criatura até o tier 4 no nível 50: treina, junta as cópias, sobe o tier e repete. Também aceita um mapa escolhido |
-| **Farmar** | Busca uma criatura, um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted |
+| **Farmar** | Busca uma criatura, uma selada (para despertar), um item, gold, poeira, poções de stamina, a task de caça ou o mapa boosted |
 | **Zerar mapas** | Acha um time para cada fase que falta e luta nela |
 
 Cada objetivo liga sozinho os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. Você pode desmarcar qualquer um antes de começar. Enquanto roda, a mesma janela mostra o que está fazendo, o que falta e o que gastou.

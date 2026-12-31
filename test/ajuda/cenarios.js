@@ -40,7 +40,7 @@ async function useEngine(h, foeWins) {
       setupGameMap() {} onGameStart = { publish() {} }; onGameEnd = { once: (f) => { this.done = f; return () => {}; } }; unsubscribeTickEngine() { lutas++; } calculateExtraRankPoints() { return 0; }
       spawnMonster(m) { const a = { m, villany: { wasSpawnVillain: m.villain }, tags: new Set(), hp: { max: 10, isAlive: true, getPercent: () => 1 } }; this.grid.actors.push(a); return a; }
       mine() { return this.grid.actors.filter((a) => !a.m.villain).map((a) => a.m); }
-      wins() { return game.vence ? game.vence(this.mine()) : !foeWins && this.mine().some((m) => m.gameId === 1); } end() { return this.mine().some((m) => m.tileIndex === 3) ? 5 : 20; }
+      wins() { return game.vence ? game.vence(this.mine(), this.o.floor) : !foeWins && this.mine().some((m) => m.gameId === 1); } end() { return this.mine().some((m) => m.tileIndex === 3) ? 5 : 20; }
     }
     const f = (words) => new Function('/* ' + words + ' */');
     const mods = {

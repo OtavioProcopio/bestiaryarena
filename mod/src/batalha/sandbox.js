@@ -17,8 +17,8 @@ function checkSandbox(roomId, mine) {
   if (contextOf('board')?.mode !== 'sandbox' || roomNow()?.id !== roomId) throw new Halt('O mapa ou o modo de jogo mudou. Parei o teste.');
 }
 
-export function setupTeam(team) {
-  updateBoard((prev) => ({ ...prev, floor: 0 }));
+export function setupTeam(team, floor = 0) {
+  updateBoard((prev) => ({ ...prev, floor }));
   // Mesmo comando que o jogo usa para montar um time salvo. Não fala com o servidor.
   globalThis.state.board.send({
     type: 'autoSetupBoard',
