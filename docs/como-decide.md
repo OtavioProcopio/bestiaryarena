@@ -8,7 +8,7 @@
 - **Zerar mapas:** pula as fases em que o time vence menos de 60% na simulação e tenta até 3 vezes. Raids e mapas de vários andares ficam de fora.
 - **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora, sem procurar de novo. A conta só é refeita ao abrir um mapa, quando o time guardado para de vencer, uma vez por dia no Upar (com a batalha rodando) ou no botão **Recalcular os times do zero**, em Mais opções.
 - **Shiny:** aparece em Masterizar e Upar mesmo quando você tem outra mais avançada da mesma espécie. Nunca é usada como cópia e nunca consome a que está mais avançada.
-- **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, espremer amarelas sem uso e vender o que menos serve de cópia. A melhor de cada espécie nunca sai.
+- **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, vender as que não servem de cópia, da pior para a melhor, espremer amarelas sem uso e, só se ainda faltar vaga, vender cópias guardadas. Dá para desligar o espremedor nas configurações de venda. A melhor de cada espécie nunca sai.
 - **Roteiro:** olha a conta inteira (recompensas, quests, vagas, tiers, runas, itens, loja) e lista o que mais vale a pena, em ordem. Nunca usa Beast Coins nem desperta criaturas sozinho.
 
 ## Histórico, ranking e shiny

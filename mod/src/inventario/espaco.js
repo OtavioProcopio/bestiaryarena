@@ -26,7 +26,7 @@ function worth(m, plan, mastered) {
   if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
   const rarity = rarityOf(genesOf(m));
   const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
-  if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 70 : 12, why: 'só vira cópia gastando dados' };
+  if (rolls.some((c) => c.id === m.id)) return { score: !plan.expLeft || plan.m.id === estado.farming ? 70 : 12 + genesOf(m) / 100, why: 'só vira cópia gastando dados' };
   // Serve para um tier mais à frente? Conta quantas dessa cor ainda serão pedidas.
   if (rarity >= plan.tier + 2) {
     const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || (genesOf(x) === genesOf(m) && String(x.id) < String(m.id)))).length;
@@ -35,7 +35,11 @@ function worth(m, plan, mastered) {
   return { score: 5 + genesOf(m) / 100, why: 'não serve de cópia para nenhum tier' };
 }
 
-// Sobras, da que menos vale para a que mais vale, já com o destino que rende mais.
+const USELESS = 15; // abaixo daqui não serve de cópia sem gastar dados
+// Primeiro vende o que não tem uso. Só depois espreme amarela sem uso, vende cópia guardada e, por último, espreme amarela que serviria de cópia.
+const turn = (x) => (x.score < USELESS ? 0 : 2) + (x.action === 'espremer' ? 1 : 0);
+
+// Sobras, na ordem em que saem, já com o destino que rende mais.
 // A melhor de cada espécie, as de time, equipadas, trancadas, shiny, treinadas e com genes protegidos nunca entram.
 export function roomPlan() {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
@@ -49,7 +53,7 @@ export function roomPlan() {
   }
   return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id))
     .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
-    .filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
+    .filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== 'espremer')).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
 }
 
 async function squeeze(id, mine) {

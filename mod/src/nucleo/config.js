@@ -27,6 +27,7 @@ export const FIELDS = {
     ['sellMastered', 'Vender as novas de espécie já no tier 4', 1, 0, 1],
     ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
     ['freeSlots', 'Deixar vagas livres no bestiário', 5, 0, 50],
+    ['squeezeAuto', 'Espremer amarelas sem uso, depois de vender as piores', 1, 0, 1],
     ['sellLimit', 'Máximo de vendas por ativação', 50, 1, 1000],
     ['protectGenes', 'Nunca vender nem consumir com genes a partir de (%)', 90, 50, 101]
   ],
@@ -61,7 +62,7 @@ export const FIELDS = {
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
 export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: 'velocidade', goalOff: '', upRoom: '', masterRoom: '', farmWhat: 'criatura', farmCreature: 0, farmItem: 0, farmCount: 1 };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 

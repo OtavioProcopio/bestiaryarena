@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.22.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.22.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.22.0";
+      VERSION = "0.22.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -266,6 +266,7 @@
           ["sellMastered", "Vender as novas de espécie já no tier 4", 1, 0, 1],
           ["sellKeep", "Guardar as melhores de cada espécie", 1, 0, 999],
           ["freeSlots", "Deixar vagas livres no bestiário", 5, 0, 50],
+          ["squeezeAuto", "Espremer amarelas sem uso, depois de vender as piores", 1, 0, 1],
           ["sellLimit", "Máximo de vendas por ativação", 50, 1, 1e3],
           ["protectGenes", "Nunca vender nem consumir com genes a partir de (%)", 90, 50, 101]
         ],
@@ -299,7 +300,7 @@
           ["teamSeconds", "Segundos procurando o melhor time", PHONE ? 90 : 40, 1, 600]
         ]
       };
-      CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+      CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
       defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", goalOff: "", upRoom: "", masterRoom: "", farmWhat: "criatura", farmCreature: 0, farmItem: 0, farmCount: 1 };
       for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
       cfg = loadConfig();
@@ -1614,7 +1615,7 @@
     if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: "cópia para o tier " + (plan.tier + 1) };
     const rarity = rarityOf(genesOf(m));
     const rolls = copyTiers().length ? rollable(plan).slice(0, plan.missing) : [];
-    if (rolls.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 70 : 12, why: "só vira cópia gastando dados" };
+    if (rolls.some((c) => c.id === m.id)) return { score: !plan.expLeft || plan.m.id === estado.farming ? 70 : 12 + genesOf(m) / 100, why: "só vira cópia gastando dados" };
     if (rarity >= plan.tier + 2) {
       const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || genesOf(x) === genesOf(m) && String(x.id) < String(m.id))).length;
       if (better < 7 - rarity) return { score: 15 + rarity * 4 + plan.tier * 8, why: "cópia para um tier mais à frente" };
@@ -1630,7 +1631,7 @@
       if (!plans.has(x.m.gameId) || x.m.id === estado.farming) plans.set(x.m.gameId, x);
       if (x.tier < 4) mastered.delete(x.m.gameId);
     }
-    return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id)).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM).sort((a, b) => a.score - b.score);
+    return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id)).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== "espremer")).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
   }
   async function squeeze(id, mine) {
     const found = roomPlan().find((x) => x.m.id === id && x.action === "espremer");
@@ -1665,7 +1666,7 @@
     if (!warned) log("Bestiário cheio: o que cair agora se perde. " + (auto.sell && auto.evolve ? "Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro." : "Ligue a Evolução e a Venda automáticas."), "warn");
     warned = true;
   }
-  var SQUEEZE, KEEP_FROM, canSqueeze, slotsFree, roomLimit, roomNeeded, roomTurn, consumeReady, warned;
+  var SQUEEZE, KEEP_FROM, canSqueeze, slotsFree, USELESS, turn, roomLimit, roomNeeded, roomTurn, consumeReady, warned;
   var init_espaco = __esm({
     "mod/src/inventario/espaco.js"() {
       init_dados_stats();
@@ -1687,6 +1688,8 @@
         const b = bestiary();
         return b ? b.size - b.have : null;
       };
+      USELESS = 15;
+      turn = (x) => (x.score < USELESS ? 0 : 2) + (x.action === "espremer" ? 1 : 0);
       roomLimit = () => cfg.sellLimit - (count.sold - autoStart.sell);
       roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
       roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());

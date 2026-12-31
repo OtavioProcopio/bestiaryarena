@@ -1,5 +1,10 @@
 # Versões
 
+## 0.22.1
+- Vagas: vende primeiro as criaturas que não servem de cópia e só depois espreme amarelas sem uso. Antes, uma amarela de espécie já no tier 4 saía na frente de criaturas piores.
+- Repetidas que só virariam cópia com dados não ficam mais guardadas enquanto a principal ainda precisa de XP, a não ser a que você está treinando.
+- Configurações de venda: opção para nunca espremer sozinho.
+
 ## 0.22.0
 - Masterizar e Upar: dá para escolher o mapa, inclusive **Boosted de hoje**, que acompanha o mapa do dia. Em Masterizar, a criatura fica fixa no time e as outras vagas vão para quem também ganha XP.
 - Botão Testar sem gastar stamina: diz a chance de vencer naquele mapa, o time, quantas ganham XP e quantas vitórias faltam.
