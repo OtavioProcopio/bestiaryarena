@@ -122,6 +122,8 @@ export function openPanel(key, title, build, onClosed) {
   build(body);
   win.appendChild(body);
   beside(win);
+  // Se o conteúdo crescer depois, o botão do fim não pode sair da tela.
+  new ResizeObserver(() => { if (win.isConnected && win.offsetTop + win.offsetHeight > innerHeight) place(win, win.offsetLeft, win.offsetTop); }).observe(win);
   return win;
 }
 

@@ -84,6 +84,12 @@ async function tour({ page, main }, prefix, shoot) {
     await close(name);
   }
   if (!prefix) {
+    await main.locator('.menu button', { hasText: 'Bot' }).click();
+    await page.locator('.drop button', { hasText: 'O que não pode' }).click();
+    await page.locator('.tabs button', { hasText: 'Farmar' }).click();
+    await page.waitForTimeout(400);
+    await shoot('proibir', 'O que não pode');
+    await close('O que não pode');
     await main.locator('.menu button', { hasText: 'Criaturas' }).click();
     await page.locator('.drop button', { hasText: 'Despertar e seladas' }).click();
     await page.waitForTimeout(700);

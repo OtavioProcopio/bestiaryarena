@@ -1,5 +1,15 @@
 # Versões
 
+## 0.26.0
+- **O que não pode** (menu Bot, e na tela de cada objetivo): uma lista de proibições para Batalha normal, Upar, Masterizar, Farmar e Zerar mapas, com caixas para dados, consumir cópias, vender, espremer, poção, abrir e juntar pergaminhos e creche. A trava é conferida antes de cada pedido ao jogo, então vale para o objetivo e para os automáticos, e muda na hora.
+- De fábrica, **dados só rolam em Masterizar**. Antes, a evolução automática podia gastar dados com qualquer criatura que caísse, em qualquer batalha, e a tela só falava em consumir cópias.
+- Zerar mapas não consome cópias, nem com a evolução ligada.
+- O que você manda clicando continua funcionando. Loja, runas, pedras, forja e desencantar só saem com clique.
+- O log diz, ao começar, o que não será feito, e avisa antes de a evolução automática usar dados.
+- O que você tinha desmarcado nos objetivos virou proibição em todos eles.
+- Trocar de versão durante um passo do Roteiro não deixa mais ligados os automáticos que eram só daquele passo.
+- Janela que cresce depois de aberta não deixa mais o botão Começar fora da tela.
+
 ## 0.25.0
 - Farmar > **Selada**: escolha a espécie. O bot simula seu time do andar 11 (320%) ao 15 (400%), escolhe o mapa e o andar que custam menos stamina, sobe um andar por vez e repete até cair. Se o time não aguenta, diz até que andar ele chega e não gasta stamina. Precisa da melhoria Andares.
 - Despertar e seladas: o que falta na conta e em cada criatura, quantas seladas você tem, onde cai a que falta e, nas já despertadas, a melhor injeção e o custo em gold. O bot não desperta nem injeta sozinho.

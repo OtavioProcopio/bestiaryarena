@@ -11,6 +11,7 @@ import { cfg } from './nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES } from './nucleo/constantes.js';
 import { auto, autoStart, count, estado, run } from './nucleo/estado.js';
 import { bestiary, daycareKnown, player, readState, sessionActive, stock } from './nucleo/jogo.js';
+import { ACTIONS, MODES, can, modeNow } from './nucleo/regras.js';
 import { log } from './nucleo/registro.js';
 import { herdFree, runQuick } from './nucleo/tarefas.js';
 import { claimAll, readyRewards } from './roteiro/recompensas.js';
@@ -32,23 +33,24 @@ export function setAuto(key, on, reason) {
     if (key === 'evolve') { autoStart.dice = count.dice; evolveWait.clear(); }
   }
   auto[key] = on;
+  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas ' + MODES[modeNow()] + ' não pode ' + ACTIONS[key] + ': espera a função mudar. A lista fica em Bot > O que não pode.';
   log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn');
   notify('mudou');
 }
 
 async function autoTask(key, fn) {
   const mine = estado.epoch;
-  if (!(await runQuick(AUTO_NAMES[key], fn)) && mine === estado.epoch) setAuto(key, false); // qualquer erro desliga
+  if (!(await runQuick(AUTO_NAMES[key], fn, { auto: true })) && mine === estado.epoch) setAuto(key, false); // qualquer erro desliga
 }
 
 export function runAutos(s) {
   if (estado.quick || !s || !player() || Date.now() < estado.nextCallAt) return;
   // Numa tarefa longa, quem bebe poção é a própria tarefa, na hora em que falta stamina.
-  if (auto.potion && !estado.busy && s.mode !== 'sandbox' && s.session !== 'refilling' && s.stamina !== null && s.stamina < Math.max(cfg.potionBelow, s.cost || 0)) {
+  if (auto.potion && can('potion') && !estado.busy && s.mode !== 'sandbox' && s.session !== 'refilling' && s.stamina !== null && s.stamina < Math.max(cfg.potionBelow, s.cost || 0)) {
     if (count.potion - autoStart.potion >= cfg.potionLimit) return setAuto('potion', false, 'Limite de poções atingido.');
     return autoTask('potion', drinkPotion);
   }
-  if (auto.fuse && planFusions().length) return autoTask('fuse', fuseScrolls);
+  if (auto.fuse && can('fuse') && planFusions().length) return autoTask('fuse', fuseScrolls);
   if (auto.quest && Date.now() >= questCheckAt) {
     questCheckAt = Date.now() + 5000;
     if (readyRewards().length) return autoTask('quest', claimAll);
@@ -60,7 +62,7 @@ export function runAutos(s) {
     try { next = evolveNext(); } catch (error) { return setAuto('evolve', false, error instanceof Halt ? error.message : 'Não consegui ler as criaturas.'); }
     if (next) return autoTask('evolve', (mine) => evolveOne(next, mine));
   }
-  if (auto.open) {
+  if (auto.open && can('open')) {
     const tier = [5, 4, 3, 2, 1].find((t) => t >= cfg.openTier && stock('summonScroll' + t));
     if (tier && count.scrolls - autoStart.open >= cfg.openMax) return setAuto('open', false, 'Limite de pergaminhos atingido.');
     // Com o bestiário quase cheio, só espera abrir vaga: com batalha rodando, o jogo recusa antes da última (visto com 119 de 120).
@@ -94,7 +96,7 @@ export function stopAll(reason, keep = []) {
 let careCheckAt = 0;
 let tending = false;
 export async function runCare() {
-  if (!auto.care || tending || Date.now() < careCheckAt || !player()) return;
+  if (!auto.care || !can('care') || tending || Date.now() < careCheckAt || !player()) return;
   careCheckAt = Date.now() + 5000;
   const mine = estado.epoch;
   tending = true;

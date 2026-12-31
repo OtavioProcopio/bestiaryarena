@@ -10,6 +10,7 @@ import { Halt } from '../nucleo/erros.js';
 import { auto, count, estado } from '../nucleo/estado.js';
 import { big, shortExp } from '../nucleo/formato.js';
 import { contextOf, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { blocked, blockedText } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
 import { huntSpot, huntTask, taskState } from '../roteiro/caca.js';
@@ -26,11 +27,9 @@ const NEEDS = {
   upar: ['potion', 'sell', 'evolve', 'fuse', 'care'], masterizar: ['potion', 'sell', 'evolve', 'fuse', 'care'],
   farmar: ['potion', 'sell', 'evolve', 'fuse', 'care'], zerar: ['potion', 'sell', 'fuse', 'care']
 };
-const skipped = () => cfg.goalOff.split(',').filter(Boolean);
-// Os automáticos deste objetivo: [chave, vai ligado?]. O que você desmarcar fica desmarcado.
+// Os automáticos que este objetivo liga: os de que ele precisa, menos o que você proibiu nele.
 // only: upar só as escolhidas não gasta cópias nem dados, então não liga a evolução.
-export const helpers = (kind, only) => NEEDS[kind].filter((key) => !(only?.length && key === 'evolve')).map((key) => [key, !skipped().includes(key)]);
-export function setHelper(key, on) { cfg.goalOff = [...skipped().filter((k) => k !== key), ...(on ? [] : [key])].join(','); }
+const helpers = (kind, only) => NEEDS[kind].filter((key) => cfg.goalHelps && !(only?.length && key === 'evolve') && !blocked(kind, key));
 
 export const itemTitle = (gameId) => { try { return globalThis.state.utils.getEquipment(gameId).metadata.name; } catch (_) { return '#' + gameId; } };
 const boostedSpot = () => { const id = contextOf('daily')?.boostedMap?.roomId; const room = openRooms().find((r) => r.id === id); return room ? [{ room }] : []; };
@@ -129,8 +128,9 @@ function build(goal) {
 export async function launch(kind, job, goal = { kind, once: true }) {
   if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
   const keep = Object.keys(auto).filter((key) => auto[key]);
-  const mine = helpers(kind, goal.only).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
+  const mine = helpers(kind, goal.only).filter((key) => !auto[key]);
   for (const key of mine) setAuto(key, true, 'O objetivo precisa dela.');
+  if (blockedText(kind)) log(job.name + ': enquanto roda, não vou ' + blockedText(kind) + '.');
   const say = (text) => { if (estado.task) estado.task.say = text; };
   const ok = await runTask(job.name, (epoch) => job.run(say, epoch), { goal, keep, left: job.left });
   for (const key of mine) if (auto[key]) setAuto(key, false, 'Estava desligada antes do objetivo.');

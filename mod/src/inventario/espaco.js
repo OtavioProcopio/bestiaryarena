@@ -7,6 +7,7 @@ import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto, autoStart, count, estado } from '../nucleo/estado.js';
 import { bestiary, creatureText, genesOf, hasFlag, player, rarityOf, updatePlayer } from '../nucleo/jogo.js';
+import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { exclusive } from '../nucleo/tarefas.js';
@@ -41,7 +42,8 @@ const turn = (x) => (x.score < USELESS ? 0 : 2) + (x.action === 'espremer' ? 1 :
 
 // Sobras, na ordem em que saem, já com o destino que rende mais.
 // A melhor de cada espécie, as de time, equipadas, trancadas, shiny, treinadas e com genes protegidos nunca entram.
-export function roomPlan() {
+// byHand: você pediu, então a lista do que não pode não vale.
+export function roomPlan(byHand = false) {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
   const plans = new Map();
   const main = new Set();
@@ -53,11 +55,11 @@ export function roomPlan() {
   }
   return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id))
     .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...worth(m, plans.get(m.gameId), mastered) }))
-    .filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== 'espremer')).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
+    .filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== 'espremer') && (byHand || can(x.action === 'espremer' ? 'squeeze' : 'sell'))).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
 }
 
 async function squeeze(id, mine) {
-  const found = roomPlan().find((x) => x.m.id === id && x.action === 'espremer');
+  const found = roomPlan(!!mine?.byHand).find((x) => x.m.id === id && x.action === 'espremer');
   if (!found) return false;
   const { m, why } = found;
   const reply = await api('inventory.monsterSqueezer', [id], mine);
@@ -71,7 +73,7 @@ async function squeeze(id, mine) {
 export async function makeRoom(target, mine, limit = 1000) {
   let out = 0;
   while (slotsFree() !== null && slotsFree() < target && out < limit) {
-    const [next] = roomPlan();
+    const [next] = roomPlan(!!mine?.byHand);
     if (!next) break;
     const done = next.action === 'espremer' ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101, 'abrir vaga, ' + next.why);
     if (!done) break;
@@ -90,7 +92,7 @@ const crowd = () => { const b = bestiary(); return b ? Math.max(0, b.have - Math
 const weak = () => roomPlan().filter((x) => x.action === 'vender' && x.score < USELESS && (genesOf(x.m) < cfg.sellBelow || (x.done && cfg.sellMastered)));
 export const weakNeeded = () => auto.sell && crowd() > 0 && roomLimit() > 0 && weak().length > 0;
 export async function weakTurn(mine) {
-  for (const { m, why } of weak().slice(0, Math.min(crowd(), roomLimit()))) await sellCreatures([m.id], 1, mine, 101, 'bestiário com mais de ' + cfg.sellAt + '% ocupado, ' + why);
+  for (const { m, why } of weak().slice(0, Math.min(crowd(), roomLimit()))) if (can('sell')) await sellCreatures([m.id], 1, mine, 101, 'bestiário com mais de ' + cfg.sellAt + '% ocupado, ' + why);
 }
 
 // Sobe de tier tudo o que já dá: consome as cópias e libera as vagas delas.
@@ -103,6 +105,6 @@ export async function ensureRoom(mine) {
   if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
   const free = slotsFree();
   if (free === null || free > 0) { warned = false; return; }
-  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (auto.sell && auto.evolve ? 'Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
+  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Vender ou consumir está proibido nesta função (Bot > O que não pode).' : auto.sell && auto.evolve ? 'Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
   warned = true;
 }

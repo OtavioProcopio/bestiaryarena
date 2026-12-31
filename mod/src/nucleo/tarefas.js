@@ -7,17 +7,19 @@ import { log } from './registro.js';
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export const checkEpoch = (mine) => { if (mine !== estado.epoch) throw new Halt('Parado.'); };
+// mine: o número da vez em que a ação começou. Nas que você manda clicando é { epoch, byHand: true }.
+export const checkEpoch = (mine) => { if ((mine?.epoch ?? mine) !== estado.epoch) throw new Halt('Parado.'); };
 
 // Ações curtas que você confirmou na janela não esperam o treino nem a procura de time: rodam junto.
 // Cada uma confere de novo as criaturas antes de pedir ao jogo, e os pedidos continuam um por vez.
-export async function runQuick(name, fn) {
+// auto: quem chama é um automático, então vale a lista do que não pode (regras.js).
+export async function runQuick(name, fn, { auto = false } = {}) {
   const mine = estado.epoch;
   while (estado.quick) { await sleep(200); if (mine !== estado.epoch) return false; } // uma por vez, na ordem dos cliques
   estado.quick = true;
   try {
     if (!player()) throw new Halt('Estado do jogo indisponível.');
-    await fn(mine);
+    await fn(auto ? mine : { epoch: mine, byHand: true });
     return true;
   } catch (error) {
     if (!(error instanceof Halt)) console.error('[BestiaryBot NG]', error);
@@ -40,7 +42,7 @@ export async function exclusive(mine, fn) {
 // já está no mapa e fica protegido, então o resto do inventário pode ser cuidado.
 export const herdFree = () => !estado.busy || run.phase !== 'idle';
 
-// extra: { goal, keep, left } quando é um objetivo (veja objetivos/objetivos.js).
+// extra: { mode } diz de qual função é a lista do que não pode; { goal, keep, left } quando é um objetivo (veja objetivos/objetivos.js).
 export async function runTask(name, fn, extra = {}) {
   if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
   estado.busy = true;

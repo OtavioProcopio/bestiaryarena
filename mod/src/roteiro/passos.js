@@ -48,7 +48,7 @@ export function nextSteps() {
     const up = plans.filter((x) => x.ready);
     const eaten = up.reduce((sum, x) => sum + x.need, 0);
     const used = new Set(up.flatMap((x) => x.copies.map((c) => c.id)));
-    const out = roomPlan().filter((x) => !used.has(x.m.id)).slice(0, Math.max(cfg.freeSlots - free - eaten, eaten ? 0 : 1));
+    const out = roomPlan(true).filter((x) => !used.has(x.m.id)).slice(0, Math.max(cfg.freeSlots - free - eaten, eaten ? 0 : 1));
     const opens = eaten + out.length;
     add(free ? 88 : 98, { id: 'vagas', icon: 'creature', title: free ? 'Só ' + free + ' vaga(s) no bestiário' : 'Bestiário cheio: o que cai se perde',
       why: opens ? 'Dá para abrir ' + opens + ' vaga(s)' + (eaten ? ', ' + eaten + ' delas consumindo cópias para subir de tier.' : ' com as sobras que menos fazem falta.') : 'Não há sobra segura para tirar. Suba tiers, ou venda à mão as criaturas que não quer.',

@@ -14,7 +14,7 @@ A linha de baixo mostra stamina, vagas no bestiário, pergaminhos, poções, gol
 
 ![Upar](tutorial/upar.jpg)
 
-A lista mostra quem ainda ganha XP. **Marque uma ou mais** para upar só elas até o nível máximo do tier: as vagas que sobram no time vão para outras que também ganham XP. Nesse modo ele não consome cópias nem dados, a não ser que você já tenha ligado a evolução em Automáticos.
+A lista mostra quem ainda ganha XP. **Marque uma ou mais** para upar só elas até o nível máximo do tier: as vagas que sobram no time vão para outras que também ganham XP. Nesse modo ele não gasta dados nem consome cópias. Se você já tinha ligado a evolução em Automáticos, ela continua consumindo cópias, a menos que você proíba.
 
 Sem marcar ninguém, é só clicar em **Começar**: o bot escolhe o mapa e o time, e troca quem chega ao máximo. Da segunda vez em diante, ele começa pelo último treino, sem calcular tudo de novo.
 
@@ -77,7 +77,15 @@ O bot acha um time para cada fase aberta que falta e luta. As que ele não conse
 
 ## 6. O que ele liga sozinho
 
-Toda tela de objetivo mostra o que será ligado: poção, venda, subir tier, pergaminhos e creche. Desmarque o que não quiser, e ele lembra. No fim, tudo volta ao que estava.
+Cada objetivo liga os automáticos de que precisa (poção, venda, subir tier, pergaminhos e creche) e, no fim, tudo volta ao que estava. Para ele não ligar nada, mude em **Configurações > Batalha**.
+
+### O que cada função não pode
+
+![O que não pode](tutorial/proibir.jpg)
+
+Em **Proibir**, na tela do objetivo, marque o que ele não deve fazer. A lista completa fica em **Bot > O que não pode**, com uma aba por função. **Batalha normal** vale quando nenhum objetivo está rodando.
+
+O que está marcado não acontece enquanto aquela função roda, nem com o automático ligado, e a mudança vale na hora. O que você mesmo manda clicando continua funcionando. De fábrica, **dados só rolam em Masterizar**, e Zerar mapas não consome cópias.
 
 Limites, chances mínimas e o botão **Recalcular os times do zero** ficam em **Mais opções**. Os times calculados ficam guardados, então você só precisa do botão se quiser uma procura nova:
 
@@ -95,7 +103,7 @@ A janela mostra o que está fazendo, o que falta e o que já gastou. O texto emb
 
 ![Automáticos](tutorial/automaticos.jpg)
 
-Servem para quando você joga por conta própria. O botão ao lado de cada um abre os ajustes dele.
+Servem para quando você joga por conta própria. O botão ao lado de cada um abre os ajustes dele. Se a função que está rodando proíbe algum, aparece em vermelho.
 
 ## 9. Roteiro
 

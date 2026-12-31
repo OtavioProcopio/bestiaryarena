@@ -5,6 +5,8 @@ import { openSettings } from './configuracoes.js';
 import { cfg } from '../nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES } from '../nucleo/constantes.js';
 import { auto } from '../nucleo/estado.js';
+import { ACTIONS, MODES, can, modeNow } from '../nucleo/regras.js';
+import { openRules } from './regras.js';
 
 export const AUTOS = [
   ['potion', 'stamina3', 'potion', () => 'Bebe quando a stamina fica abaixo de ' + cfg.potionBelow + ', até ' + cfg.potionLimit + ' por vez.'],
@@ -22,7 +24,7 @@ export function openAutos() {
     for (const [key, icon, section, why] of AUTOS) {
       const row = make('div', 'switch');
       const text = make('div');
-      text.append(make('b', '', AUTO_NAMES[key]), make('span', '', why()));
+      text.append(make('b', '', AUTO_NAMES[key]), make('span', '', why()), make('em', 'ban'));
       const toggle = make('button', 'toggle', null, () => { setAuto(key, !auto[key]); });
       toggle.dataset.auto = key;
       toggle.setAttribute('role', 'switch');
@@ -32,10 +34,14 @@ export function openAutos() {
       row.append(ico(icon), text, adjust, toggle);
       box.append(row);
     }
-    body.append(make('p', 'off', 'Os objetivos ligam sozinhos o que precisam. Aqui você liga por conta própria.'), box);
+    body.append(make('p', 'off', 'Os objetivos ligam sozinhos o que precisam. Aqui você liga por conta própria.'), box, button('btn', 'no', 'O que cada função não pode', () => openRules()));
   });
   showAutos();
 }
 export function showAutos() {
-  for (const node of windows.autos?.querySelectorAll('[data-auto]') ?? []) node.setAttribute('aria-checked', String(auto[node.dataset.auto]));
+  for (const node of windows.autos?.querySelectorAll('[data-auto]') ?? []) {
+    const key = node.dataset.auto;
+    node.setAttribute('aria-checked', String(auto[key]));
+    node.parentNode.querySelector('em').textContent = ACTIONS[key] && !can(key) ? 'Proibido agora por ' + MODES[modeNow()] + '.' : key === 'evolve' && !can('dice') ? 'Sem dados: proibido por ' + MODES[modeNow()] + '.' : '';
+  }
 }

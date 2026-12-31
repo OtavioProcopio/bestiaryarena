@@ -36,6 +36,7 @@ export const FIELDS = {
     ['shinyMax', 'Máximo de pergaminhos por ativação', 50, 1, 500]
   ],
   battle: [
+    ['goalHelps', 'Objetivos ligam sozinhos os automáticos de que precisam', 1, 0, 1],
     ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
     ['battleReserve', 'Reserva de stamina', 0, 0, 9999],
     ['battleChance', 'Melhor time: só lutar se vencer pelo menos (%)', 60, 0, 100]
@@ -63,8 +64,8 @@ export const FIELDS = {
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: 'velocidade', goalOff: '', upRoom: '', upOnly: '', masterRoom: '', farmWhat: 'criatura', farmCreature: 0, farmItem: 0, farmSealed: 0, farmCount: 1 };
+export const CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, goalHelps: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+export const defaults = { sellNever: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: 'velocidade', blocked: 'livre:dice,upar:dice,farmar:dice,zerar:dice,zerar:evolve', upRoom: '', upOnly: '', masterRoom: '', farmWhat: 'criatura', farmCreature: 0, farmItem: 0, farmSealed: 0, farmCount: 1 };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
 function loadConfig() {
@@ -72,6 +73,8 @@ function loadConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
     for (const key of Object.keys(defaults)) if (typeof saved[key] === typeof defaults[key]) cfg[key] = saved[key];
+    // Até a 0.25, o que você desmarcava valia para todos os objetivos e só deixava de ligar o automático.
+    if (typeof saved.blocked !== 'string' && saved.goalOff) cfg.blocked += saved.goalOff.split(',').filter(Boolean).flatMap((key) => ['upar', 'masterizar', 'farmar', 'zerar'].map((goal) => ',' + goal + ':' + key)).join('');
     for (const [key, , value, min, max] of Object.values(FIELDS).flat()) {
       if (!Number.isInteger(cfg[key]) || cfg[key] < min || cfg[key] > max) cfg[key] = value;
     }

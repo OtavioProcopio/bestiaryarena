@@ -7,6 +7,7 @@ import { WAIT_MS } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
 import { run } from '../nucleo/estado.js';
 import { contextOf, findStart, humanCheckVisible, readState, roomName, roomNow, sessionActive } from '../nucleo/jogo.js';
+import { blockedText } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { waitFor } from '../nucleo/tarefas.js';
 import { learnerWorth, pickedTeam } from '../treino/escolhido.js';
@@ -41,6 +42,7 @@ export async function startHere({ best, goal, mode }, status, mine) {
     if (chance < cfg.battleChance) throw new Halt('O melhor time vence só ' + chance + '% em ' + roomName(room.id) + ' e o mínimo é ' + cfg.battleChance + '%. Não gastei stamina.');
     log('Melhor time em ' + roomName(room.id) + ' (vence ' + chance + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good');
   } else if (!allies) throw new Halt('Coloque suas criaturas no mapa antes, ou escolha o melhor time.');
+  if (blockedText('livre')) log('Nesta batalha não vou ' + blockedText('livre') + '.');
   status('Preparando a batalha...', 100);
   await ensureStamina(cost ?? room.staminaCost ?? 0, mine);
   checkFree(room.id);

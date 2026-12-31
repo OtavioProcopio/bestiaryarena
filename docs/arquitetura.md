@@ -25,8 +25,9 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 2. As pastas de regras (`nucleo`, `historico`, `batalha`, `inventario`, `treino`) não importam janelas. Quando algo muda, elas avisam por `nucleo/avisos.js`, e `inicio.js` liga o aviso à janela.
 3. Nenhum módulo depende de outro em círculo.
 4. Pedido ao servidor do jogo só sai por `nucleo/servidor.js`, que espaça os pedidos, nunca repete e para na verificação humana.
-5. O que muda durante o uso e serve a mais de um módulo fica em `nucleo/estado.js`.
-6. Toda ação que consome ou vende confere as criaturas de novo logo antes do pedido.
+5. Todo pedido que gasta algo tem uma ação em `nucleo/regras.js`, que confere o que a função atual não pode fazer. Pedido sem ação só sai com clique. Há um teste para isso.
+6. O que muda durante o uso e serve a mais de um módulo fica em `nucleo/estado.js`.
+7. Toda ação que consome ou vende confere as criaturas de novo logo antes do pedido.
 
 ## Como adicionar uma função
 

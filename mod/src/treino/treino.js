@@ -12,6 +12,7 @@ import { cfg } from '../nucleo/config.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
 import { bestiary, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, exclusive } from '../nucleo/tarefas.js';
 import { lockedText } from './copias.js';
@@ -161,7 +162,7 @@ async function masterLoop(id, status, mine, where) {
     // Dados por último: treinando e caçando, muita cópia já cai na cor certa. Só rolo com o nível no máximo do tier
     // e quando as repetidas guardadas bastam para fechar as cópias que ele pede.
     estado.diceOver = false;
-    const noDice = plan.missing > 0 && !plan.expLeft && !diceFits(plan, diceLeft);
+    const noDice = !can('dice') || (plan.missing > 0 && !plan.expLeft && !diceFits(plan, diceLeft));
     if (spot && spot.noDice !== noDice) spot = null;
     estado.diceOver = noDice;
     if (plan.missing && !plan.expLeft && diceCloses(plan, diceLeft)) {

@@ -7,6 +7,7 @@ import { cfg } from '../nucleo/config.js';
 import { WAIT_MS } from '../nucleo/constantes.js';
 import { auto, autoStart, count, estado, run } from '../nucleo/estado.js';
 import { contextOf, findStart, readStamina, readState, roomNow, sessionActive } from '../nucleo/jogo.js';
+import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, sleep, waitFor } from '../nucleo/tarefas.js';
 
@@ -15,6 +16,7 @@ export function placeTeam(team, mode, floor = 0) {
   setupTeam(team, floor);
 }
 
+const drinks = () => auto.potion && can('potion');
 // wait: sem poção automática, espera a stamina voltar sozinha em vez de encerrar a tarefa.
 export async function ensureStamina(cost, mine, wait = false) {
   await ensureRoom(mine);
@@ -23,7 +25,7 @@ export async function ensureStamina(cost, mine, wait = false) {
     if (now === null) throw new Halt('Não consegui ler a stamina.');
     if (now >= cost + cfg.battleReserve) return;
     // Sem poção para beber (desligada, no limite ou acabou), quem pode esperar espera a stamina voltar.
-    if (wait && !(auto.potion && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
+    if (wait && !(drinks() && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
       if (!told) log('Stamina ' + now + ' de ' + (cost + cfg.battleReserve) + '. Espero voltar e continuo sozinho.', 'warn');
       told = true;
       estado.doing = 'esperando stamina (' + now + ' de ' + (cost + cfg.battleReserve) + ')';
@@ -31,7 +33,7 @@ export async function ensureStamina(cost, mine, wait = false) {
       checkEpoch(mine);
       continue;
     }
-    if (!auto.potion) throw new Halt('Stamina insuficiente (' + now + '). Com a Poção automática ligada, eu continuo.');
+    if (!drinks()) throw new Halt('Stamina insuficiente (' + now + '). ' + (auto.potion ? 'Beber poção está proibido nesta função (Bot > O que não pode).' : 'Com a Poção automática ligada, eu continuo.'));
     if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt('Stamina insuficiente e o limite de poções acabou.');
     await drinkPotion(mine);
     await sleep(500);
@@ -52,7 +54,7 @@ export async function sessionEnd(cost, mine) {
     checkEpoch(mine);
     const s = readState();
     if (run.phase === 'idle' && s && !sessionActive(s) && !s.fighting) break;
-    if (run.phase === 'watching' && auto.potion && s?.session === 'refilling') await ensureStamina(cost, mine);
+    if (run.phase === 'watching' && drinks() && s?.session === 'refilling') await ensureStamina(cost, mine);
   }
   await sleep(1500);
 }

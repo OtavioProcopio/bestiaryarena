@@ -16,6 +16,7 @@ import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openTeams, worker } from './melhor-time.js';
 import { openRanking } from './ranking.js';
+import { openRules } from './regras.js';
 import { openAwaken } from './despertar.js';
 import { openPlan, openShop } from './roteiro.js';
 import { openShiny } from './shiny.js';
@@ -66,6 +67,7 @@ const MENUS = {
   ],
   Bot: () => [
     ['Automáticos...', openAutos, undefined, 'autoplay'],
+    ['O que não pode...', () => openRules(), undefined, 'no'],
     ['Configurações...', () => openSettings(), undefined, 'upgrades'],
     ['Dados...', () => openData(), undefined, 'graph'],
     ['Status', showStatus, undefined, 'monster-list'],

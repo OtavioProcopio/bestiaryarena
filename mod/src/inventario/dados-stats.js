@@ -5,6 +5,7 @@ import { cfg } from '../nucleo/config.js';
 import { DICE_NAMES, GENE_NAMES, GENES, MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js';
 import { count, estado } from '../nucleo/estado.js';
 import { applyInventory, genesOf, inUseIds, player, rarityOf, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
+import { can, modeNow } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { planOf } from '../treino/maestria.js';
@@ -100,12 +101,14 @@ export function diceFits(plan, max) {
 // Vale rolar agora: além de caber, as repetidas guardadas já bastam para fechar o tier.
 export const diceCloses = (plan, max) => rollable(plan).length >= plan.missing && diceFits(plan, max);
 const tiersUpTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
-export const copyTiers = () => (cfg.diceCopies && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock('diceManipulator' + t)) : []);
+// A escolha de Masterizar serve de base para as contas; nas outras funções, também conta quem liberou os dados.
+const diceOn = () => !!cfg.diceCopies || (modeNow() !== 'masterizar' && can('dice'));
+export const copyTiers = () => (diceOn() && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock('diceManipulator' + t)) : []);
 
 // Repetidas que podem ser roladas: nunca a principal nem as protegidas, e nunca uma que já tem a raridade certa
 // para este tier ou para os próximos.
 export function rollable(plan) {
-  if (plan.tier >= 4 || !cfg.diceCopies) return [];
+  if (plan.tier >= 4 || !diceOn()) return [];
   const inUse = inUseIds(player());
   const free = player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && canRoll(x) && !x.equipId && !((x.tier ?? 0) > 0) &&
     genesOf(x) < cfg.protectGenes && genesOf(x) <= genesOf(plan.m) && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)));
@@ -120,19 +123,21 @@ export const bodiesMissing = (plan) => Math.max(0, plan.missing - (copyTiers().l
 // Rola as repetidas até terem a raridade que a principal pede agora. Devolve quantos dados gastou.
 // onRoll recebe cada dado, e onCopy cada cópia terminada: { m, from, to, used, how: 'pronta' | 'guardada' | 'faltou' }.
 export async function rollCopies(id, max, mine, { onRoll, onCopy } = {}) {
+  const free = () => mine?.byHand || can('dice'); // você pode proibir no meio
   let used = 0;
   let made = 0;
   try {
     for (;;) {
       const plan = planOf(id);
       const target = plan?.missing ? rollable(plan)[0] : null;
-      if (!target || !copyTiers().length || used >= max) return used;
+      if (!target || !copyTiers().length || used >= max || !free()) return used;
       const from = genesOf(target);
       if (!estado.busy) estado.doing = 'dados: ' + speciesName(target) + ' até ficar ' + RARITY_NAMES[plan.rarity];
-      const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => rollable(planOf(id)).some((x) => x.id === m.id) });
+      const r = await rollUntil(target.id, RARITY_FROM[plan.rarity], rarityTop(plan.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => free() && rollable(planOf(id)).some((x) => x.id === m.id) });
       used += r.used;
       const now = () => player().monsters.find((x) => x.id === target.id) ?? target;
       onCopy?.({ m: player().monsters.find((x) => x.id === target.id) ?? target, from, to: r.genes, used: r.used, how: r.kept ? 'guardada' : r.done ? 'pronta' : 'faltou' });
+      if (!free()) return used;
       // Saiu numa cor que ainda vai servir (ou melhor que a principal): guarda e segue com outra repetida.
       if (r.kept) { act('dado', speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '% (' + RARITY_NAMES[rarityOf(r.genes)] + ') com ' + r.used + ' dado(s). Guardei, porque serve para um tier mais alto.', { m: now() }); continue; }
       if (!r.done) { act('dado', speciesName(target) + ' foi de ' + from + '% para ' + r.genes + '%, ainda sem ficar ' + RARITY_NAMES[plan.rarity] + '. ' + r.why, { m: now(), level: 'warn' }); return used; }

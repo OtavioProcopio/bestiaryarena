@@ -7,6 +7,8 @@ import { openStart } from './iniciar.js';
 import { masterForm } from './maestria.js';
 import { mapPicker } from './mapa.js';
 import { CHOICES, FIELDS, cfg, saveConfig } from '../nucleo/config.js';
+import { blocked } from '../nucleo/regras.js';
+import { openRules, ruleChips } from './regras.js';
 import { startOrSwap } from './trocar.js';
 import { auto } from '../nucleo/estado.js';
 import { YES_NO } from '../nucleo/constantes.js';
@@ -14,7 +16,7 @@ import { Halt } from '../nucleo/erros.js';
 import { genesOf, inDaycareNow, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { runTask } from '../nucleo/tarefas.js';
-import { FARM, begin, farmChoices, farmText, helpers, setHelper } from '../objetivos/objetivos.js';
+import { FARM, begin, farmChoices, farmText } from '../objetivos/objetivos.js';
 import { trySealed } from '../objetivos/seladas.js';
 import { awakenList } from '../roteiro/despertar.js';
 import { groupOrder } from '../treino/grupo.js';
@@ -26,7 +28,6 @@ export const GOALS = [
   ['farmar', 'goldpile', 'Farmar', 'Criatura, item, gold ou poção'],
   ['zerar', 'map', 'Zerar mapas', 'Vencer as fases que faltam']
 ];
-const HELP = { potion: 'Beber poção', sell: 'Vender as fracas', evolve: 'Subir tier e consumir cópias', fuse: 'Juntar pergaminhos', care: 'Cuidar da creche' };
 const MORE = {
   upar: ['masterBattles', 'masterChance', 'supremeLeft'], masterizar: ['masterBattles', 'masterChance', 'copyChance', 'diceMax', 'diceCopyTier'],
   farmar: ['masterBattles', 'copyChance', 'supremeLeft'], zerar: ['clearBattles', 'clearChance', 'clearTries']
@@ -80,22 +81,19 @@ const FORMS = {
     }
     const last = lastRoom('grupo');
     const info = make('p');
-    let picked = () => {};
     const show = () => {
       cfg.upOnly = [...chosen].join(',');
       saveConfig();
       map.refresh();
       clear.hidden = !chosen.size;
-      picked(!!chosen.size);
       head.textContent = chosen.size ? chosen.size + ' escolhida(s)' : all.length + ' precisam de XP';
-      info.textContent = chosen.size ? 'Upo ' + (chosen.size > 1 ? 'as escolhidas' : 'a escolhida') + ' até o nível máximo do tier. As vagas que sobram vão para outras que também ganham XP.' + (cfg.upRoom ? ' Luto só neste mapa.' : '') + (auto.evolve ? ' A evolução automática está ligada por você e continua subindo tier e consumindo cópias.' : ' Não consumo cópias nem dados.')
+      info.textContent = chosen.size ? 'Upo ' + (chosen.size > 1 ? 'as escolhidas' : 'a escolhida') + ' até o nível máximo do tier. As vagas que sobram vão para outras que também ganham XP.' + (cfg.upRoom ? ' Luto só neste mapa.' : '') + (auto.evolve && !blocked('upar', 'evolve') ? ' A evolução automática está ligada por você e continua consumindo cópias.' : ' Não consumo cópias nem dados.')
         : 'Marque quem você quer upar, ou deixe sem marcar que eu escolho. ' + (cfg.upRoom ? 'Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem.' : 'Escolho o mapa e o time que mais rendem e troco quem chega ao máximo.' + (last ? ' Começo na hora pelo último treino, em ' + roomName(last) + '.' : ''));
     };
     const map = mapPicker('upRoom', () => [...chosen][0] ?? null, () => show(), () => chosen.size < 2);
     show();
     return {
       nodes: [info, map.row, map.test, map.result, box, clear],
-      onPick: (fn) => { picked = fn; fn(!!chosen.size); },
       goal: () => ({ kind: 'upar', where: cfg.upRoom, only: [...chosen] })
     };
   },
@@ -169,23 +167,13 @@ export function openGoal(kind, choice) {
     return log(name + ': ' + (error instanceof Halt ? error.message : 'não consegui ler a sua conta.'), 'warn');
   }
   const win = openPanel('goal', name, (body) => {
-    const chips = make('div', 'chips');
-    for (const [key, on] of helpers(kind)) {
-      const chip = make('label', 'chip');
-      const box = make('input');
-      Object.assign(box, { type: 'checkbox', checked: on, name: 'ligar-' + key });
-      box.addEventListener('change', () => { setHelper(key, box.checked); saveConfig(); });
-      chip.append(box, HELP[key]);
-      if (key === 'evolve' && form.onPick) form.onPick((some) => { chip.hidden = some; });
-      chips.append(chip);
-    }
     const more = make('details', 'more');
     const sum = make('summary', '', 'Mais opções');
     more.append(sum, ...(form.more ?? []), ...MORE[kind].map(field),
-      button('btn', 'refresh', 'Recalcular os times do zero', () => { forgetAll(); log('Esqueci os times e mapas calculados. O próximo Começar procura tudo de novo.', 'warn'); }), button('btn', 'upgrades', 'Todas as configurações', () => openSettings(SETTINGS[kind])));
+      button('btn', 'refresh', 'Recalcular os times do zero', () => { forgetAll(); log('Esqueci os times e mapas calculados. O próximo Começar procura tudo de novo.', 'warn'); }), button('btn', 'no', 'O que cada função não pode', () => openRules(kind)), button('btn', 'upgrades', 'Todas as configurações', () => openSettings(SETTINGS[kind])));
     const end = make('div', 'end stick');
     end.append(button('btn go wide', 'fight', 'Começar', () => { const goal = form.goal(); if (!goal) return; startOrSwap(name, () => { closeWindow('goal'); begin(goal); }); }));
-    body.append(...form.nodes, make('p', 'label', 'Ligo sozinho e volto ao normal no fim'), chips, more, end);
+    body.append(...form.nodes, ruleChips(kind, kind === 'masterizar' ? ['dice'] : []), more, end);
   });
   win.reopen = (id) => openGoal(kind, id);
 }

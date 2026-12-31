@@ -26,8 +26,8 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
       await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
       await page.goto('https://jogo.exemplo/');
       await page.evaluate(fakeGame, opts);
-      // Os objetivos ligam automáticos sozinhos. Aqui só ligam nos testes que tratam disso (goalOff: '').
-      await page.evaluate((c) => localStorage.setItem('bestiarybot-ng', JSON.stringify(c)), { goalOff: 'potion,sell,evolve,fuse,care', ...cfg });
+      // Os objetivos ligam automáticos sozinhos. Aqui só ligam nos testes que tratam disso (goalHelps: 1).
+      await page.evaluate((c) => localStorage.setItem('bestiarybot-ng', JSON.stringify(c)), { goalHelps: 0, ...cfg });
       // Mesma forma de execução usada pelo SuperMod Loader: new Function + with(context).
       const load = () => page.evaluate((src) => { new Function('context', 'with (context) {\n' + src + '\n}\nreturn context.exports;')({ exports: {} }); }, source);
       await load();

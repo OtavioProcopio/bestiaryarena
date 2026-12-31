@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.25.0
+// @version      0.26.0
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.25.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.26.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -85,7 +85,7 @@ function ligar() {
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.25.0";
+      VERSION = "0.26.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -162,8 +162,8 @@ function ligar() {
       })).map((v) => ({ ...v, awaken: isAwaken(v.tier) }));
       const file = room.file ?? room.terrain;
       if (!villains.length) throw new Halt("Este mapa está sem inimigos agora. Abra de novo quando houver um rei.");
-      const { hitboxes, blocked } = file.data;
-      const taken = /* @__PURE__ */ new Set([...blocked || [], ...villains.map((v) => v.tileIndex)]);
+      const { hitboxes, blocked: blocked2 } = file.data;
+      const taken = /* @__PURE__ */ new Set([...blocked2 || [], ...villains.map((v) => v.tileIndex)]);
       return {
         roomId,
         floor,
@@ -434,6 +434,7 @@ function ligar() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY)) || {};
       for (const key of Object.keys(defaults)) if (typeof saved[key] === typeof defaults[key]) cfg2[key] = saved[key];
+      if (typeof saved.blocked !== "string" && saved.goalOff) cfg2.blocked += saved.goalOff.split(",").filter(Boolean).flatMap((key) => ["upar", "masterizar", "farmar", "zerar"].map((goal) => "," + goal + ":" + key)).join("");
       for (const [key, , value, min, max] of Object.values(FIELDS).flat()) {
         if (!Number.isInteger(cfg2[key]) || cfg2[key] < min || cfg2[key] > max) cfg2[key] = value;
       }
@@ -478,6 +479,7 @@ function ligar() {
           ["shinyMax", "Máximo de pergaminhos por ativação", 50, 1, 500]
         ],
         battle: [
+          ["goalHelps", "Objetivos ligam sozinhos os automáticos de que precisam", 1, 0, 1],
           ["battleMax", "Máximo de batalhas (autoplay)", 20, 1, 1e3],
           ["battleReserve", "Reserva de stamina", 0, 0, 9999],
           ["battleChance", "Melhor time: só lutar se vencer pelo menos (%)", 60, 0, 100]
@@ -504,9 +506,9 @@ function ligar() {
           ["teamSeconds", "Segundos procurando o melhor time", PHONE ? 90 : 40, 1, 600]
         ]
       };
-      CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
-      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", goalOff: "", upRoom: "", upOnly: "", masterRoom: "", farmWhat: "criatura", farmCreature: 0, farmItem: 0, farmSealed: 0, farmCount: 1 };
-      for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
+      CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, diceCopies: YES_NO, goalHelps: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES };
+      defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", blocked: "livre:dice,upar:dice,farmar:dice,zerar:dice,zerar:evolve", upRoom: "", upOnly: "", masterRoom: "", farmWhat: "criatura", farmCreature: 0, farmItem: 0, farmSealed: 0, farmCount: 1 };
+      for (const list2 of Object.values(FIELDS)) for (const [key, , value] of list2) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
         try {
@@ -547,7 +549,7 @@ function ligar() {
   });
 
   // mod/src/nucleo/tarefas.js
-  async function runQuick(name, fn) {
+  async function runQuick(name, fn, { auto: auto2 = false } = {}) {
     const mine = estado.epoch;
     while (estado.quick) {
       await sleep(200);
@@ -556,7 +558,7 @@ function ligar() {
     estado.quick = true;
     try {
       if (!player()) throw new Halt("Estado do jogo indisponível.");
-      await fn(mine);
+      await fn(auto2 ? mine : { epoch: mine, byHand: true });
       return true;
     } catch (error) {
       if (!(error instanceof Halt)) console.error("[BestiaryBot NG]", error);
@@ -626,7 +628,7 @@ function ligar() {
       init_registro();
       sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       checkEpoch = (mine) => {
-        if (mine !== estado.epoch) throw new Halt("Parado.");
+        if ((mine?.epoch ?? mine) !== estado.epoch) throw new Halt("Parado.");
       };
       herdFree = () => !estado.busy || run.phase !== "idle";
       pause = () => new Promise((resolve) => {
@@ -650,7 +652,7 @@ function ligar() {
   }
   function power() {
     const { monsters, equips } = player();
-    const top = (list) => list.filter(Number.isFinite).sort((a, b) => b - a).slice(0, 15).reduce((a, b) => a + b, 0);
+    const top = (list2) => list2.filter(Number.isFinite).sort((a, b) => b - a).slice(0, 15).reduce((a, b) => a + b, 0);
     return top(monsters.map((m) => globalThis.state.utils.expToCurrentLevel(m.exp))) + 3 * top((equips || []).map((e) => e.tier || 0));
   }
   function forgetMaps() {
@@ -693,7 +695,7 @@ function ligar() {
   }
   function savedTeams(roomId, p) {
     const inDaycare = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
-    const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+    const byId = (list2, id) => list2.find((x) => String(x.id) === String(id));
     return (loadTeams()[roomId] || []).map((setup) => setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) : null, tile: b.tileIndex }))).filter((team) => team.length && team.every((x) => x.m && x.e !== void 0 && !inDaycare.has(String(x.m.id))));
   }
   async function bestSaved(roomId, mine) {
@@ -722,7 +724,7 @@ function ligar() {
     const students = learners ? creatures.filter((m) => learners.has(m.id)) : [];
     const items = [null, ...new Map(p.equips.map((e) => [e.gameId + "|" + e.tier + "|" + e.stat, e])).values()];
     if (!creatures.length || !place2.tiles.length) throw new Halt("Não há criaturas ou casas livres para calcular.");
-    const any = (list) => list[Math.floor(Math.random() * list.length)];
+    const any = (list2) => list2[Math.floor(Math.random() * list2.length)];
     const legal = (t) => t.length > 0 && (!must || t.some((x) => x.m === must)) && t.length <= place2.maxTeam && new Set(t.map((x) => x.m)).size === t.length && new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
     const anyone = () => any(students.length && Math.random() < 0.7 ? students : creatures);
     const fresh = () => ({ m: anyone(), e: any(items), tile: any(place2.tiles) });
@@ -749,9 +751,9 @@ function ligar() {
     const seeds = Array.from({ length: RACE_SEEDS }, randomSeed);
     let fights = 0;
     let sliceEnd = 0;
-    async function score(team, list) {
+    async function score(team, list2) {
       const all = [];
-      for (const seed of list) {
+      for (const seed of list2) {
         if (performance.now() > sliceEnd) {
           await pause();
           checkEpoch(mine);
@@ -781,7 +783,7 @@ function ligar() {
       if (points <= bar) return;
       best = [...best.filter((x) => x.group !== group(team)), { team, points, group: group(team) }].sort((a, b) => b.points - a.points).slice(0, KEEP);
     }
-    const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+    const byId = (list2, id) => list2.find((x) => String(x.id) === String(id));
     const onBoard = roomNow()?.id === roomId ? (contextOf("board").boardConfig || []).filter((b) => b.type === "player").map((b) => ({ monsterId: b.databaseId, equipId: b.equipId, tileIndex: b.tileIndex })) : [];
     for (const setup of [onBoard, p.boardConfigs?.[roomId + "-0"] || [], ...loadTeams()[roomId] || [], ...starts]) {
       const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
@@ -1060,6 +1062,47 @@ function ligar() {
     }
   });
 
+  // mod/src/nucleo/regras.js
+  function setBlocked(mode, action, on) {
+    if (mode === "masterizar" && action === "dice") cfg.diceCopies = Number(!on);
+    else cfg.blocked = [...list().filter((x) => x !== mode + ":" + action), ...on ? [mode + ":" + action] : []].join(",");
+  }
+  function guard(procedure, json, byHand) {
+    if (byHand || FREE.test(procedure)) return;
+    if (!SPENDS[procedure]) throw new Halt("Isto só pode ser feito quando você clica. Não gastei nada.");
+    const action = SPENDS[procedure](json);
+    if (action && !can(action)) throw new Halt(MODES[modeNow()] + " está proibido de " + ACTIONS[action] + ". Não gastei nada. A lista fica em Bot > O que não pode.");
+  }
+  var MODES, ACTIONS, modeNow, list, blocked, can, blockedText, SPENDS, FREE;
+  var init_regras = __esm({
+    "mod/src/nucleo/regras.js"() {
+      init_config();
+      init_erros();
+      init_estado();
+      MODES = { livre: "Batalha normal", upar: "Upar", masterizar: "Masterizar", farmar: "Farmar", zerar: "Zerar mapas" };
+      ACTIONS = { dice: "usar dados", evolve: "consumir cópias", sell: "vender criaturas", squeeze: "espremer amarelas", potion: "beber poção", open: "abrir pergaminhos", fuse: "juntar pergaminhos", care: "mexer na creche" };
+      modeNow = () => estado.busy && (estado.task?.mode ?? estado.task?.goal?.kind) || "livre";
+      list = () => cfg.blocked.split(",").filter(Boolean);
+      blocked = (mode, action) => mode === "masterizar" && action === "dice" ? !cfg.diceCopies : list().includes(mode + ":" + action);
+      can = (action) => !blocked(modeNow(), action);
+      blockedText = (mode) => Object.keys(ACTIONS).filter((action) => blocked(mode, action)).map((action) => ACTIONS[action]).join(", ");
+      SPENDS = {
+        "inventory.diceManipulator": () => "dice",
+        "inventory.upgradeMonsterTier": (x) => modeNow() === "masterizar" && x.upgradingMonsterId === estado.farming ? null : "evolve",
+        "game.sellMonster": () => "sell",
+        "inventory.monsterSqueezer": () => "squeeze",
+        "inventory.staminaPotion": () => "potion",
+        "inventory.summonScroll": () => "open",
+        "inventory.useGenie": () => "fuse",
+        "inventory.fuseSummonScrolls": () => "fuse",
+        "inventory.levelUpAtDaycare": () => "care",
+        "inventory.removeFromDaycare": () => "care",
+        "inventory.addToDaycare": () => "care"
+      };
+      FREE = /^(quest\.|account\.redeemPlayerLevelReward$)/;
+    }
+  });
+
   // mod/src/nucleo/servidor.js
   async function pedir(procedure, json, mine, vazio) {
     while (Date.now() < estado.nextCallAt) {
@@ -1097,11 +1140,11 @@ function ligar() {
     const { p, touched } = account;
     const used = /* @__PURE__ */ new Set();
     if (free) {
-      for (const list of Object.values(p.boardConfigs || {})) for (const b of list || []) used.add(b?.monsterId).add(b?.equipId);
+      for (const list2 of Object.values(p.boardConfigs || {})) for (const b of list2 || []) used.add(b?.monsterId).add(b?.equipId);
       for (const d of p.daycareSlots || []) used.add(d?.monsterId);
       for (const m of p.monsters) used.add(m.equipId);
     }
-    const differs = (list, there, test) => list.some((id) => {
+    const differs = (list2, there, test) => list2.some((id) => {
       if (touched.has(id)) return false;
       const now = there.find((x) => x.id === id);
       return !now || used.has(id) || !test(now);
@@ -1109,6 +1152,7 @@ function ligar() {
     return differs(monsters, p.monsters, (now) => equal(now, player().monsters.find((m) => m.id === now.id) || {})) || differs(equips, p.equips, () => true);
   }
   async function api(procedure, json, mine, { vazio = false } = {}) {
+    guard(procedure, json, !!mine?.byHand);
     const target2 = DESTROYS[procedure]?.(json);
     if (target2) {
       const old = !account || Date.now() - account.at > FRESH_MS;
@@ -1130,6 +1174,7 @@ function ligar() {
       init_constantes();
       init_estado();
       init_jogo();
+      init_regras();
       init_tarefas();
       FRESH_MS = 12e4;
       same = (keys) => (a, b) => keys.every((k) => (a[k] || 0) === (b[k] || 0));
@@ -1426,7 +1471,7 @@ function ligar() {
     const main = /* @__PURE__ */ new Map();
     const rank = (m) => (m.tier ?? 0) * 1e10 + (complete(m) ? 1e9 : 0) + m.exp + genesOf(m);
     for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
-    const plans = (list) => list.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
+    const plans = (list2) => list2.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
     return [...plans([...main.values()]), ...shinies ? plans(p.monsters.filter((m) => m.shiny && main.get(m.gameId) !== m)) : []];
   }
   function copiesToTop(plan2) {
@@ -1550,7 +1595,7 @@ function ligar() {
     return !!roll && plan2.missing / roll.chance <= Math.min(max, roll.have);
   }
   function rollable(plan2) {
-    if (plan2.tier >= 4 || !cfg.diceCopies) return [];
+    if (plan2.tier >= 4 || !diceOn()) return [];
     const inUse = inUseIds(player());
     const free = player().monsters.filter((x) => x.gameId === plan2.m.gameId && x.id !== plan2.m.id && canRoll(x) && !x.equipId && !((x.tier ?? 0) > 0) && genesOf(x) < cfg.protectGenes && genesOf(x) <= genesOf(plan2.m) && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)));
     const kept = /* @__PURE__ */ new Set();
@@ -1558,19 +1603,21 @@ function ligar() {
     return free.filter((x) => !kept.has(x.id)).sort((a, b) => genesOf(b) - genesOf(a));
   }
   async function rollCopies(id, max, mine, { onRoll, onCopy } = {}) {
+    const free = () => mine?.byHand || can("dice");
     let used = 0;
     let made = 0;
     try {
       for (; ; ) {
         const plan2 = planOf(id);
         const target2 = plan2?.missing ? rollable(plan2)[0] : null;
-        if (!target2 || !copyTiers().length || used >= max) return used;
+        if (!target2 || !copyTiers().length || used >= max || !free()) return used;
         const from = genesOf(target2);
         if (!estado.busy) estado.doing = "dados: " + speciesName(target2) + " até ficar " + RARITY_NAMES[plan2.rarity];
-        const r = await rollUntil(target2.id, RARITY_FROM[plan2.rarity], rarityTop(plan2.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => rollable(planOf(id)).some((x) => x.id === m.id) });
+        const r = await rollUntil(target2.id, RARITY_FROM[plan2.rarity], rarityTop(plan2.rarity), copyTiers(), max - used, mine, { onRoll, quiet: true, allowed: (m) => free() && rollable(planOf(id)).some((x) => x.id === m.id) });
         used += r.used;
         const now = () => player().monsters.find((x) => x.id === target2.id) ?? target2;
         onCopy?.({ m: player().monsters.find((x) => x.id === target2.id) ?? target2, from, to: r.genes, used: r.used, how: r.kept ? "guardada" : r.done ? "pronta" : "faltou" });
+        if (!free()) return used;
         if (r.kept) {
           act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[rarityOf(r.genes)] + ") com " + r.used + " dado(s). Guardei, porque serve para um tier mais alto.", { m: now() });
           continue;
@@ -1586,7 +1633,7 @@ function ligar() {
       if (used) log("Dados: " + used + " usado(s), " + made + " cópia(s) pronta(s).");
     }
   }
-  var rollCache, dicePower, range, canRoll, diceCloses, tiersUpTo, copyTiers, rarityTop, bodiesMissing;
+  var rollCache, dicePower, range, canRoll, diceCloses, tiersUpTo, diceOn, copyTiers, rarityTop, bodiesMissing;
   var init_dados_stats = __esm({
     "mod/src/inventario/dados-stats.js"() {
       init_erros();
@@ -1595,6 +1642,7 @@ function ligar() {
       init_constantes();
       init_estado();
       init_jogo();
+      init_regras();
       init_registro();
       init_servidor();
       init_maestria();
@@ -1604,7 +1652,8 @@ function ligar() {
       canRoll = (m) => m && !m.shiny && !m.locked && !((m.tier ?? 0) > 4) && !m.awaken && genesOf(m) !== null && genesOf(m) < 100;
       diceCloses = (plan2, max) => rollable(plan2).length >= plan2.missing && diceFits(plan2, max);
       tiersUpTo = (n) => Array.from({ length: n }, (_, i) => i + 1);
-      copyTiers = () => cfg.diceCopies && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock("diceManipulator" + t)) : [];
+      diceOn = () => !!cfg.diceCopies || modeNow() !== "masterizar" && can("dice");
+      copyTiers = () => diceOn() && !estado.diceOver ? tiersUpTo(cfg.diceCopyTier).filter((t) => stock("diceManipulator" + t)) : [];
       rarityTop = (rarity) => Math.min(rarity === 5 ? 100 : RARITY_FROM[rarity] + 9, cfg.protectGenes - 1);
       bodiesMissing = (plan2) => Math.max(0, plan2.missing - (copyTiers().length ? rollable(plan2).length : 0));
     }
@@ -1612,12 +1661,16 @@ function ligar() {
 
   // mod/src/inventario/evolucao.js
   function evolveNext() {
+    if (!can("evolve")) return null;
     const plans = masteryList({ shinies: true }).filter((x) => x.tier < 4 && !x.expLeft);
     return plans.find((x) => x.ready) || // Masterizando uma, os dados são dela: quem cuida deles é o próprio treino.
-    !estado.farming && plans.find((x) => diceCloses(x, diceLeftAuto()) && !(Date.now() < evolveWait.get(x.m.id))) || null;
+    !estado.farming && can("dice") && plans.find((x) => diceCloses(x, diceLeftAuto()) && !(Date.now() < evolveWait.get(x.m.id))) || null;
   }
   async function evolveOne({ m }, mine) {
-    if (planOf(m.id)?.missing) await rollCopies(m.id, diceLeftAuto(), mine);
+    if (planOf(m.id)?.missing) {
+      log("Evolução automática: usando dados nas repetidas de " + speciesName(m) + ". Para proibir: Bot > O que não pode.");
+      await rollCopies(m.id, diceLeftAuto(), mine);
+    }
     checkEpoch(mine);
     const plan2 = planOf(m.id);
     if (plan2?.ready) await upgradeTier(m.id, plan2.copies.map((x) => x.id), mine);
@@ -1629,6 +1682,9 @@ function ligar() {
       init_dados_stats();
       init_config();
       init_estado();
+      init_jogo();
+      init_regras();
+      init_registro();
       init_tarefas();
       init_maestria();
       evolveWait = /* @__PURE__ */ new Map();
@@ -1644,9 +1700,9 @@ function ligar() {
     const best = /* @__PURE__ */ new Set();
     const bySpecies = /* @__PURE__ */ new Map();
     for (const m of p.monsters) if (genesOf(m) !== null) bySpecies.set(m.gameId, [...bySpecies.get(m.gameId) || [], m]);
-    for (const list of bySpecies.values()) {
-      list.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
-      list.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
+    for (const list2 of bySpecies.values()) {
+      list2.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
+      list2.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
     }
     const never = splitNames(cfg.sellNever);
     return p.monsters.filter((m) => {
@@ -1740,7 +1796,7 @@ function ligar() {
     }
     return { score: 5 + genesOf(m) / 100, why: "não serve de cópia para nenhum tier" };
   }
-  function roomPlan() {
+  function roomPlan(byHand = false) {
     const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
     const plans = /* @__PURE__ */ new Map();
     const main = /* @__PURE__ */ new Set();
@@ -1749,10 +1805,10 @@ function ligar() {
       if (!plans.has(x.m.gameId) || x.m.id === estado.farming) plans.set(x.m.gameId, x);
       if (x.tier < 4) mastered.delete(x.m.gameId);
     }
-    return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id)).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== "espremer")).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
+    return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id)).map((m) => ({ m, action: canSqueeze(m) ? "espremer" : "vender", ...worth(m, plans.get(m.gameId), mastered) })).filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== "espremer") && (byHand || can(x.action === "espremer" ? "squeeze" : "sell"))).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
   }
   async function squeeze(id, mine) {
-    const found = roomPlan().find((x) => x.m.id === id && x.action === "espremer");
+    const found = roomPlan(!!mine?.byHand).find((x) => x.m.id === id && x.action === "espremer");
     if (!found) return false;
     const { m, why } = found;
     const reply = await api("inventory.monsterSqueezer", [id], mine);
@@ -1764,7 +1820,7 @@ function ligar() {
   async function makeRoom(target2, mine, limit = 1e3) {
     let out = 0;
     while (slotsFree() !== null && slotsFree() < target2 && out < limit) {
-      const [next] = roomPlan();
+      const [next] = roomPlan(!!mine?.byHand);
       if (!next) break;
       const done = next.action === "espremer" ? await squeeze(next.m.id, mine) : await sellCreatures([next.m.id], 1, mine, 101, "abrir vaga, " + next.why);
       if (!done) break;
@@ -1774,7 +1830,7 @@ function ligar() {
     return out;
   }
   async function weakTurn(mine) {
-    for (const { m, why } of weak().slice(0, Math.min(crowd(), roomLimit()))) await sellCreatures([m.id], 1, mine, 101, "bestiário com mais de " + cfg.sellAt + "% ocupado, " + why);
+    for (const { m, why } of weak().slice(0, Math.min(crowd(), roomLimit()))) if (can("sell")) await sellCreatures([m.id], 1, mine, 101, "bestiário com mais de " + cfg.sellAt + "% ocupado, " + why);
   }
   async function ensureRoom(mine) {
     if (auto.evolve) await consumeReady(mine);
@@ -1784,7 +1840,7 @@ function ligar() {
       warned = false;
       return;
     }
-    if (!warned) log("Bestiário cheio: o que cair agora se perde. " + (auto.sell && auto.evolve ? "Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro." : "Ligue a Evolução e a Venda automáticas."), "warn");
+    if (!warned) log("Bestiário cheio: o que cair agora se perde. " + (!can("sell") || !can("evolve") ? "Vender ou consumir está proibido nesta função (Bot > O que não pode)." : auto.sell && auto.evolve ? "Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Veja o roteiro." : "Ligue a Evolução e a Venda automáticas."), "warn");
     warned = true;
   }
   var SQUEEZE, KEEP_FROM, canSqueeze, slotsFree, USELESS, turn, roomLimit, roomNeeded, roomTurn, crowd, weak, weakNeeded, consumeReady, warned;
@@ -1798,6 +1854,7 @@ function ligar() {
       init_erros();
       init_estado();
       init_jogo();
+      init_regras();
       init_registro();
       init_servidor();
       init_tarefas();
@@ -1838,7 +1895,7 @@ function ligar() {
       const now = readStamina();
       if (now === null) throw new Halt("Não consegui ler a stamina.");
       if (now >= cost + cfg.battleReserve) return;
-      if (wait && !(auto.potion && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
+      if (wait && !(drinks() && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
         if (!told) log("Stamina " + now + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
         told = true;
         estado.doing = "esperando stamina (" + now + " de " + (cost + cfg.battleReserve) + ")";
@@ -1846,7 +1903,7 @@ function ligar() {
         checkEpoch(mine);
         continue;
       }
-      if (!auto.potion) throw new Halt("Stamina insuficiente (" + now + "). Com a Poção automática ligada, eu continuo.");
+      if (!drinks()) throw new Halt("Stamina insuficiente (" + now + "). " + (auto.potion ? "Beber poção está proibido nesta função (Bot > O que não pode)." : "Com a Poção automática ligada, eu continuo."));
       if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt("Stamina insuficiente e o limite de poções acabou.");
       await drinkPotion(mine);
       await sleep(500);
@@ -1863,10 +1920,11 @@ function ligar() {
       checkEpoch(mine);
       const s = readState();
       if (run.phase === "idle" && s && !sessionActive(s) && !s.fighting) break;
-      if (run.phase === "watching" && auto.potion && s?.session === "refilling") await ensureStamina(cost, mine);
+      if (run.phase === "watching" && drinks() && s?.session === "refilling") await ensureStamina(cost, mine);
     }
     await sleep(1500);
   }
+  var drinks;
   var init_preparo = __esm({
     "mod/src/batalha/preparo.js"() {
       init_erros();
@@ -1877,8 +1935,10 @@ function ligar() {
       init_constantes();
       init_estado();
       init_jogo();
+      init_regras();
       init_registro();
       init_tarefas();
+      drinks = () => auto.potion && can("potion");
     }
   });
 
@@ -2239,10 +2299,10 @@ function ligar() {
       const bodies = plan2 ? Math.max(0, copiesToTop(plan2) - (dice ? rollable(plan2).length : 0)) : 15;
       const [best] = bodies ? dropSpots(x.gameId, dice ? null : 2) : [];
       const spot = best?.open ? best : null;
-      const blocked = !!bodies && !spot && !(plan2 && (plan2.ready || plan2.expLeft || copyCost(plan2).spare >= plan2.missing));
+      const blocked2 = !!bodies && !spot && !(plan2 && (plan2.ready || plan2.expLeft || copyCost(plan2).spare >= plan2.missing));
       const xp = Math.max(0, expAtLevel(50) - (plan2?.m.exp ?? 0));
       const cost = (spot ? bodies / spot.perStamina : bodies * 60) + xp / XP_PER_STAMINA;
-      return { ...x, plan: plan2, bodies, cost: Math.round(cost), spot, blocked, value: x.power ** 2 / (BASE_COST + cost) * (plan2 && complete(plan2.m) ? 1.2 : 1) };
+      return { ...x, plan: plan2, bodies, cost: Math.round(cost), spot, blocked: blocked2, value: x.power ** 2 / (BASE_COST + cost) * (plan2 && complete(plan2.m) ? 1.2 : 1) };
     }).sort((a, b) => Number(a.blocked) - Number(b.blocked) || b.value - a.value);
   }
   var XP_PER_STAMINA, BASE_COST, TEAM, whereText;
@@ -2332,15 +2392,15 @@ function ligar() {
     }
     return searchGroup(order, status, mine, before, pick.room, true);
   }
-  async function searchGroup(list, status, mine, before, only, last3) {
-    if (!list.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
-    const ids = new Set(list.map((x) => x.m.id));
-    const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
+  async function searchGroup(list2, status, mine, before, only, last3) {
+    if (!list2.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
+    const ids = new Set(list2.map((x) => x.m.id));
+    const ready = new Set(list2.filter((x) => x.need && !x.missing).map((x) => x.m.id));
     const stats = roomStats();
     const rooms = openRooms().filter((r) => !only || r.id === only.id).map((room) => {
       const seen2 = seenIn(room.id, stats);
       const xp = xpOf(room.id);
-      return { room, xp, seen: !!seen2?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
+      return { room, xp, seen: !!seen2?.wins, top: xp * Math.min(room.maxTeamSize || 4, list2.length) / room.staminaCost };
     }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
     for (const [i, x] of rooms.entries()) {
@@ -2357,7 +2417,7 @@ function ligar() {
         if (count2 && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count: count2, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
       }
     }
-    if (!best && last3) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only ? "em " + roomName(only.id) + " " : "") + "levando " + (list.length > 4 ? "criaturas que precisam de XP" : list.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Mais opções.");
+    if (!best && last3) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only ? "em " + roomName(only.id) + " " : "") + "levando " + (list2.length > 4 ? "criaturas que precisam de XP" : list2.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Mais opções.");
     return best;
   }
   function tellChanges(before, ids) {
@@ -2507,7 +2567,7 @@ function ligar() {
     if (!herdFree()) return null;
     const p = player();
     const inUse = inUseIds(p);
-    for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) inUse.add(String(x.monsterId));
+    for (const list2 of Object.values(loadTeams())) for (const team of list2) for (const x of team) inUse.add(String(x.monsterId));
     for (const id of [...lastTrained(), ...estado.chosen, estado.farming]) inUse.add(String(id));
     return learnersNow().find((x) => !inUse.has(String(x.m.id)))?.m ?? null;
   }
@@ -2593,7 +2653,7 @@ function ligar() {
       }
     }
   }
-  async function summon(tier, label, mine) {
+  async function summon(tier, label2, mine) {
     if (bestiary()?.full) throw new Halt("Bestiário cheio. Libere espaço antes de usar pergaminhos.");
     const reply = await api("inventory.summonScroll", { rarity: tier }, mine);
     const monster = reply.summonedMonster;
@@ -2604,7 +2664,7 @@ function ligar() {
     });
     count.scrolls++;
     if (!monster) throw new Halt("Resposta inesperada do pergaminho. Recarregue o jogo.");
-    act("pergaminho", label + " virou " + creatureText(monster) + ".", { m: monster, level: monster.shiny ? "good" : "" });
+    act("pergaminho", label2 + " virou " + creatureText(monster) + ".", { m: monster, level: monster.shiny ? "good" : "" });
     return monster;
   }
   async function useScrolls(mine) {
@@ -2861,20 +2921,20 @@ function ligar() {
   function readyRewards() {
     const p = player();
     const q = quests();
-    const list = [];
+    const list2 = [];
     const levels = playerLevel() - p.lastLevelReward;
-    if (levels > 0) list.push({ name: "Recompensa de nível" + (levels > 1 ? " (" + levels + ")" : ""), icon: "yes", run: level });
-    if (q.seashell && q.seashell.readyAt <= Date.now()) list.push({ name: "Concha diária (sequência de " + q.seashell.streak + ")", icon: "yes", run: seashell });
-    if (q.tutorial?.ready && q.tutorial.step > 7) list.push({ name: "Quest principal concluída", icon: "quest", run: (mine) => story("tutorial", mine) });
-    if (q.cards?.ready) list.push({ name: "Quest de cartas concluída", icon: "quest", run: (mine) => story("cards", mine) });
-    if (q.xmas?.pass && q.xmas.tokensBank > 0) list.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
+    if (levels > 0) list2.push({ name: "Recompensa de nível" + (levels > 1 ? " (" + levels + ")" : ""), icon: "yes", run: level });
+    if (q.seashell && q.seashell.readyAt <= Date.now()) list2.push({ name: "Concha diária (sequência de " + q.seashell.streak + ")", icon: "yes", run: seashell });
+    if (q.tutorial?.ready && q.tutorial.step > 7) list2.push({ name: "Quest principal concluída", icon: "quest", run: (mine) => story("tutorial", mine) });
+    if (q.cards?.ready) list2.push({ name: "Quest de cartas concluída", icon: "quest", run: (mine) => story("cards", mine) });
+    if (q.xmas?.pass && q.xmas.tokensBank > 0) list2.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
     if (q.xmas) {
-      for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list.push({ name: "Natal: " + name, icon: "quest", run: (mine) => xmasQuest(call, flag2, mine) });
+      for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list2.push({ name: "Natal: " + name, icon: "quest", run: (mine) => xmasQuest(call, flag2, mine) });
     }
     const task = taskState();
-    if (task?.done) list.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
-    if (task?.canStart) list.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
-    return list.filter((r) => !(Date.now() < refused.get(r.name)));
+    if (task?.done) list2.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
+    if (task?.canStart) list2.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
+    return list2.filter((r) => !(Date.now() < refused.get(r.name)));
   }
   async function claimAll(mine) {
     for (let i = 0; i < 30; i++) {
@@ -2929,20 +2989,21 @@ function ligar() {
       }
     }
     auto[key] = on;
+    if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + " " : "") + "Mas " + MODES[modeNow()] + " não pode " + ACTIONS[key] + ": espera a função mudar. A lista fica em Bot > O que não pode.";
     log(AUTO_NAMES[key] + (on ? " LIGADA." : " desligada.") + (reason ? " " + reason : ""), on ? "good" : "warn");
     notify("mudou");
   }
   async function autoTask(key, fn) {
     const mine = estado.epoch;
-    if (!await runQuick(AUTO_NAMES[key], fn) && mine === estado.epoch) setAuto(key, false);
+    if (!await runQuick(AUTO_NAMES[key], fn, { auto: true }) && mine === estado.epoch) setAuto(key, false);
   }
   function runAutos(s) {
     if (estado.quick || !s || !player() || Date.now() < estado.nextCallAt) return;
-    if (auto.potion && !estado.busy && s.mode !== "sandbox" && s.session !== "refilling" && s.stamina !== null && s.stamina < Math.max(cfg.potionBelow, s.cost || 0)) {
+    if (auto.potion && can("potion") && !estado.busy && s.mode !== "sandbox" && s.session !== "refilling" && s.stamina !== null && s.stamina < Math.max(cfg.potionBelow, s.cost || 0)) {
       if (count.potion - autoStart.potion >= cfg.potionLimit) return setAuto("potion", false, "Limite de poções atingido.");
       return autoTask("potion", drinkPotion);
     }
-    if (auto.fuse && planFusions().length) return autoTask("fuse", fuseScrolls);
+    if (auto.fuse && can("fuse") && planFusions().length) return autoTask("fuse", fuseScrolls);
     if (auto.quest && Date.now() >= questCheckAt) {
       questCheckAt = Date.now() + 5e3;
       if (readyRewards().length) return autoTask("quest", claimAll);
@@ -2958,7 +3019,7 @@ function ligar() {
       }
       if (next) return autoTask("evolve", (mine) => evolveOne(next, mine));
     }
-    if (auto.open) {
+    if (auto.open && can("open")) {
       const tier = [5, 4, 3, 2, 1].find((t) => t >= cfg.openTier && stock("summonScroll" + t));
       if (tier && count.scrolls - autoStart.open >= cfg.openMax) return setAuto("open", false, "Limite de pergaminhos atingido.");
       const room = bestiary();
@@ -2986,7 +3047,7 @@ function ligar() {
     notify("mudou");
   }
   async function runCare() {
-    if (!auto.care || tending || Date.now() < careCheckAt || !player()) return;
+    if (!auto.care || !can("care") || tending || Date.now() < careCheckAt || !player()) return;
     careCheckAt = Date.now() + 5e3;
     const mine = estado.epoch;
     tending = true;
@@ -3018,6 +3079,7 @@ function ligar() {
       init_constantes();
       init_estado();
       init_jogo();
+      init_regras();
       init_registro();
       init_tarefas();
       init_recompensas();
@@ -3061,8 +3123,8 @@ function ligar() {
       for (const b of bar.children) b.setAttribute("aria-selected", String(b.dataset.key === key));
       onPick(key);
     };
-    for (const [key, icon, label] of options) {
-      const b = button("", icon, label, () => pick(key));
+    for (const [key, icon, label2] of options) {
+      const b = button("", icon, label2, () => pick(key));
       b.dataset.key = key;
       bar.append(b);
     }
@@ -3148,6 +3210,9 @@ function ligar() {
     build2(body);
     win.appendChild(body);
     beside(win);
+    new ResizeObserver(() => {
+      if (win.isConnected && win.offsetTop + win.offsetHeight > innerHeight) place(win, win.offsetLeft, win.offsetTop);
+    }).observe(win);
     return win;
   }
   function beside(win) {
@@ -3161,9 +3226,9 @@ function ligar() {
     openPanel("confirm", title2, (body) => {
       body.append(make("p", "", text));
       if (lines.length) {
-        const list = make("div", "list");
-        list.append(...lines.map((line) => line instanceof Node ? line : make("div", "", line)));
-        body.append(list);
+        const list2 = make("div", "list");
+        list2.append(...lines.map((line) => line instanceof Node ? line : make("div", "", line)));
+        body.append(list2);
       }
       const end = make("div", "end");
       end.append(
@@ -3224,7 +3289,7 @@ function ligar() {
   .btn.wide { flex: 1; justify-content: center; height: 32px; font-size: 13px; } .big:active, .btn:active:not(:disabled) { box-shadow: inset 0 1px 3px #0007; }
   .run { min-height: 112px; } .run .hero b { display: block; font-size: 14px; font-weight: bold; } .run .hero .ico { width: 28px; height: 28px; } .run p { margin: 0 0 4px; line-height: 1.4; } .run .hero p { margin: 0; } .run .left { font-weight: bold; } .run .sum { margin: 6px 0; }
   .stick { position: sticky; bottom: -8px; margin: 0 -8px -8px; padding: 8px; background: #ece9e4; border-top: 1px solid #c5c1b8; }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; } .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 12px; cursor: pointer; } .chip:has(input:checked) { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .chip input { margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; } .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 12px; cursor: pointer; } .chip:has(input:checked) { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .chip input { margin: 0; } .chips.no .chip:has(input:checked), .switch.ban:has(input:checked) { background: linear-gradient(#fdeceb, #f3c9c5); border-color: #a5342a; } .switch.ban { cursor: pointer; } .switch.ban input { width: 16px; height: 16px; margin: 0; } .switch em.ban { display: block; color: #a5342a; }
   .more { margin-bottom: 4px; border-top: 1px solid #c5c1b8; } .more summary { padding: 6px 0; color: #44527a; cursor: pointer; font-weight: bold; } .more .row span { flex: 1; } .more .btn { margin: 2px 4px 6px 0; }
   .nears { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; } .nears .near { flex-direction: column; gap: 3px; padding: 5px 2px; background: #f7f6f3; border: 1px solid #98a0b5; border-radius: 4px; text-align: center; } .nears .near.on { background: linear-gradient(#e4f5de, #c3e6b8); border-color: #2c7a1c; } .nears .face { width: 32px; height: 32px; }
   .pickable { cursor: pointer; } .pickable:hover { background: #dfe5f2; } .pickable:has(input:checked) { background: #dff2d8; } .pickable input { flex: none; margin: 0; } .step .acts { flex: none; display: flex; flex-direction: column; gap: 4px; } .step .acts .btn { justify-content: center; }
@@ -3515,24 +3580,24 @@ function ligar() {
     worker = null;
     unlock();
   }
-  function showTeams(list, r) {
-    list.append(make("div", "head", r.nome + (r.soPrimeiroAndar ? " (só o 1º andar)" : "")));
-    if (r.motivo) return list.append(make("div", "off", "Sem cálculo: " + r.motivo));
+  function showTeams(list2, r) {
+    list2.append(make("div", "head", r.nome + (r.soPrimeiroAndar ? " (só o 1º andar)" : "")));
+    if (r.motivo) return list2.append(make("div", "off", "Sem cálculo: " + r.motivo));
     r.times.forEach((team, i) => {
       const wins = Math.round(team.vitoria * 100);
-      list.append(make(
+      list2.append(make(
         "div",
         wins === 100 ? "on" : "off",
         (r.times.length > 1 ? i + 1 + "º: " : "") + "vence em " + wins + "% das simulações, rank " + team.rank + " de " + r.maxRank + (team.ticks ? ", " + team.ticks + " ticks" : "") + (team.ganham === void 0 ? "" : ", " + team.ganham + " ganham XP")
       ));
-      team.criaturas.forEach((c, j) => list.append(make("div", "unit", j + 1 + ". " + describe(c) + (team.casas ? ", casa " + team.casas[j] : ""))));
-      if (team.presas) list.append(make("div", "off", "Corredor: " + team.presas + " criatura(s) não alcançam o inimigo. O cálculo está otimista."));
-      list.append(make("div", "test"));
+      team.criaturas.forEach((c, j) => list2.append(make("div", "unit", j + 1 + ". " + describe(c) + (team.casas ? ", casa " + team.casas[j] : ""))));
+      if (team.presas) list2.append(make("div", "off", "Corredor: " + team.presas + " criatura(s) não alcançam o inimigo. O cálculo está otimista."));
+      list2.append(make("div", "test"));
     });
-    if (r.ignorados) list.append(make("div", "off", "Confiança baixa: inimigos com habilidade ou item fora do cálculo."));
-    if (r.times.length > 1 && r.foraDoCalculo.length) list.append(make("div", "off", "Suas criaturas fora do cálculo: " + r.foraDoCalculo.join(", ") + "."));
+    if (r.ignorados) list2.append(make("div", "off", "Confiança baixa: inimigos com habilidade ou item fora do cálculo."));
+    if (r.times.length > 1 && r.foraDoCalculo.length) list2.append(make("div", "off", "Suas criaturas fora do cálculo: " + r.foraDoCalculo.join(", ") + "."));
   }
-  function calculate(mapName, goal, list, status) {
+  function calculate(mapName, goal, list2, status) {
     if (goal === "xp") {
       log("A estimativa não conta XP. Uso o time que vence mais rápido.", "warn");
       goal = "velocidade";
@@ -3541,7 +3606,7 @@ function ligar() {
     if (!deck) return log("Não consegui ler suas criaturas e equipamentos.", "bad");
     suggested = null;
     stopOptimizer();
-    list.replaceChildren();
+    list2.replaceChildren();
     status.textContent = "Calculando...";
     root.querySelectorAll(".calc").forEach((b) => {
       b.disabled = true;
@@ -3575,13 +3640,13 @@ function ligar() {
         if (data2.times[0].vitoria === 1) won++;
       }
       if (mapName && data2.times?.every((t) => t.casas)) suggested = { map: mapName, teams: data2.times };
-      if (mapName || data2.times) showTeams(list, data2);
+      if (mapName || data2.times) showTeams(list2, data2);
       status.textContent = "Calculando... " + data2.feito + " de " + data2.total;
     };
     worker.postMessage({ deck, mapa: mapName, criterio: goal });
     notify("mudou");
   }
-  async function searchCurrent(goal, list, status) {
+  async function searchCurrent(goal, list2, status) {
     const s = readState();
     const room = roomNow();
     if (!s?.map || !room) {
@@ -3596,12 +3661,12 @@ function ligar() {
       engine();
     } catch (error) {
       log("Motor de batalha do jogo indisponível. Usando a estimativa.", "warn");
-      calculate(s.map, goal, list, status);
+      calculate(s.map, goal, list2, status);
       return false;
     }
     stopOptimizer();
     suggested = null;
-    list.replaceChildren();
+    list2.replaceChildren();
     root.querySelectorAll(".calc").forEach((b) => {
       b.disabled = true;
     });
@@ -3616,7 +3681,7 @@ function ligar() {
       }, mine, { learners });
       if (learners) for (const t of r.teams) t.ganham = t.criaturas.filter((c) => learners.has(c.id)).length;
       suggested = { map: s.map, teams: r.teams };
-      showTeams(list, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === "multi" });
+      showTeams(list2, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === "multi" });
       status.textContent = "Pronto: " + r.fights + " batalhas no motor do jogo.";
       log("Melhor time, " + s.map + ": vence " + Math.round(r.teams[0].vitoria * 100) + "%.", r.teams[0].vitoria > 0 ? "good" : "warn");
     });
@@ -3644,10 +3709,10 @@ function ligar() {
     log("Time colocado no mapa: " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
     return true;
   }
-  async function trySandbox(list, status) {
+  async function trySandbox(list2, status) {
     if (!suggested) return log("Calcule o mapa atual antes de testar.", "warn");
     const { map, teams } = suggested;
-    const lines = list.querySelectorAll(".test");
+    const lines = list2.querySelectorAll(".test");
     lines.forEach((l) => {
       l.textContent = "";
     });
@@ -3671,28 +3736,28 @@ function ligar() {
     openPanel("team", "Melhor time", (body) => {
       const row2 = make("label", "row", "Objetivo");
       const goal = make("select");
-      for (const [value, label] of GOALS) {
-        const o = make("option", "", label);
+      for (const [value, label2] of GOALS) {
+        const o = make("option", "", label2);
         o.value = value;
         goal.append(o);
       }
       row2.append(goal);
       if (typeof initialGoal === "string") goal.value = initialGoal;
       const status = make("p", "", "Usa suas criaturas e todos os seus itens, até os já equipados.");
-      const list = make("div", "list teams");
-      Object.assign(ui, { list, status });
+      const list2 = make("div", "list teams");
+      Object.assign(ui, { list: list2, status });
       const end = make("div", "end");
-      const tryIt = make("button", "btn calc try", "Testar no sandbox", () => trySandbox(list, status));
+      const tryIt = make("button", "btn calc try", "Testar no sandbox", () => trySandbox(list2, status));
       tryIt.disabled = true;
       const use = make("button", "btn calc try", "Usar o 1º", () => useTeam(suggested.teams[0], "manual"));
       use.disabled = true;
       end.append(
         use,
         tryIt,
-        make("button", "btn calc", "Todos os mapas", () => calculate(null, goal.value, list, status)),
-        make("button", "btn calc", "Mapa atual", () => searchCurrent(goal.value, list, status))
+        make("button", "btn calc", "Todos os mapas", () => calculate(null, goal.value, list2, status)),
+        make("button", "btn calc", "Mapa atual", () => searchCurrent(goal.value, list2, status))
       );
-      body.append(row2, status, list, make("p", "off", "Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição."), end);
+      body.append(row2, status, list2, make("p", "off", "Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição."), end);
     }, stopOptimizer);
     return ui;
   }
@@ -3815,7 +3880,7 @@ function ligar() {
       if (!estado.busy) estado.doing = "itens: testando em " + roomName(roomId);
       const place2 = sim.arena(roomId);
       const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
-      const test = async (list) => {
+      const test = async (list2) => {
         let wins = 0;
         let points = 0;
         for (const seed of seeds) {
@@ -3824,7 +3889,7 @@ function ligar() {
             checkEpoch(mine);
             sliceEnd = performance.now() + 12;
           }
-          const f = sim.fight(place2, list, seed);
+          const f = sim.fight(place2, list2, seed);
           wins += f.won ? 1 : 0;
           points += f.won ? 1 + 0.3 * (1 - f.ticks / place2.maxTicks) : 0.3 * (1 - f.foesLeft);
         }
@@ -3875,11 +3940,11 @@ function ligar() {
       dust: Math.max(0, (prev.dust || 0) + Number(reply.dustDiff)),
       equips: [...prev.equips.filter((x) => !gone.includes(x.id)), next],
       // Como o jogo faz: os times salvos perdem o item que não existe mais.
-      boardConfigs: Object.fromEntries(Object.entries(prev.boardConfigs || {}).map(([k, list]) => [k, Array.isArray(list) ? list.map((x) => gone.includes(x?.equipId) ? { ...x, equipId: void 0 } : x) : list]))
+      boardConfigs: Object.fromEntries(Object.entries(prev.boardConfigs || {}).map(([k, list2]) => [k, Array.isArray(list2) ? list2.map((x) => gone.includes(x?.equipId) ? { ...x, equipId: void 0 } : x) : list2]))
     }));
     try {
       const teams = loadTeams();
-      for (const list of Object.values(teams)) for (const team of list) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
+      for (const list2 of Object.values(teams)) for (const team of list2) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
       localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
     } catch (_) {
     }
@@ -3897,7 +3962,7 @@ function ligar() {
     const p = player();
     const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
     for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
-    for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
+    for (const list2 of Object.values(loadTeams())) for (const team of list2) for (const x of team) if (x.equipId) used.add(String(x.equipId));
     for (const id of savedItems()) used.add(id);
     const free = p.equips.filter((e) => !used.has(String(e.id)));
     return free.filter((e) => {
@@ -4042,21 +4107,21 @@ function ligar() {
       estado.diceOver = false;
     }
   }
-  function nextInLine(skipped2) {
-    const list = masteryList({ shinies: true }).filter((x) => !skipped2.has(x.m.id));
-    return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped2.has(x.plan.m.id))?.plan ?? list[0];
+  function nextInLine(skipped) {
+    const list2 = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
+    return list2.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list2[0];
   }
   async function masterLoop(id, status, mine, where) {
     estado.farming = id;
     if (id !== null && planOf(id)?.expLeft) await takeOut(id, mine);
-    const skipped2 = /* @__PURE__ */ new Set();
+    const skipped = /* @__PURE__ */ new Set();
     let diceLeft = cfg.diceMax;
     let battles = 0;
     let failed = 0;
     let spot = null;
     for (; ; ) {
       checkEpoch(mine);
-      const plan2 = id === null ? nextInLine(skipped2) : planOf(id);
+      const plan2 = id === null ? nextInLine(skipped) : planOf(id);
       if (!plan2) throw new Halt(id === null ? "Nenhuma outra criatura tem como avançar agora." : "Criatura não encontrada.");
       const name = speciesName(plan2.m);
       estado.farming = plan2.m.id;
@@ -4070,7 +4135,7 @@ function ligar() {
         continue;
       }
       estado.diceOver = false;
-      const noDice = plan2.missing > 0 && !plan2.expLeft && !diceFits(plan2, diceLeft);
+      const noDice = !can("dice") || plan2.missing > 0 && !plan2.expLeft && !diceFits(plan2, diceLeft);
       if (spot && spot.noDice !== noDice) spot = null;
       estado.diceOver = noDice;
       if (plan2.missing && !plan2.expLeft && diceCloses(plan2, diceLeft)) {
@@ -4088,7 +4153,7 @@ function ligar() {
           spot = { ...await pickTraining(plan2, status, mine, where), id: plan2.m.id, noDice };
         } catch (error) {
           if (id !== null || !(error instanceof Stuck)) throw error;
-          skipped2.add(plan2.m.id);
+          skipped.add(plan2.m.id);
           log("Pulei " + name + ": " + error.message, "warn");
           continue;
         }
@@ -4125,6 +4190,7 @@ function ligar() {
       init_constantes();
       init_estado();
       init_jogo();
+      init_regras();
       init_registro();
       init_tarefas();
       init_copias();
@@ -4181,11 +4247,11 @@ function ligar() {
   });
 
   // mod/src/objetivos/estamina.js
-  function potionsIn(list) {
+  function potionsIn(list2) {
     let amount = 0;
     let points = 0;
     let spent2 = 0;
-    for (const b of list) {
+    for (const b of list2) {
       spent2 += b.c || 0;
       for (const [key, tier, n] of b.i || []) if (key === "stamina") {
         amount += n;
@@ -4398,9 +4464,6 @@ function ligar() {
   });
 
   // mod/src/objetivos/objetivos.js
-  function setHelper(key, on) {
-    cfg.goalOff = [...skipped().filter((k) => k !== key), ...on ? [] : [key]].join(",");
-  }
   function farmText({ what, id, amount }) {
     if (what === "pocoes") return potionText();
     if (what === "selada") return sealedText({ id, amount });
@@ -4472,17 +4535,17 @@ function ligar() {
       return {
         name: "Upar " + (names.length > 3 ? names.length + " escolhidas" : names.join(", ")),
         left: () => {
-          const list = mine().map((m) => planOf(m.id)).filter((x) => x?.expLeft).sort((a, b) => a.expLeft - b.expLeft);
-          const now = list.reduce((sum, x) => sum + x.expLeft, 0);
-          return { text: list.length ? list.slice(0, 3).map((x) => speciesName(x.m) + " nv " + x.level + " de " + x.cap + ", falta " + shortExp(x.expLeft)).join(". ") : "Todas no nível máximo do tier", part: total ? Math.min(1, Math.max(0, 1 - now / total)) : 1 };
+          const list2 = mine().map((m) => planOf(m.id)).filter((x) => x?.expLeft).sort((a, b) => a.expLeft - b.expLeft);
+          const now = list2.reduce((sum, x) => sum + x.expLeft, 0);
+          return { text: list2.length ? list2.slice(0, 3).map((x) => speciesName(x.m) + " nv " + x.level + " de " + x.cap + ", falta " + shortExp(x.expLeft)).join(". ") : "Todas no nível máximo do tier", part: total ? Math.min(1, Math.max(0, 1 - now / total)) : 1 };
         },
         run: (status, epoch) => trainGroup(status, epoch, void 0, { only, room: roomFor(goal.where) })
       };
     }
     if (goal.kind === "upar") {
       return { name: "Upar criaturas", left: () => {
-        const list = learnersNow();
-        return { text: list.length ? list.length + " criaturas ainda ganham XP. Mais perto: " + speciesName(list[0].m) + ", falta " + shortExp(list[0].expLeft) : "Todas no nível máximo do tier" };
+        const list2 = learnersNow();
+        return { text: list2.length ? list2.length + " criaturas ainda ganham XP. Mais perto: " + speciesName(list2[0].m) + ", falta " + shortExp(list2[0].expLeft) : "Todas no nível máximo do tier" };
       }, run: (status, mine) => {
         const room = roomFor(goal.where);
         return room ? trainPicked(room, status, mine) : trainGroup(status, mine);
@@ -4506,8 +4569,9 @@ function ligar() {
       return false;
     }
     const keep2 = Object.keys(auto).filter((key) => auto[key]);
-    const mine = helpers(kind, goal.only).filter(([key, on]) => on && !auto[key]).map(([key]) => key);
+    const mine = helpers(kind, goal.only).filter((key) => !auto[key]);
     for (const key of mine) setAuto(key, true, "O objetivo precisa dela.");
+    if (blockedText(kind)) log(job.name + ": enquanto roda, não vou " + blockedText(kind) + ".");
     const say = (text) => {
       if (estado.task) estado.task.say = text;
     };
@@ -4542,14 +4606,14 @@ function ligar() {
   }
   function spent(task) {
     const end = task.ended?.at ?? Infinity;
-    const list = data.batalhas.filter((b) => b.t >= task.began && b.t <= end);
-    const sum = (key) => list.reduce((n, b) => n + (b[key] || 0), 0);
+    const list2 = data.batalhas.filter((b) => b.t >= task.began && b.t <= end);
+    const sum = (key) => list2.reduce((n, b) => n + (b[key] || 0), 0);
     const now = task.ended?.count ?? count;
     const diff = (key) => now[key] - task.count[key];
-    const fell = potionsIn(list);
-    return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
+    const fell = potionsIn(list2);
+    return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list2.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list2.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
   }
-  var NEEDS, skipped, helpers, itemTitle, boostedSpot, FARM, keepOnStop;
+  var NEEDS, helpers, itemTitle, boostedSpot, FARM, keepOnStop;
   var init_objetivos = __esm({
     "mod/src/objetivos/objetivos.js"() {
       init_automaticos();
@@ -4563,6 +4627,7 @@ function ligar() {
       init_estado();
       init_formato();
       init_jogo();
+      init_regras();
       init_registro();
       init_tarefas();
       init_caca();
@@ -4579,8 +4644,7 @@ function ligar() {
         farmar: ["potion", "sell", "evolve", "fuse", "care"],
         zerar: ["potion", "sell", "fuse", "care"]
       };
-      skipped = () => cfg.goalOff.split(",").filter(Boolean);
-      helpers = (kind, only) => NEEDS[kind].filter((key) => !(only?.length && key === "evolve")).map((key) => [key, !skipped().includes(key)]);
+      helpers = (kind, only) => NEEDS[kind].filter((key) => cfg.goalHelps && !(only?.length && key === "evolve") && !blocked(kind, key));
       itemTitle = (gameId) => {
         try {
           return globalThis.state.utils.getEquipment(gameId).metadata.name;
@@ -4719,7 +4783,7 @@ function ligar() {
         section.append(row2);
         toggles.push({ key: autoKey, box, was: auto[autoKey] });
       }
-      for (const [field2, label, fallback, min, max] of FIELDS[key]) {
+      for (const [field2, label2, fallback, min, max] of FIELDS[key]) {
         const row2 = make("label", "row");
         const choices = CHOICES[field2];
         const input = make(choices ? "select" : "input");
@@ -4732,7 +4796,7 @@ function ligar() {
         input.name = field2;
         input.value = cfg[field2];
         input.title = "De " + min + " a " + max + ". Padrão: " + fallback + ".";
-        row2.append(make("span", "", label), input);
+        row2.append(make("span", "", label2), input);
         section.append(row2);
         inputs.push({ name: field2, input, min, max, fallback, key });
       }
@@ -4798,12 +4862,89 @@ function ligar() {
         ["sell", "goldpile", "Venda", "Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e guarda as cópias úteis.", ["sellNever", "Nunca vender"], "sell"],
         ["battle", "autoplay", "Batalha", null],
         ["clear", "map", "Zerar fases", null],
-        ["master", "star-tier-4", "Masterizar", "A evolução automática sobe o tier de quem já está no nível máximo e usa dados nas repetidas, mesmo com batalha rodando. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.", null, "evolve"],
+        ["master", "star-tier-4", "Masterizar", "A evolução automática sobe o tier de quem já está no nível máximo, mesmo com batalha rodando. Só usa dados nas funções em que você liberar, em Bot > O que não pode. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.", null, "evolve"],
         ["dice", "mini-dicemanipulator", "Dados", "Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal."],
         ["care", "daycare", "Creche", "Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.", null, "care"],
         ["shiny", "shiny-star", "Caça a shiny", "Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro."],
         ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."]
       ];
+    }
+  });
+
+  // mod/src/janelas/regras.js
+  function checkbox(mode, action) {
+    const box = make("input");
+    Object.assign(box, { type: "checkbox", checked: blocked(mode, action), name: "nao-" + action });
+    box.addEventListener("change", () => {
+      setBlocked(mode, action, box.checked);
+      saveConfig();
+      log(MODES[mode] + (box.checked ? " agora não pode " : " agora pode ") + ACTIONS[action] + ".");
+    });
+    return box;
+  }
+  function ruleChips(mode, skip = []) {
+    const box = make("div");
+    const chips = make("div", "chips no");
+    for (const action of Object.keys(ACTIONS)) {
+      if (skip.includes(action)) continue;
+      const chip = make("label", "chip");
+      chip.title = label(mode, action);
+      chip.append(checkbox(mode, action), SHORT2[action]);
+      chips.append(chip);
+    }
+    box.append(make("p", "label", "Proibir em " + MODES[mode]), chips);
+    return box;
+  }
+  function openRules(first = modeNow()) {
+    openPanel("rules", "O que não pode", (body) => {
+      const area = make("div", "switches");
+      const note = make("p", "off");
+      let mode = first;
+      const { bar, pick } = tabs(Object.entries(MODES).map(([key, name]) => [key, ICONS2[key], name]), (key) => {
+        mode = key;
+        note.textContent = key === "livre" ? "Vale quando nenhum objetivo está rodando: batalha que você começou ou só os automáticos." : key === "masterizar" ? "Os dados aqui são o mesmo que Com dados e Sem dados na tela de Masterizar." : "Vale enquanto " + MODES[key] + " está rodando.";
+        area.replaceChildren(...Object.keys(ACTIONS).map((action) => {
+          const row2 = make("label", "switch ban");
+          const text = make("div");
+          text.append(make("b", "", label(key, action)), make("span", "", LOOK[action][1]));
+          row2.append(ico(LOOK[action][0]), text, checkbox(key, action));
+          return row2;
+        }));
+      });
+      bar.classList.add("wrap");
+      const end = make("div", "end");
+      end.append(button("btn", "refresh", "Voltar ao padrão", () => {
+        cfg.blocked = defaults.blocked;
+        cfg.diceCopies = defaults.diceCopies;
+        saveConfig();
+        log("Listas do que não pode: de volta ao padrão.");
+        pick(mode);
+      }));
+      body.append(make("p", "", "O que estiver marcado o bot não faz enquanto aquela função roda, nem com o automático ligado. O que você mesmo manda, clicando, continua funcionando."), bar, note, area, end);
+      pick(first);
+    });
+    return windows.rules;
+  }
+  var ICONS2, LOOK, SHORT2, label;
+  var init_regras2 = __esm({
+    "mod/src/janelas/regras.js"() {
+      init_base();
+      init_config();
+      init_regras();
+      init_registro();
+      ICONS2 = { livre: "fight", upar: "creature", masterizar: "star-tier-4", farmar: "goldpile", zerar: "map" };
+      LOOK = {
+        dice: ["mini-dicemanipulator", "Os dados que rolam as repetidas até a cor que falta."],
+        evolve: ["up", "Subir de tier come as repetidas."],
+        sell: ["goldpile", "As fracas, para abrir vaga."],
+        squeeze: ["dust", "As amarelas sem uso viram poeira."],
+        potion: ["stamina3", "Sem poção, espera a stamina voltar ou para."],
+        open: ["summonscroll5", "Pergaminhos viram criaturas."],
+        fuse: ["summonscroll3", "Os iguais viram um melhor."],
+        care: ["daycare", "Confirmar níveis, pôr e tirar criaturas."]
+      };
+      SHORT2 = { dice: "Dados", evolve: "Consumir cópias", sell: "Vender", squeeze: "Espremer", potion: "Poção", open: "Abrir pergaminhos", fuse: "Juntar pergaminhos", care: "Creche" };
+      label = (mode, action) => "Não " + (mode === "masterizar" && action === "evolve" ? "consumir cópias para subir outras" : ACTIONS[action]);
     }
   });
 
@@ -4814,7 +4955,7 @@ function ligar() {
       for (const [key, icon, section, why] of AUTOS) {
         const row2 = make("div", "switch");
         const text = make("div");
-        text.append(make("b", "", AUTO_NAMES[key]), make("span", "", why()));
+        text.append(make("b", "", AUTO_NAMES[key]), make("span", "", why()), make("em", "ban"));
         const toggle = make("button", "toggle", null, () => {
           setAuto(key, !auto[key]);
         });
@@ -4826,12 +4967,16 @@ function ligar() {
         row2.append(ico(icon), text, adjust, toggle);
         box.append(row2);
       }
-      body.append(make("p", "off", "Os objetivos ligam sozinhos o que precisam. Aqui você liga por conta própria."), box);
+      body.append(make("p", "off", "Os objetivos ligam sozinhos o que precisam. Aqui você liga por conta própria."), box, button("btn", "no", "O que cada função não pode", () => openRules()));
     });
     showAutos();
   }
   function showAutos() {
-    for (const node of windows.autos?.querySelectorAll("[data-auto]") ?? []) node.setAttribute("aria-checked", String(auto[node.dataset.auto]));
+    for (const node of windows.autos?.querySelectorAll("[data-auto]") ?? []) {
+      const key = node.dataset.auto;
+      node.setAttribute("aria-checked", String(auto[key]));
+      node.parentNode.querySelector("em").textContent = ACTIONS[key] && !can(key) ? "Proibido agora por " + MODES[modeNow()] + "." : key === "evolve" && !can("dice") ? "Sem dados: proibido por " + MODES[modeNow()] + "." : "";
+    }
   }
   var AUTOS;
   var init_automaticos2 = __esm({
@@ -4842,6 +4987,8 @@ function ligar() {
       init_config();
       init_constantes();
       init_estado();
+      init_regras();
+      init_regras2();
       AUTOS = [
         ["potion", "stamina3", "potion", () => "Bebe quando a stamina fica abaixo de " + cfg.potionBelow + ", até " + cfg.potionLimit + " por vez."],
         ["sell", "goldpile", "sell", () => "Vende as novas com genes abaixo de " + cfg.sellBelow + "% e mantém " + cfg.freeSlots + " vagas livres."],
@@ -4883,6 +5030,7 @@ function ligar() {
       if (chance < cfg.battleChance) throw new Halt("O melhor time vence só " + chance + "% em " + roomName(room.id) + " e o mínimo é " + cfg.battleChance + "%. Não gastei stamina.");
       log("Melhor time em " + roomName(room.id) + " (vence " + chance + "%): " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
     } else if (!allies) throw new Halt("Coloque suas criaturas no mapa antes, ou escolha o melhor time.");
+    if (blockedText("livre")) log("Nesta batalha não vou " + blockedText("livre") + ".");
     status("Preparando a batalha...", 100);
     await ensureStamina(cost ?? room.staminaCost ?? 0, mine);
     checkFree(room.id);
@@ -4907,6 +5055,7 @@ function ligar() {
       init_erros();
       init_estado();
       init_jogo();
+      init_regras();
       init_registro();
       init_tarefas();
       init_escolhido();
@@ -4938,8 +5087,8 @@ function ligar() {
       meter.hidden = true;
       const goal = make("select");
       goal.name = "startGoal";
-      for (const [value, label] of GOALS) {
-        const o = make("option", "", label);
+      for (const [value, label2] of GOALS) {
+        const o = make("option", "", label2);
         o.value = value;
         goal.append(o);
       }
@@ -4986,6 +5135,7 @@ function ligar() {
         }),
         goalRow,
         maxRow,
+        ruleChips("livre"),
         status,
         meter,
         end
@@ -5007,6 +5157,7 @@ function ligar() {
       init_base();
       init_configuracoes();
       init_melhor_time();
+      init_regras2();
       init_config();
       init_jogo();
       init_registro();
@@ -5026,8 +5177,8 @@ function ligar() {
       ...today || cfg[key] === BOOSTED ? [[BOOSTED, "Boosted de hoje" + (today ? ": " + roomName(today.id) : " (fechado para você)")]] : [],
       ...openRooms().map((r) => [r.id, text(r)]).sort((a, b) => a[1].localeCompare(b[1]))
     ];
-    for (const [value, label] of options) {
-      const o = make("option", "", label);
+    for (const [value, label2] of options) {
+      const o = make("option", "", label2);
       o.value = value;
       select.append(o);
     }
@@ -5137,12 +5288,12 @@ function ligar() {
     });
     const extra2 = make("button", "btn", "Vender sobras dela", () => {
       const x = current2();
-      const list = leftovers(x);
-      const ids = list.map((m) => String(m.id));
+      const list2 = leftovers(x);
+      const ids = list2.map((m) => String(m.id));
       confirmAction(
         "Vender sobras",
         "Repetidas de " + speciesName(x.m) + " que não servem de cópia para os próximos tiers. Confira a lista:",
-        list.map((m) => creatureLine(m, speciesName(m) + " nv " + globalThis.state.utils.expToCurrentLevel(m.exp) + " - " + genesOf(m) + "% de genes")),
+        list2.map((m) => creatureLine(m, speciesName(m) + " nv " + globalThis.state.utils.expToCurrentLevel(m.exp) + " - " + genesOf(m) + "% de genes")),
         "Vender " + ids.length,
         () => runQuick("Venda", (mine) => sellCreatures(ids, ids.length, mine, 101)).then(again)
       );
@@ -5369,7 +5520,7 @@ function ligar() {
 
   // mod/src/janelas/batalhar.js
   function field(key) {
-    const [, label, fallback, min, max] = Object.values(FIELDS).flat().find(([name]) => name === key);
+    const [, label2, fallback, min, max] = Object.values(FIELDS).flat().find(([name]) => name === key);
     const row2 = make("label", "row");
     const choices = CHOICES[key];
     const input = make(choices ? "select" : "input");
@@ -5390,7 +5541,7 @@ function ligar() {
       cfg[key] = n;
       saveConfig();
     });
-    row2.append(make("span", "", label), input);
+    row2.append(make("span", "", label2), input);
     return row2;
   }
   function openGoal(kind, choice) {
@@ -5404,21 +5555,6 @@ function ligar() {
       return log(name + ": " + (error instanceof Halt ? error.message : "não consegui ler a sua conta."), "warn");
     }
     const win = openPanel("goal", name, (body) => {
-      const chips = make("div", "chips");
-      for (const [key, on] of helpers(kind)) {
-        const chip = make("label", "chip");
-        const box = make("input");
-        Object.assign(box, { type: "checkbox", checked: on, name: "ligar-" + key });
-        box.addEventListener("change", () => {
-          setHelper(key, box.checked);
-          saveConfig();
-        });
-        chip.append(box, HELP[key]);
-        if (key === "evolve" && form.onPick) form.onPick((some) => {
-          chip.hidden = some;
-        });
-        chips.append(chip);
-      }
       const more = make("details", "more");
       const sum = make("summary", "", "Mais opções");
       more.append(
@@ -5429,6 +5565,7 @@ function ligar() {
           forgetAll();
           log("Esqueci os times e mapas calculados. O próximo Começar procura tudo de novo.", "warn");
         }),
+        button("btn", "no", "O que cada função não pode", () => openRules(kind)),
         button("btn", "upgrades", "Todas as configurações", () => openSettings(SETTINGS[kind]))
       );
       const end = make("div", "end stick");
@@ -5440,7 +5577,7 @@ function ligar() {
           begin(goal);
         });
       }));
-      body.append(...form.nodes, make("p", "label", "Ligo sozinho e volto ao normal no fim"), chips, more, end);
+      body.append(...form.nodes, ruleChips(kind, kind === "masterizar" ? ["dice"] : []), more, end);
     });
     win.reopen = (id) => openGoal(kind, id);
   }
@@ -5448,7 +5585,7 @@ function ligar() {
     cfg.farmSealed = gameId;
     openGoal("farmar", "selada");
   }
-  var GOALS2, HELP, MORE, SETTINGS, FORMS, openLevel, openMastery;
+  var GOALS2, MORE, SETTINGS, FORMS, openLevel, openMastery;
   var init_batalhar = __esm({
     "mod/src/janelas/batalhar.js"() {
       init_memoria();
@@ -5459,6 +5596,8 @@ function ligar() {
       init_maestria2();
       init_mapa();
       init_config();
+      init_regras();
+      init_regras2();
       init_trocar();
       init_estado();
       init_constantes();
@@ -5477,7 +5616,6 @@ function ligar() {
         ["farmar", "goldpile", "Farmar", "Criatura, item, gold ou poção"],
         ["zerar", "map", "Zerar mapas", "Vencer as fases que faltam"]
       ];
-      HELP = { potion: "Beber poção", sell: "Vender as fracas", evolve: "Subir tier e consumir cópias", fuse: "Juntar pergaminhos", care: "Cuidar da creche" };
       MORE = {
         upar: ["masterBattles", "masterChance", "supremeLeft"],
         masterizar: ["masterBattles", "masterChance", "copyChance", "diceMax", "diceCopyTier"],
@@ -5515,25 +5653,18 @@ function ligar() {
           }
           const last3 = lastRoom("grupo");
           const info = make("p");
-          let picked = () => {
-          };
           const show = () => {
             cfg.upOnly = [...chosen].join(",");
             saveConfig();
             map.refresh();
             clear.hidden = !chosen.size;
-            picked(!!chosen.size);
             head.textContent = chosen.size ? chosen.size + " escolhida(s)" : all.length + " precisam de XP";
-            info.textContent = chosen.size ? "Upo " + (chosen.size > 1 ? "as escolhidas" : "a escolhida") + " até o nível máximo do tier. As vagas que sobram vão para outras que também ganham XP." + (cfg.upRoom ? " Luto só neste mapa." : "") + (auto.evolve ? " A evolução automática está ligada por você e continua subindo tier e consumindo cópias." : " Não consumo cópias nem dados.") : "Marque quem você quer upar, ou deixe sem marcar que eu escolho. " + (cfg.upRoom ? "Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem." : "Escolho o mapa e o time que mais rendem e troco quem chega ao máximo." + (last3 ? " Começo na hora pelo último treino, em " + roomName(last3) + "." : ""));
+            info.textContent = chosen.size ? "Upo " + (chosen.size > 1 ? "as escolhidas" : "a escolhida") + " até o nível máximo do tier. As vagas que sobram vão para outras que também ganham XP." + (cfg.upRoom ? " Luto só neste mapa." : "") + (auto.evolve && !blocked("upar", "evolve") ? " A evolução automática está ligada por você e continua consumindo cópias." : " Não consumo cópias nem dados.") : "Marque quem você quer upar, ou deixe sem marcar que eu escolho. " + (cfg.upRoom ? "Luto só neste mapa, com o máximo de criaturas que ganham XP e ainda vencem." : "Escolho o mapa e o time que mais rendem e troco quem chega ao máximo." + (last3 ? " Começo na hora pelo último treino, em " + roomName(last3) + "." : ""));
           };
           const map = mapPicker("upRoom", () => [...chosen][0] ?? null, () => show(), () => chosen.size < 2);
           show();
           return {
             nodes: [info, map.row, map.test, map.result, box, clear],
-            onPick: (fn) => {
-              picked = fn;
-              fn(!!chosen.size);
-            },
             goal: () => ({ kind: "upar", where: cfg.upRoom, only: [...chosen] })
           };
         },
@@ -5565,11 +5696,11 @@ function ligar() {
             area.replaceChildren();
             if (FARM[key].counted) {
               const slot = { item: "farmItem", selada: "farmSealed" }[key] ?? "farmCreature";
-              const list = farmChoices(key);
-              if (!list.some((x) => x.id === cfg[slot])) cfg[slot] = key === "selada" && awakenList().find((x) => list.some((c) => c.id === x.m.gameId))?.m.gameId || key === "criatura" && masteryList().find((x) => x.missing && list.some((c) => c.id === x.m.gameId))?.m.gameId || list[0]?.id || 0;
+              const list2 = farmChoices(key);
+              if (!list2.some((x) => x.id === cfg[slot])) cfg[slot] = key === "selada" && awakenList().find((x) => list2.some((c) => c.id === x.m.gameId))?.m.gameId || key === "criatura" && masteryList().find((x) => x.missing && list2.some((c) => c.id === x.m.gameId))?.m.gameId || list2[0]?.id || 0;
               const row2 = make("label", "row");
               const select = make("select", "pick");
-              for (const x of list) {
+              for (const x of list2) {
                 const o = make("option", "", x.name);
                 o.value = x.id;
                 select.append(o);
@@ -5886,20 +6017,20 @@ function ligar() {
 
   // mod/src/janelas/dados-stats.js
   function copies(refreshStock) {
-    const list = make("div", "list teams");
+    const list2 = make("div", "list teams");
     const now = make("div", "result", "O resultado de cada cópia aparece aqui.");
     const done = make("div", "list rolls");
     done.hidden = true;
     let rolling = false;
     const draw = () => {
-      list.replaceChildren();
+      list2.replaceChildren();
       let plans = [];
       try {
         plans = masteryList().filter((x) => x.missing && rollable(x).length);
       } catch (error) {
         log("Dados: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
       }
-      if (!plans.length) list.append(make("div", "off", "Nenhuma repetida para rolar agora."));
+      if (!plans.length) list2.append(make("div", "off", "Nenhuma repetida para rolar agora."));
       for (const x of plans) {
         const spare = rollable(x);
         const uses = Math.min(spare.length, x.missing);
@@ -5916,7 +6047,7 @@ function ligar() {
         });
         row2.disabled = rolling;
         row2.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ": " + uses + " de " + x.missing + " " + RARITY_NAMES[x.rarity] + "(s) que faltam, " + (roll ? pct(roll.chance) + " por dado" : "sem dados"));
-        list.append(row2);
+        list2.append(row2);
       }
     };
     async function start(x) {
@@ -5944,7 +6075,7 @@ function ligar() {
       draw();
     }
     draw();
-    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list];
+    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list2];
   }
   function openDice(selected) {
     openPanel("dice", "Rodar stats", (body) => {
@@ -6060,14 +6191,14 @@ function ligar() {
     let kind = "";
     const win = openPanel("data", "Dados", (body) => {
       const sum = make("div", "sum");
-      const list = make("div", "list wide");
+      const list2 = make("div", "list wide");
       const note = make("p", "off");
       const draw = () => {
         const all = data.batalhas;
         const drops = all.filter((b) => b.d && b.d.q !== null);
-        const box = (value, label) => {
+        const box = (value, label2) => {
           const d = make("div");
-          d.append(make("b", "", value), label);
+          d.append(make("b", "", value), label2);
           return d;
         };
         const stamina = all.reduce((n, b) => n + b.c, 0);
@@ -6077,9 +6208,9 @@ function ligar() {
           box(big(stamina), "de stamina"),
           box(drops.length ? Math.round(averages(drops.map((b) => b.d.q))) + "%" : "-", "genes, em média")
         );
-        const top = list.scrollTop;
-        list.replaceChildren(...all.length || current2 === "historico" ? views[current2](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
-        list.scrollTop = top;
+        const top = list2.scrollTop;
+        list2.replaceChildren(...all.length || current2 === "historico" ? views[current2](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
+        list2.scrollTop = top;
         note.textContent = { mapas: "Ordenado por XP por stamina. A XP é por criatura do time.", genes: "O esperado vem da regra de genes do jogo para os mapas onde você lutou.", historico: "Tudo o que o bot gastou, vendeu, consumiu ou ganhou neste aparelho." }[current2];
       };
       const views = {
@@ -6161,7 +6292,7 @@ function ligar() {
       });
       const end = make("div", "end");
       end.append(button("btn", "shiny-star", "Caça a shiny", () => openShiny()), button("btn", "graph", "Exportar CSV", exportData));
-      body.append(nav.bar, sum, list, note, end);
+      body.append(nav.bar, sum, list2, note, end);
       nav.pick(first);
       body.draw = draw;
     });
@@ -6195,7 +6326,7 @@ function ligar() {
       ];
       OLD_NAMES = { venda: "Vendeu", consumo: "Consumiu", pergaminho: "Pergaminho virou" };
       eventText = (e) => e.x ?? OLD_NAMES[e.tipo] + " " + speciesName({ gameId: e.g }) + (e.n ? " nv " + e.n : "") + " " + (e.q ?? "?") + "%" + (e.s ? " SHINY" : "");
-      averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
+      averages = (list2) => list2.reduce((a, b) => a + b, 0) / (list2.length || 1);
     }
   });
 
@@ -6224,7 +6355,7 @@ function ligar() {
           })
         );
       });
-      const farm = button("btn", "fight", "Buscar o par", () => runTask("Buscar item", (mine) => farmItem(current2.e.gameId, say, mine)).then((ok) => say(ok ? "Pronto. Analise de novo." : "Parou. Veja o log.")));
+      const farm = button("btn", "fight", "Buscar o par", () => runTask("Buscar item", (mine) => farmItem(current2.e.gameId, say, mine), { mode: "farmar" }).then((ok) => say(ok ? "Pronto. Analise de novo." : "Parou. Veja o log.")));
       const pick = (item) => {
         current2 = item;
         const { e } = item;
@@ -6313,7 +6444,7 @@ function ligar() {
   }
   async function whatIsMissing(roomId, status, mine) {
     const goal = cfg.clearChance;
-    const search = (label, deck) => searchTeams(roomId, "seguranca", (percent) => status(label + ": " + percent + "%", percent), mine, { seconds: Math.min(SECONDS, cfg.teamSeconds), deck });
+    const search = (label2, deck) => searchTeams(roomId, "seguranca", (percent) => status(label2 + ": " + percent + "%", percent), mine, { seconds: Math.min(SECONDS, cfg.teamSeconds), deck });
     const { teams: [now] } = await search("Com o que você tem", null);
     const agora = percentOf(now);
     if (agora >= goal) return { agora, chance: agora, falta: [], time: now };
@@ -6368,7 +6499,7 @@ function ligar() {
       AWAKEN = 6;
       awakened = (m) => ({ ...m, ...Object.fromEntries(GENES.map((g) => [g, 20])), tier: AWAKEN, exp: Math.max(m.exp, globalThis.state.utils.expAtLevel(50)) });
       itemSteps = (e) => Array.from({ length: Math.max(1, 6 - e.tier) }, (_, i) => ({ ...e, tier: e.tier + i }));
-      last2 = (list) => list[list.length - 1];
+      last2 = (list2) => list2[list2.length - 1];
       STAGES = [
         { name: "subindo os níveis", creature: (s) => s[Math.min(1, s.length - 1)], item: (s) => s[0] },
         { name: "subindo um tier e melhorando itens", creature: (s) => s[Math.min(2, s.length - 1)], item: (s) => s[Math.min(1, s.length - 1)] },
@@ -6429,12 +6560,12 @@ function ligar() {
         box.append(row2);
       }
       const all = button("btn", "refresh", missing.length ? "Calcular os " + missing.length + " que faltam" : "Calcular todos de novo", () => {
-        const list = missing.length ? missing : rooms;
+        const list2 = missing.length ? missing : rooms;
         runTask("Calcular mapas", async (mine) => {
-          for (const [i, room] of list.entries()) await searchTeams(room.id, "seguranca", (percent) => {
-            status.textContent = i + 1 + " de " + list.length + ", " + roomName(room.id) + ": " + percent + "%. STOP para, e o que já foi fica guardado.";
+          for (const [i, room] of list2.entries()) await searchTeams(room.id, "seguranca", (percent) => {
+            status.textContent = i + 1 + " de " + list2.length + ", " + roomName(room.id) + ": " + percent + "%. STOP para, e o que já foi fica guardado.";
           }, mine, { seconds: EACH_SECONDS });
-          log(list.length + " mapa(s) calculado(s).", "good");
+          log(list2.length + " mapa(s) calculado(s).", "good");
         }).then(redraw);
       });
       const end = make("div", "end");
@@ -6537,9 +6668,9 @@ function ligar() {
   }
   function openRanking() {
     if (!player()) return log("Estado do jogo indisponível.", "bad");
-    let list;
+    let list2;
     try {
-      list = sequence();
+      list2 = sequence();
     } catch (error) {
       return log("Melhores criaturas: " + (error instanceof Halt ? error.message : "não consegui ler as suas criaturas."), "bad");
     }
@@ -6549,7 +6680,7 @@ function ligar() {
       const mine = () => {
         status.textContent = "A ordem que mais rende nesta conta. Upar só dá XP e não consome cópias. Masterizar junta cópias e sobe de tier.";
         const box = make("div", "list steps");
-        for (const [i, x] of list.slice(0, SHOWN).entries()) {
+        for (const [i, x] of list2.slice(0, SHOWN).entries()) {
           const step = evolveStep(x);
           box.append(row(x, x.plan ? genesOf(x.plan.m) : 0, [make("b", "", i + 1 + ". " + step.title), make("p", "", "Força " + x.power + ", nº " + x.place + " do ranking. " + step.why)], actions(x, step)));
         }
@@ -6568,17 +6699,17 @@ function ligar() {
         const draw = () => {
           const have2 = /* @__PURE__ */ new Map();
           for (const m of player().monsters) if (!(have2.get(m.gameId)?.exp >= m.exp)) have2.set(m.gameId, m);
-          const missing = new Map(list.filter((x) => !x.plan).map((x) => [x.gameId, x]));
+          const missing = new Map(list2.filter((x) => !x.plan).map((x) => [x.gameId, x]));
           box.replaceChildren(...ranking(Number(pick.value)).map((x) => {
             const m = have2.get(x.gameId);
             return row(x, m ? genesOf(m) : 0, [make("b", "", x.place + ". " + x.name + " (" + x.power + ")"), make("p", "", m ? "Você tem: nível " + globalThis.state.utils.expToCurrentLevel(m.exp) + ", tier " + (m.tier ?? 0) + ", " + genesOf(m) + "% de genes." : "Você ainda não tem.")], m ? actions({ plan: planOf(m.id) }) : missing.has(x.gameId) ? actions(missing.get(x.gameId), evolveStep(missing.get(x.gameId))) : null);
           }));
         };
         pick.addEventListener("change", draw);
-        const label = make("label", "row", "Ponto da conta");
-        label.append(pick);
+        const label2 = make("label", "row", "Ponto da conta");
+        label2.append(pick);
         draw();
-        area.replaceChildren(label, box);
+        area.replaceChildren(label2, box);
       };
       const nav = tabs([["minha", "up", "Sequência desta conta"], ["geral", "star-tier-4", "Ranking geral"]], (key) => key === "minha" ? mine() : all());
       body.append(nav.bar, status, area);
@@ -6792,7 +6923,7 @@ function ligar() {
       const up = plans.filter((x) => x.ready);
       const eaten = up.reduce((sum, x) => sum + x.need, 0);
       const used = new Set(up.flatMap((x) => x.copies.map((c) => c.id)));
-      const out = roomPlan().filter((x) => !used.has(x.m.id)).slice(0, Math.max(cfg.freeSlots - free - eaten, eaten ? 0 : 1));
+      const out = roomPlan(true).filter((x) => !used.has(x.m.id)).slice(0, Math.max(cfg.freeSlots - free - eaten, eaten ? 0 : 1));
       const opens = eaten + out.length;
       add(free ? 88 : 98, {
         id: "vagas",
@@ -6860,8 +6991,8 @@ function ligar() {
     const shop = missingUpgrades();
     if (shop.length) {
       const [u] = shop;
-      const can = gold >= u.price;
-      add(can ? 78 : 55, { id: "loja", icon: "goldpile", title: (can ? "Comprar " : "Juntar gold para ") + u.name + " (" + big(u.price) + ")", why: "Serve para " + u.why + "." + (can ? "" : " Faltam " + big(u.price - gold) + ".") + " Faltam " + shop.length + " melhorias na loja.", open: "shop" });
+      const can2 = gold >= u.price;
+      add(can2 ? 78 : 55, { id: "loja", icon: "goldpile", title: (can2 ? "Comprar " : "Juntar gold para ") + u.name + " (" + big(u.price) + ")", why: "Serve para " + u.why + "." + (can2 ? "" : " Faltam " + big(u.price - gold) + ".") + " Faltam " + shop.length + " melhorias na loja.", open: "shop" });
     }
     const teamItems = new Set([...p.monsters.map((m) => m.equipId), ...Object.values(loadTeams()).flat(2).map((x) => x.equipId)].filter(Boolean).map(String));
     const pairs = p.equips.filter((e) => teamItems.has(String(e.id)) && e.tier < 5 && forgePair(e)).sort((a, b) => a.tier - b.tier);
@@ -7038,14 +7169,14 @@ function ligar() {
         drop.append(make("hr"));
         continue;
       }
-      const [label, action, checked, icon] = item;
+      const [label2, action, checked, icon] = item;
       const sub = Array.isArray(action);
       const entry = make("button");
       entry.setAttribute("role", checked === void 0 ? "menuitem" : "menuitemcheckbox");
       if (checked !== void 0) entry.setAttribute("aria-checked", String(checked));
       const mark = make("span", "", icon ? null : checked ? "✓" : "");
       if (icon) mark.append(ico(icon));
-      entry.append(mark, make("span", "", label), make("span", "", sub ? "▸" : checked ? "✓" : ""));
+      entry.append(mark, make("span", "", label2), make("span", "", sub ? "▸" : checked ? "✓" : ""));
       const openSub = () => {
         const r = entry.getBoundingClientRect();
         dropdown(action, r.right - 2, r.top - 3, level2 + 1);
@@ -7172,9 +7303,9 @@ function ligar() {
     gauge("potions", sumOf("stamina"), false);
     gauge("gold", s?.gold == null ? "?" : s.gold.toLocaleString("pt-BR"), false);
     gauge("where", s?.map ?? "-", false);
-    const list = windows.status?.querySelector(".list");
-    if (!list) return;
-    list.replaceChildren(...(!s ? ["Aguardando o estado do jogo..."] : [
+    const list2 = windows.status?.querySelector(".list");
+    if (!list2) return;
+    list2.replaceChildren(...(!s ? ["Aguardando o estado do jogo..."] : [
       "Jogador: " + s.name + " | Gold: " + show(s.gold),
       "Stamina: " + show(s.stamina) + " | Custo do mapa: " + show(s.cost),
       "Mapa: " + show(s.map) + " | Modo: " + show(s.mode),
@@ -7205,6 +7336,7 @@ function ligar() {
       init_mapas2();
       init_melhor_time();
       init_ranking2();
+      init_regras2();
       init_despertar2();
       init_roteiro();
       init_shiny();
@@ -7248,6 +7380,7 @@ function ligar() {
         ],
         Bot: () => [
           ["Automáticos...", openAutos, void 0, "autoplay"],
+          ["O que não pode...", () => openRules(), void 0, "no"],
           ["Configurações...", () => openSettings(), void 0, "upgrades"],
           ["Dados...", () => openData(), void 0, "graph"],
           ["Status", showStatus, void 0, "monster-list"],
@@ -7333,7 +7466,7 @@ function ligar() {
       });
       var now = () => {
         const goal = estado.busy && !estado.task?.goal?.once ? estado.task?.goal ?? null : null;
-        return { goal, autos: goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) };
+        return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) };
       };
       var resume = ({ goal, autos }) => {
         for (const key of autos) setAuto(key, true);

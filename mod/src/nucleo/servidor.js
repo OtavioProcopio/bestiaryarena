@@ -3,6 +3,7 @@ import { Halt } from './erros.js';
 import { API_GAP_MS, GENES } from './constantes.js';
 import { estado } from './estado.js';
 import { humanCheckVisible, player } from './jogo.js';
+import { guard } from './regras.js';
 import { checkEpoch, sleep } from './tarefas.js';
 
 // Mesmos pedidos que os mods da comunidade fazem, usando a sessão já aberta no navegador.
@@ -70,6 +71,7 @@ function changed({ monsters = [], equips = [], free, equal = whole }) {
 }
 
 export async function api(procedure, json, mine, { vazio = false } = {}) {
+  guard(procedure, json, !!mine?.byHand);
   const target = DESTROYS[procedure]?.(json);
   if (target) {
     const old = !account || Date.now() - account.at > FRESH_MS;

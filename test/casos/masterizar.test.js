@@ -52,7 +52,7 @@ test('evolução: completa as cópias com dados e nunca mexe em trancada nem em 
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 45, tier: 3 }), mon('a', 1, 16.2, { exp: 5, tier: 0 }), mon('b', 1, 8, { exp: 5, tier: 0 }), mon('presa', 1, 8, { exp: 5, tier: 0, locked: true }), mon('alta', 1, 18.4, { exp: 5, tier: 0 })]; p.monsters[4].exp = 1; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; const f = Math.random; Math.random = () => 0.8 + f() * 0.04; });
   await h.auto('evolve'); await h.says('subiu para o tier 4', 20000); const calls = await h.calls();
   assert.deepEqual([...new Set(calls.filter((c) => c[0] === 'inventory.diceManipulator').map((c) => c[1].monsterId))], ['b']); assert.deepEqual(calls.at(-1)[1].sacrificingMonsterIds.sort(), ['a', 'b']);
-}, { protectGenes: 90 });
+}, { protectGenes: 90, blocked: '' });
 test('grupo: no limite de poções, espera a stamina em vez de parar', { stamina: 0, player: { inventory: { stamina1: 9 } } }, async (h) => {
   await useEngine(h); await herd(h); await h.auto('potion'); await h.page.waitForFunction(() => game.stamina > 0); await h.page.evaluate(() => { game.stamina = 0; game.draw(); }); await h.menu('Upar...'); await h.click('Começar'); await h.says('Espero voltar', 15000);
 }, { teamSeconds: 1, potionLimit: 1, potionBelow: 5 });
@@ -151,10 +151,10 @@ test('upar escolhida: ela entra no time, sai da creche, não gasta nada e para n
   await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; }); await h.says('as escolhidas chegaram ao nível máximo', 20000); assert.equal((await h.calls()).length, 1);
 }, { teamSeconds: 2 });
 test('upar escolhida: não liga a evolução nem consome cópias prontas; sem escolha, liga', {}, async (h) => {
-  await useEngine(h); await herd(h); await h.menu('Upar...'); const chip = h.page.locator('input[name=ligar-evolve]'); assert(await chip.isVisible());
-  await h.page.locator('.pickable input[value=urso]').check(); assert(!(await chip.isVisible())); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); await h.page.waitForTimeout(6000);
+  await useEngine(h); await herd(h); await h.menu('Upar...');
+  await h.page.locator('.pickable input[value=urso]').check(); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); await h.page.waitForTimeout(6000);
   assert(!(await h.calls()).some((c) => /upgradeMonsterTier|dice/.test(c[0]))); await h.click('STOP');
-}, { teamSeconds: 1 });
+}, { teamSeconds: 1, goalHelps: 1 });
 test('melhores: Upar abre a tela com a criatura já marcada, e trocar de objetivo pergunta antes', {}, async (h) => {
   await useEngine(h); await three(h); await h.menu('Upar...'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
   await h.menu('Melhores criaturas...'); await h.page.locator('.step', { hasText: 'Bear' }).first().locator('button', { hasText: 'Upar' }).click();

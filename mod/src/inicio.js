@@ -53,7 +53,7 @@ listen('batalha', () => windows.data?.redraw?.());
 listen('parou', () => { stopOptimizer(); closeWindow('confirm'); });
 
 // Para trocar de versão sem perder o que estava rodando: a nova recebe o que a antiga devolveu em atual().
-const now = () => { const goal = estado.busy && !estado.task?.goal?.once ? estado.task?.goal ?? null : null; return { goal, autos: goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
+const now = () => { const goal = estado.busy && !estado.task?.goal?.once ? estado.task?.goal ?? null : null; return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
 const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal) begin(goal); };
 const handle = { cleanup, testes: testResults, atual: now, retomar: resume };
 window.__bestiaryBotNG = handle;

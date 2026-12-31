@@ -23,7 +23,7 @@ export function openItems() {
         (pair.stat !== e.stat ? ' ATENÇÃO: os atributos são diferentes, então o jogo sorteia qual dos dois fica.' : ''), [itemName(e), itemName(pair)], 'Juntar os 2',
         () => runQuick('Melhorar item', (mine) => forge(e.id, pair.id, mine)).then((ok) => { if (ok) openItems(); }));
     });
-    const farm = button('btn', 'fight', 'Buscar o par', () => runTask('Buscar item', (mine) => farmItem(current.e.gameId, say, mine)).then((ok) => say(ok ? 'Pronto. Analise de novo.' : 'Parou. Veja o log.')));
+    const farm = button('btn', 'fight', 'Buscar o par', () => runTask('Buscar item', (mine) => farmItem(current.e.gameId, say, mine), { mode: 'farmar' }).then((ok) => say(ok ? 'Pronto. Analise de novo.' : 'Parou. Veja o log.')));
     const pick = (item) => {
       current = item;
       const { e } = item;
