@@ -147,4 +147,22 @@ test('iniciar: o critério de mais XP leva quem ainda ganha', {}, async (h) => {
   await h.menu('Iniciar batalha...'); await h.page.locator('select[name=startGoal]').selectOption('xp'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
   assert((await board(h)).allies.some((a) => a.databaseId === 'nova')); await h.click('STOP');
 }, { teamSeconds: 2 });
+test('creche: não leva quem está no último treino guardado, e o item que sumiu não descarta o time', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 29, tier: 0 }), mon('outra', 3, 12, { exp: 9, tier: 0 })]; p.daycareSlots = [{ id: 'v1', monsterId: null }]; p.boardConfigs = {}; game.ctx.board.boardConfig = [];
+    localStorage.setItem('bestiarybot-ng-treinos', JSON.stringify({ grupo: { roomId: 'r', setup: [{ monsterId: 'rato', equipId: 'sumiu', equipGame: 77, tileIndex: 3 }, { monsterId: 'urso', equipId: null, tileIndex: 4 }], sign: '1', info: { since: Date.now(), count: 2, boosted: null }, em: Date.now() } })); });
+  await h.auto('care'); await h.page.waitForFunction(() => game.calls.some((c) => c[0] === 'inventory.addToDaycare'), null, { timeout: 12000 }); assert.equal((await h.calls())[0][1].monsterId, 'outra');
+  await h.menu('Upar...'); await h.click('Começar'); await h.says('Time guardado, sem recalcular.', 8000); await h.click('STOP');
+}, { teamSeconds: 20 });
+test('masterizar: o autoplay de uma não gasta dados com outra que está esperando cópias', { player: { inventory: { diceManipulator1: 900 } }, dice: 17 }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 17, { exp: 10, tier: 0 }), mon('urso', 2, 17, { exp: 45, tier: 3 }), mon('u1', 2, 8, { exp: 5, tier: 0 }), mon('u2', 2, 8, { exp: 5, tier: 0 }), mon('u3', 2, 8, { exp: 5, tier: 0 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = []; });
+  await h.auto('evolve'); await h.page.evaluate(() => 0); await h.menu('Masterizar...'); await h.page.locator('select.pick').selectOption('rato'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
+  const n = (await h.calls()).length; await h.page.waitForTimeout(7000); assert.equal((await h.calls()).length, n); await h.click('STOP');
+}, { teamSeconds: 1 });
+test('mapa: usa a XP do boosted de hoje e não fica num mapa fraco só porque a cópia cai lá', { player: { inventory: { diceManipulator1: 900 } } }, async (h) => {
+  await h.page.evaluate(() => localStorage.setItem('bestiarybot-ng-dados', JSON.stringify({ eventos: [], batalhas: [['r', 0, 1000], ['boo', 0, 2000], ['boo', 1, 900000]].flatMap(([m, b, x], i) => [1, 2, 3].map((n) => ({ k: i * 10 + n, t: 1, m, f: 0, b, w: 1, c: 3, x, o: 0 }))) })));
+  await h.load(); await useEngine(h); await herd(h, []); await h.menu('Masterizar...'); // guarda o motor antes de trocar a tabela de XP
+  await h.page.evaluate(() => { const u = state.utils; u.expAtLevel = (l) => l * 100000; u.expToCurrentLevel = (x) => Math.min(50, Math.floor(x / 100000)); const p = game.ctx.player; p.rooms = { r: {} }; p.monsters.push(mon('ruim', 1, 9, { exp: 5, tier: 0 })); for (const m of p.monsters) m.exp *= 100000; p.monsters.find((m) => m.id === 'slime').exp = 4e6;
+    u.getBoardMonstersFromRoomId = (id) => [{ gameId: id === 'r' ? 1 : 2, tileIndex: 10, level: 5, villain: true, equip: null }]; state.daily = { getSnapshot: () => ({ context: { boostedMap: { roomId: 'boo' } } }) }; });
+  await h.menu('Masterizar...'); await h.page.locator('select.pick').selectOption('slime'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000); assert.equal((await board(h)).room, 'boo'); await h.click('STOP');
+}, { teamSeconds: 1 });
 };

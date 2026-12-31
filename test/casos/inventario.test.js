@@ -13,11 +13,12 @@ test('venda: só o que as regras permitem, após confirmar', {}, async (h) => {
 test('venda: respeita o limite de genes e a lista "nunca vender"', {}, async (h) => {
   await h.menu('Vender criaturas...'); await h.says('Nenhuma criatura');
 }, { sellNever: 'bear, RAT' });
-test('venda automática só mexe em criaturas novas', {}, async (h) => {
-  await h.auto('sell'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
-  await h.page.evaluate(() => { game.ctx.player.monsters.push(mon('nova', 1, 1), mon('novaboa', 1, 15)); });
-  await h.says('Vendeu '); await h.page.waitForTimeout(2500); assert.deepEqual(await h.calls(), [['game.sellMonster', 'nova']]);
-});
+test('venda automática: com espaço não vende nada; passando de 90%, tira só as piores até voltar', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
+  const fill = (n) => h.page.evaluate((n) => { const p = game.ctx.player; const list = [mon('urso', 2, 17, { exp: 32, tier: 1 }), mon('rato', 1, 17, { exp: 20, tier: 0 }), ...['a', 'b', 'c'].map((id, i) => mon(id, 2, 5 + i, { exp: 5, tier: 0 }))];
+    while (list.length < n) list.push(mon('t' + list.length, 1, 9, { exp: 5, tier: 0, locked: true })); game.ctx.player = { ...p, monsters: list, boardConfigs: {}, daycareSlots: [] }; game.ctx.board.boardConfig = []; }, n);
+  await useEngine(h); await fill(36); await h.auto('sell'); await h.page.waitForTimeout(4500); assert.equal((await h.calls()).length, 0);
+  await fill(38); await h.says('bestiário com mais de 90% ocupado', 12000); await h.page.waitForTimeout(5000); assert.deepEqual(await h.calls(), [['game.sellMonster', 'a'], ['game.sellMonster', 'b']]);
+}, { freeSlots: 1 });
 test('venda automática bloqueada sem dados da creche', { player: { daycareSlots: undefined } }, async (h) => {
   await h.auto('sell'); await h.says('conferir a creche');
 });
@@ -117,11 +118,11 @@ test('stats: se a repetida cair numa cor de tier mais alto, guarda e segue com a
   await h.menu('Rodar stats (dados)...'); await h.page.locator('.tabs button', { hasText: 'Cópias' }).click(); await h.page.locator('.body .near').first().click(); await h.click('Rodar'); await h.says('Dados: 2 usado(s), 0 cópia(s)', 15000);
   assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.page.locator('.log').innerText()).includes('mudou'));
 });
-test('venda automática: espécie no tier 4 vende as novas; nas outras, guarda a cópia útil', {}, async (h) => {
+test('venda automática: espécie no tier 4 vende as repetidas; nas outras, guarda a cópia útil', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('velha', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 15, { exp: 10, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.auto('sell'); await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('ratNovo', 1, 14, { exp: 5, tier: 0 }), mon('ratAlto', 1, 18.4, { exp: 5, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })] }; });
-  await h.page.waitForFunction(() => game.calls.length >= 2, null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['ratNovo', 'ursoCinza']);
-}, { sellBelow: 60, protectGenes: 90 });
+  await h.page.waitForFunction(() => game.calls.length >= 3, null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['ratNovo', 'ursoCinza', 'velha']);
+}, { sellAt: 0, sellBelow: 60, protectGenes: 90 });
 test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: { summonScroll4: 1, summonScroll5: 2 } } }, async (h) => {
   await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 37) m.push(mon('x' + m.length, 2, 10)); });
   await h.auto('open'); await h.says('Pergaminho Exceptional virou Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);

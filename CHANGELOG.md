@@ -1,5 +1,15 @@
 # Versões
 
+## 0.23.0
+- Venda automática: não vende mais com espaço sobrando. Começa quando o bestiário passa de 90% ocupado (configurável), tira as piores primeiro, inclusive as antigas, e para ao voltar a esse ponto.
+- Creche: não leva mais quem está nos últimos treinos guardados. Isso obrigava o bot a calcular o time de novo.
+- Item que foi para a forja ou virou poeira não descarta mais o time guardado: entra outro igual.
+- Dados: enquanto masteriza uma criatura, a evolução automática não gasta dados com outras.
+- Masterizar: escolhe o mapa pela stamina total, de treino mais cópias. Antes ficava em mapa de pouca XP só porque a criatura caía nele.
+- A XP e o gold do boosted agora entram na conta do mapa do dia. Quando o boosted muda, o Upar refaz a conta com a batalha rodando.
+- Task de caça: se o primeiro mapa é difícil demais, tenta os outros que têm a criatura.
+- Forja: gasta primeiro o par que nenhum time do bot usa.
+
 ## 0.22.1
 - Vagas: vende primeiro as criaturas que não servem de cópia e só depois espreme amarelas sem uso. Antes, uma amarela de espécie já no tier 4 saía na frente de criaturas piores.
 - Repetidas que só virariam cópia com dados não ficam mais guardadas enquanto a principal ainda precisa de XP, a não ser a que você está treinando.

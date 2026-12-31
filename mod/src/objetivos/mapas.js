@@ -1,6 +1,6 @@
 // Quais mapas rendem mais gold ou poeira por stamina. São estimativas: melhoram com as batalhas que você já fez.
 import { geneOdds } from '../historico/chances.js';
-import { data, roomStats } from '../historico/batalhas.js';
+import { data, roomStats, seenIn } from '../historico/batalhas.js';
 import { dustOf } from '../inventario/itens.js';
 import { contextOf, openRooms } from '../nucleo/jogo.js';
 
@@ -15,7 +15,7 @@ export function goldSpots() {
   const drops = perWin((b) => (b.d ? 1 : 0)) ?? 1;
   const perStamina = (perWin((b) => (b.c ? b.o / b.c : 0)) ?? GOLD_GUESS / 12);
   return openRooms().map((room) => {
-    const seen = stats.get(room.id);
+    const seen = seenIn(room.id, stats);
     const each = (seen?.wins >= 3 ? seen.gold / seen.wins : perStamina * room.staminaCost) + drops * SELL;
     return { room, each: Math.round(each), value: each / room.staminaCost };
   }).sort((a, b) => b.value - a.value);

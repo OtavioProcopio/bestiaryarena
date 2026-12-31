@@ -13,7 +13,7 @@ const SLACK = 10; // são 20 lutas de teste: um time de 85% às vezes marca 75%,
 
 // sign: o que valia quando a conta foi feita. info: números que quem guardou quer de volta.
 export function remember(key, roomId, team, sign, info = {}) {
-  const setup = team.criaturas.map((c, i) => ({ monsterId: c.id, equipId: c.item?.id ?? null, tileIndex: team.casas[i] }));
+  const setup = team.criaturas.map((c, i) => ({ monsterId: c.id, equipId: c.item?.id ?? null, equipGame: team.pecas[i].e?.gameId, tileIndex: team.casas[i] }));
   const all = { ...load(), [key]: { roomId, setup, sign, info, em: Date.now() } };
   const kept = Object.entries(all).sort((a, b) => b[1].em - a[1].em).slice(0, MOST);
   try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept))); } catch (_) { /* sem espaço: só não lembra */ }
@@ -26,11 +26,17 @@ export async function recall(key, min, mine) {
   const room = x && openRooms().find((r) => r.id === x.roomId);
   if (!room) return null;
   const p = player();
-  const team = x.setup.map((b) => ({ m: p.monsters.find((m) => m.id === b.monsterId), e: b.equipId ? p.equips.find((e) => e.id === b.equipId) : null, tile: b.tileIndex }));
-  if (!team.every((t) => t.m && t.e !== undefined && !inDaycareNow(t.m.id))) return null;
+  const team = x.setup.map((b) => ({ m: p.monsters.find((m) => m.id === b.monsterId), e: null, tile: b.tileIndex }));
+  // Item que foi para a forja ou para a poeira: entra o melhor igual que ninguém do time usa. Sem outro, luta sem item.
+  x.setup.forEach((b, i) => { if (b.equipId) team[i].e = p.equips.find((e) => e.id === b.equipId) ?? null; });
+  x.setup.forEach((b, i) => { if (b.equipId && !team[i].e) team[i].e = p.equips.filter((e) => e.gameId === b.equipGame && !team.some((t) => t.e === e)).sort((a, c) => c.tier - a.tier)[0] ?? null; });
+  if (!team.every((t) => t.m && !inDaycareNow(t.m.id))) return null;
   const rated = await rateTeam(room.id, team, mine, FINAL_SEEDS);
   return percentOf(rated) >= min - SLACK ? { room, team: rated, sign: x.sign, info: x.info } : null;
 }
+// Quem está nos últimos treinos guardados: a creche não leva, para o próximo começar sem refazer a conta.
+export const lastTrained = () => new Set(Object.entries(load()).filter(([key]) => !key.startsWith('grupo:')).sort((a, b) => b[1].em - a[1].em).slice(0, 3).flatMap(([, x]) => x.setup.map((b) => String(b.monsterId))));
+export const savedItems = () => Object.values(load()).flatMap((x) => x.setup.map((b) => String(b.equipId)));
 export function forgetAll() { try { localStorage.removeItem(KEY); } catch (_) { /* sem acesso */ } forgetMaps(); }
 // Em que mapa este treino vai começar, se já houver conta guardada.
 export const lastRoom = (key) => load()[key]?.roomId ?? null;

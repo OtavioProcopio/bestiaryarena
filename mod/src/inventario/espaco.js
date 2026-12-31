@@ -21,7 +21,7 @@ export const slotsFree = () => { const b = bestiary(); return b ? b.size - b.hav
 
 // Quanto cada repetida ainda vale para evoluir a principal da espécie. Quanto menor, antes ela sai.
 function worth(m, plan, mastered) {
-  if (mastered.has(m.gameId)) return { score: genesOf(m) / 100, why: 'a espécie já está no tier 4' };
+  if (mastered.has(m.gameId)) return { done: true, score: genesOf(m) / 100, why: 'a espécie já está no tier 4' };
   if (!plan) return { score: 99, why: '' };
   if (plan.copies.some((c) => c.id === m.id)) return { score: plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
   const rarity = rarityOf(genesOf(m));
@@ -84,6 +84,14 @@ export async function makeRoom(target, mine, limit = 1000) {
 const roomLimit = () => cfg.sellLimit - (count.sold - autoStart.sell);
 export const roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
 export const roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());
+
+// Entre "enchendo" e "quase cheio" saem só as fracas: sem uso como cópia e com genes abaixo do limite, ou de espécie já no tier 4.
+const crowd = () => { const b = bestiary(); return b ? Math.max(0, b.have - Math.floor(b.size * cfg.sellAt / 100)) : 0; };
+const weak = () => roomPlan().filter((x) => x.action === 'vender' && x.score < USELESS && (genesOf(x.m) < cfg.sellBelow || (x.done && cfg.sellMastered)));
+export const weakNeeded = () => auto.sell && crowd() > 0 && roomLimit() > 0 && weak().length > 0;
+export async function weakTurn(mine) {
+  for (const { m, why } of weak().slice(0, Math.min(crowd(), roomLimit()))) await sellCreatures([m.id], 1, mine, 101, 'bestiário com mais de ' + cfg.sellAt + '% ocupado, ' + why);
+}
 
 // Sobe de tier tudo o que já dá: consome as cópias e libera as vagas delas.
 const consumeReady = (mine) => exclusive(mine, async () => { for (let next; (next = evolveNext());) await evolveOne(next, mine); });

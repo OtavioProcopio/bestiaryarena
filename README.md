@@ -79,7 +79,7 @@ Depois, abra o **Roteiro**: ele olha a conta inteira e diz o que mais vale a pen
 ## Proteções
 
 - Tudo começa desligado, inclusive depois de recarregar a página.
-- **Venda:** nunca vende criatura travada, shiny, selada, despertada, equipada, treinada, no mapa, em time salvo ou na creche. Guarda a melhor de cada espécie. A venda manual mostra a lista antes; a automática só mexe em criaturas obtidas depois de ligada.
+- **Venda:** nunca vende criatura travada, shiny, selada, despertada, equipada, treinada, no mapa, em time salvo ou na creche. Guarda a melhor de cada espécie. A venda manual mostra a lista antes; a automática não vende com espaço sobrando: começa quando o bestiário passa de 90% (você muda o número) e tira as piores primeiro.
 - **Genes altos:** com 90% ou mais (ajustável em Configurações), a criatura nunca é vendida nem consumida. Também nunca entra nas sobras uma com genes melhores que a principal.
 - **Bestiário cheio:** o bot avisa, não usa pergaminhos e para de juntar cópias.
 - **Antes de cada batalha** das tarefas automáticas, confere se o mapa e o time na tela são os que ele colocou. Se você mexeu, para sem gastar stamina.

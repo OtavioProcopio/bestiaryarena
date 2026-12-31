@@ -2,13 +2,13 @@
 
 - **Melhor time:** luta milhares de batalhas em memória com o motor do próprio jogo, com habilidades, itens e posição, sem gastar nada nem falar com o servidor. O resultado fica guardado e é conferido de novo antes de usar.
 - **Upar:** cada criatura do time recebe a XP inteira. Vale o mapa com mais XP somada por stamina em que o time ainda vence. Quem está treinando continua até o nível máximo.
-- **Masterizar:** treina primeiro, de preferência onde ela cai. No nível máximo do tier, caça o que faltar. Os dados ficam por último: só rolam quando as repetidas guardadas bastam para fechar a cor pedida e a conta média cabe no limite.
+- **Masterizar:** treina primeiro, no mapa em que a stamina do treino somada à da caça das cópias dá menos. O boosted do dia usa a XP que você já viu nele. No nível máximo do tier, caça o que faltar. Os dados ficam por último: só rolam quando as repetidas guardadas bastam para fechar a cor pedida e a conta média cabe no limite.
 - **Farmar:** ordena os mapas pelo que rende mais por stamina e luta no primeiro em que um time vence. Gold e poeira são estimativas, que melhoram com o seu histórico.
 - **Farmar poções:** as batalhas devolvem poção na proporção da stamina gasta, igual em qualquer mapa. Por isso ele prioriza as recompensas: task de caça, nível, concha e quests, e treina entre uma task e outra.
 - **Zerar mapas:** pula as fases em que o time vence menos de 60% na simulação e tenta até 3 vezes. Raids e mapas de vários andares ficam de fora.
 - **Contas guardadas:** o último mapa e time de cada treino ficam no navegador. O próximo clique começa na hora, sem procurar de novo. A conta só é refeita ao abrir um mapa, quando o time guardado para de vencer, uma vez por dia no Upar (com a batalha rodando) ou no botão **Recalcular os times do zero**, em Mais opções.
 - **Shiny:** aparece em Masterizar e Upar mesmo quando você tem outra mais avançada da mesma espécie. Nunca é usada como cópia e nunca consome a que está mais avançada.
-- **Vagas:** com a venda ligada, mantém 5 livres. A ordem é subir o tier de quem está pronta, vender as que não servem de cópia, da pior para a melhor, espremer amarelas sem uso e, só se ainda faltar vaga, vender cópias guardadas. Dá para desligar o espremedor nas configurações de venda. A melhor de cada espécie nunca sai.
+- **Vagas:** com espaço sobrando não vende nada. Passando de 90% ocupado, vende só as fracas sem uso, até voltar a esse ponto. Com menos de 5 vagas, a ordem é subir o tier de quem está pronta, vender as que não servem de cópia, da pior para a melhor, espremer amarelas sem uso e, só se ainda faltar vaga, vender cópias guardadas. Dá para desligar o espremedor nas configurações de venda. A melhor de cada espécie nunca sai.
 - **Roteiro:** olha a conta inteira (recompensas, quests, vagas, tiers, runas, itens, loja) e lista o que mais vale a pena, em ordem. Nunca usa Beast Coins nem desperta criaturas sozinho.
 
 ## Histórico, ranking e shiny

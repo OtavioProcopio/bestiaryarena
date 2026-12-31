@@ -1,6 +1,7 @@
 // Creche: confirmar níveis e trocar quem chegou ao máximo.
 import { Halt } from '../nucleo/erros.js';
 import { engine } from '../batalha/motor.js';
+import { lastTrained } from '../batalha/memoria.js';
 import { loadTeams } from '../batalha/times.js';
 import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
@@ -29,6 +30,7 @@ function careNext() {
   const p = player();
   const inUse = inUseIds(p);
   for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) inUse.add(String(x.monsterId));
+  for (const id of lastTrained()) inUse.add(id);
   return learnersNow().find((x) => !inUse.has(String(x.m.id)))?.m ?? null;
 }
 

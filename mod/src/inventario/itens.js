@@ -2,6 +2,7 @@
 import { Halt } from '../nucleo/erros.js';
 import { fightUntil } from '../batalha/farmar.js';
 import { engine } from '../batalha/motor.js';
+import { savedItems } from '../batalha/memoria.js';
 import { FINAL_SEEDS, TEAMS_KEY, loadTeams, randomSeed } from '../batalha/times.js';
 import { act } from '../historico/batalhas.js';
 import { estado } from '../nucleo/estado.js';
@@ -63,8 +64,9 @@ export function forgePair(e) {
   const p = player();
   const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
   for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
+  const inTeams = new Set([...savedItems(), ...Object.values(loadTeams()).flat(2).map((x) => String(x.equipId))]); // sai primeiro o que nenhum time do bot usa
   return p.equips.filter((x) => x.id !== e.id && x.gameId === e.gameId && x.tier === e.tier && !used.has(String(x.id)))
-    .sort((a, b) => Number(b.stat === e.stat) - Number(a.stat === e.stat))[0] ?? null;
+    .sort((a, b) => Number(b.stat === e.stat) - Number(a.stat === e.stat) || Number(inTeams.has(String(a.id))) - Number(inTeams.has(String(b.id))))[0] ?? null;
 }
 
 // Mapas onde o item cai. Conta do painel de chances do jogo: stamina / 720 por vitória, dobro no boosted, dividido entre os itens do mapa.
@@ -124,6 +126,7 @@ export function spareEquips() {
   const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
   for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
   for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
+  for (const id of savedItems()) used.add(id);
   const free = p.equips.filter((e) => !used.has(String(e.id)));
   return free.filter((e) => {
     if (!(e.tier <= 2) || /santa hat/i.test(itemName(e))) return false;

@@ -2,11 +2,10 @@
 import { careWork, tendDaycare } from './inventario/creche.js';
 import { Halt } from './nucleo/erros.js';
 import { stopBattle } from './batalha/autoplay.js';
-import { roomNeeded, roomTurn } from './inventario/espaco.js';
+import { roomNeeded, roomTurn, weakNeeded, weakTurn } from './inventario/espaco.js';
 import { evolveNext, evolveOne, evolveWait } from './inventario/evolucao.js';
 import { fuseScrolls, planFusions, summon } from './inventario/pergaminhos.js';
 import { drinkPotion } from './inventario/pocoes.js';
-import { herdNeeds, sellCreatures, sellable } from './inventario/venda.js';
 import { notify } from './nucleo/avisos.js';
 import { cfg } from './nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES } from './nucleo/constantes.js';
@@ -19,17 +18,13 @@ import { claimAll, readyRewards } from './roteiro/recompensas.js';
 // Quests: pega o que está pronto e troca a task de caça. Nada disso gasta coisa sua.
 let questCheckAt = 0;
 let roomCheckAt = 0;
-let knownIds = new Set(); // criaturas que já existiam ao ligar a venda automática
 
 export function setAuto(key, on, reason) {
   if (auto[key] === on) return;
   if (on) {
     try {
       if (!player()) throw new Halt('Estado do jogo indisponível.');
-      if (key === 'sell') {
-        if (!daycareKnown()) throw new Halt('Não consegui conferir a creche, então a venda automática fica bloqueada.');
-        knownIds = new Set(player().monsters.map((m) => String(m.id)));
-      }
+      if (key === 'sell' && !daycareKnown()) throw new Halt('Não consegui conferir a creche, então a venda automática fica bloqueada.');
     } catch (error) { return log(AUTO_NAMES[key] + ': ' + error.message, 'bad'); }
     if (key === 'potion') autoStart.potion = count.potion;
     if (key === 'sell') autoStart.sell = count.sold;
@@ -74,22 +69,12 @@ export function runAutos(s) {
   }
   if (auto.sell && Date.now() >= roomCheckAt) {
     roomCheckAt = Date.now() + 3000;
-    // Se dá para consumir cópias subindo um tier, isso vem antes de vender.
-    if (roomNeeded() && !(auto.evolve && evolveNext())) return autoTask('sell', roomTurn);
-  }
-  if (auto.sell) {
-    const left = cfg.sellLimit - (count.sold - autoStart.sell);
-    if (left <= 0) return setAuto('sell', false, 'Limite de vendas atingido.');
-    const fresh = new Set(player().monsters.map((m) => String(m.id)).filter((id) => !knownIds.has(id) && !estado.handRolled.has(id)));
-    if (estado.hunting) for (const m of player().monsters) if (m.gameId === estado.hunting) fresh.delete(String(m.id));
-    const { keep, mastered } = herdNeeds();
-    const ids = sellable(fresh).map((m) => String(m.id)).filter((id) => !keep.has(id));
-    // Espécie que já chegou ao tier 4 não precisa mais de cópias: as novas saem com qualquer gene, até o protegido.
-    if (!ids.length && cfg.sellMastered && mastered.size) {
-      const extra = sellable(fresh, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))).map((m) => String(m.id));
-      if (extra.length) return autoTask('sell', (mine) => sellCreatures(extra, left, mine, 101, 'a espécie já está no tier 4'));
-    }
-    if (ids.length) return autoTask('sell', (mine) => sellCreatures(ids, left, mine, undefined, 'genes abaixo de ' + cfg.sellBelow + '% e sem uso como cópia'));
+    if (count.sold - autoStart.sell >= cfg.sellLimit) return setAuto('sell', false, 'Limite de vendas atingido.');
+    // Com espaço sobrando não vende nada. Se dá para consumir cópias subindo um tier, isso vem antes de vender.
+    try {
+      const work = roomNeeded() ? roomTurn : weakNeeded() ? weakTurn : null;
+      if (work && !(auto.evolve && evolveNext())) return autoTask('sell', work);
+    } catch (error) { return setAuto('sell', false, error instanceof Halt ? error.message : 'Não consegui ler as criaturas.'); }
   }
 }
 

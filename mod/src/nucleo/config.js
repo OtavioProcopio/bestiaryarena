@@ -23,8 +23,9 @@ export const FIELDS = {
     ['openMax', 'Máximo aberto por ativação', 30, 1, 1000]
   ],
   sell: [
+    ['sellAt', 'Só vender com o bestiário a partir de (% ocupado)', 90, 0, 100],
     ['sellBelow', 'Vender com genes abaixo de (%)', 50, 1, 100],
-    ['sellMastered', 'Vender as novas de espécie já no tier 4', 1, 0, 1],
+    ['sellMastered', 'Vender as repetidas de espécie já no tier 4', 1, 0, 1],
     ['sellKeep', 'Guardar as melhores de cada espécie', 1, 0, 999],
     ['freeSlots', 'Deixar vagas livres no bestiário', 5, 0, 50],
     ['squeezeAuto', 'Espremer amarelas sem uso, depois de vender as piores', 1, 0, 1],

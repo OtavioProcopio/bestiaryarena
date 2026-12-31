@@ -77,6 +77,11 @@ function commitBattle() {
   notify('batalha');
 }
 
+// O que você já viu neste mapa, do jeito que ele está hoje: boosted tem números próprios. Sem eles, valem os do mapa normal.
+export function seenIn(roomId, stats = roomStats()) {
+  const today = contextOf('daily')?.boostedMap?.roomId === roomId ? stats.get(roomId + '*') : null;
+  return today?.wins ? today : stats.get(roomId);
+}
 // Resumo por mapa. O boosted fica separado, porque lá as recompensas são outras.
 export function roomStats() {
   const map = new Map();

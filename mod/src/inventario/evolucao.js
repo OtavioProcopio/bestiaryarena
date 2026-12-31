@@ -1,7 +1,7 @@
 // Evolução automática.
 import { diceCloses, rollCopies } from './dados-stats.js';
 import { cfg } from '../nucleo/config.js';
-import { autoStart, count } from '../nucleo/estado.js';
+import { autoStart, count, estado } from '../nucleo/estado.js';
 import { checkEpoch } from '../nucleo/tarefas.js';
 import { masteryList, planOf, upgradeTier } from '../treino/maestria.js';
 
@@ -11,7 +11,8 @@ const diceLeftAuto = () => cfg.diceMax - (count.dice - autoStart.dice);
 export function evolveNext() {
   const plans = masteryList({ shinies: true }).filter((x) => x.tier < 4 && !x.expLeft);
   return plans.find((x) => x.ready) ||
-    plans.find((x) => diceCloses(x, diceLeftAuto()) && !(Date.now() < evolveWait.get(x.m.id))) || null;
+    // Masterizando uma, os dados são dela: quem cuida deles é o próprio treino.
+    (!estado.farming && plans.find((x) => diceCloses(x, diceLeftAuto()) && !(Date.now() < evolveWait.get(x.m.id)))) || null;
 }
 
 export async function evolveOne({ m }, mine) {

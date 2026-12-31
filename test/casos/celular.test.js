@@ -7,12 +7,12 @@ const { useEngine, herd } = require('../ajuda/cenarios');
 const phone = async (h) => { await h.page.setViewportSize({ width: 360, height: 740 }); await h.page.evaluate(() => localStorage.clear()); await h.load(); };
 
 module.exports = (test) => {
-test('log e histórico: dizem qual criatura, tier, genes, valor e motivo', {}, async (h) => {
-  await h.auto('sell'); await h.page.evaluate(() => { game.ctx.player.monsters.push(mon('nova', 1, 1, { tier: 0 })); });
-  await h.says('Vendeu Rat tier 0, genes 5% por 60 gold: genes abaixo de 50%'); await h.menu('Dados...'); await h.page.locator('.tabs button', { hasText: 'Histórico' }).click();
+test('log e histórico: dizem qual criatura, tier, genes, valor e motivo', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 32, tier: 1 }), mon('nova', 1, 1, { tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; }); await h.auto('sell');
+  await h.says('Vendeu Rat tier 0 nv 50, genes 5% por 60 gold: bestiário com mais de 0% ocupado'); await h.menu('Dados...'); await h.page.locator('.tabs button', { hasText: 'Histórico' }).click();
   await h.page.getByText('Hoje: 1 vendida(s) por 60 gold').waitFor(); await h.page.locator('.line', { hasText: 'Vendeu Rat tier 0' }).waitFor();
   await h.page.getByLabel('O que mostrar').selectOption('dado'); await h.page.getByText('Nada disso ainda').waitFor();
-});
+}, { sellAt: 0 });
 test('conta aberta em outro aparelho: não vende o que mudou lá', {}, async (h) => {
   await h.page.evaluate(() => { game.outroAparelho = (p) => ({ monsters: p.monsters.map((m) => (m.id === 'ruim' ? { ...m, locked: true } : m)) }); });
   await h.menu('Vender criaturas...'); await h.click('Vender 3'); await h.says('mudou em outro aparelho'); assert(!(await h.calls()).some((c) => c[1] === 'ruim'));

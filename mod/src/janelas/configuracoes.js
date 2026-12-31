@@ -11,7 +11,7 @@ const SECTIONS = [
   ['potion', 'stamina3', 'Poções', 'Usa primeiro as menores.', null, 'potion'],
   ['fuse', 'summonscroll3', 'Juntar pergaminhos', 'Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).', null, 'fuse'],
   ['scroll', 'summonscroll1', 'Usar pergaminhos', 'Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.', ['scrollWanted', 'Parar se sair'], 'open'],
-  ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A venda automática só mexe em criaturas obtidas depois de ligada e guarda as cópias úteis de quem ainda não está no tier 4.', ['sellNever', 'Nunca vender'], 'sell'],
+  ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e guarda as cópias úteis.', ['sellNever', 'Nunca vender'], 'sell'],
   ['battle', 'autoplay', 'Batalha', null],
   ['clear', 'map', 'Zerar fases', null],
   ['master', 'star-tier-4', 'Masterizar', 'A evolução automática sobe o tier de quem já está no nível máximo e usa dados nas repetidas, mesmo com batalha rodando. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.', null, 'evolve'],

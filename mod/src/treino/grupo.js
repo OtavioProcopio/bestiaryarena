@@ -4,12 +4,12 @@ import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember, setupsOf, world } from '../batalha/memoria.js';
 import { percentOf, rateTeam, searchTeams } from '../batalha/times.js';
-import { roomStats, tally } from '../historico/batalhas.js';
+import { roomStats, seenIn, tally } from '../historico/batalhas.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { big, shortExp } from '../nucleo/formato.js';
-import { gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { contextOf, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { masteryList, missingText, planOf } from './maestria.js';
 import { sequence } from './ranking.js';
@@ -33,6 +33,7 @@ export function groupOrder() {
 }
 
 const DAY = 86400000;
+const boostedNow = () => contextOf('daily')?.boostedMap?.roomId ?? null; // mudou o boosted: refaz a conta com a batalha rodando
 const TRY_FIRST = 8; // quantas da fila provar em cada vaga que abriu
 
 // Quem chegou ao máximo dá a vaga para a próxima da fila, no mesmo mapa, casa e item, sem procurar tudo de novo.
@@ -56,16 +57,16 @@ async function lastGroup(mine) {
   if (!old) return null;
   const needy = new Set(learnersNow().map((x) => x.m.id));
   const team = await fillGaps(old.room, old.team, needy, mine);
-  const { since = 0, count = 1 } = old.info;
+  const { since = 0, count = 1, boosted } = old.info;
   if (team !== old.team) remember('grupo', old.room.id, team, old.sign, old.info);
   const ids = team.criaturas.map((c) => c.id).filter((id) => needy.has(id));
   if (!ids.length) return null;
-  const seen = roomStats().get(old.room.id);
-  return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen?.wins, xp: xpOf(old.room.id), fresh: old.sign === world() && ids.length >= Math.min(count, needy.size) && Date.now() - since < DAY };
+  const seen = seenIn(old.room.id);
+  return { room: old.room, team, ids, count: ids.length, known: true, seen: !!seen?.wins, xp: xpOf(old.room.id), fresh: old.sign === world() && ids.length >= Math.min(count, needy.size) && Date.now() - since < DAY && boosted === boostedNow() };
 }
 async function findGroup(status, mine, before) {
   const best = await pickGroup(status, mine, before);
-  remember('grupo', best.room.id, best.team, world(), { since: Date.now(), count: best.count });
+  remember('grupo', best.room.id, best.team, world(), { since: Date.now(), count: best.count, boosted: boostedNow() });
   return { ...best, fresh: true };
 }
 async function pickGroup(status, mine, before) {
@@ -83,7 +84,7 @@ async function searchGroup(list, status, mine, before, last) {
   const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
   const stats = roomStats();
   const rooms = openRooms().map((room) => {
-    const seen = stats.get(room.id);
+    const seen = seenIn(room.id, stats);
     const xp = xpOf(room.id);
     return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
   }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
@@ -165,7 +166,7 @@ export async function trainGroup(status, mine, enough = () => false) {
         const before = { ...tally };
         const exp = levels();
         // Para quando alguma chega ao nível máximo, para outra entrar no lugar, ou se o mapa novo render bem menos que o previsto.
-        const worse = () => { const s = roomStats().get(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
+        const worse = () => { const s = seenIn(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
         if (!spot.fresh && !later?.busy) { later = refine(spot, mine, training); spot.fresh = true; }
         await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, cfg.masterBattles - battles);
         if (run.phase === 'idle') throw new Halt('O treino não começou.');

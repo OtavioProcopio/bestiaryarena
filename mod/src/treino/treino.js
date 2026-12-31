@@ -19,20 +19,25 @@ import { learnerWorth, pickedTeam, roomFor, tooWeak } from './escolhido.js';
 import { sequence } from './ranking.js';
 import { xpOf } from './xp.js';
 
-// Mapas abertos onde vale treinar. Com XP faltando, usa a XP por stamina que você já teve em cada mapa
-// e, nos que ainda não conhece, estima pelo nível dos inimigos. Se também faltam cópias, os mapas onde
-// elas caem vêm antes. Só com cópias faltando, vale a chance por stamina de cair a raridade certa.
+// Mapas abertos onde vale treinar. Com XP faltando, soma a stamina para chegar ao nível e a que ainda faltaria para
+// caçar as cópias que não caírem no caminho; o total menor vem antes. A XP é a que você já teve em cada mapa ou uma estimativa. Só com cópias faltando, vale a chance por stamina de cair a raridade certa.
 function trainingRooms(plan) {
   const forExp = plan.expLeft > 0;
   const drops = new Map(plan.missing ? dropSpots(plan.m.gameId, copyTiers().length ? null : plan.rarity).map((x) => [x.room.id, x.perStamina]) : []);
   const rooms = openRooms().map((room) => ({ room, same: drops.get(room.id) || 0 }));
-  for (const x of rooms) x.value = forExp ? xpOf(x.room.id) / x.room.staminaCost : x.same;
-  return rooms.filter((x) => x.value > 0).sort((a, b) => Number(b.same > 0) - Number(a.same > 0) || b.value - a.value).slice(0, 15);
+  if (!forExp) return rooms.filter((x) => x.same > 0).sort((a, b) => b.same - a.same).slice(0, 15);
+  const need = copyTiers().length ? bodiesMissing(plan) : plan.missing;
+  const best = Math.max(...rooms.map((x) => x.same));
+  for (const x of rooms) {
+    const training = plan.expLeft / (xpOf(x.room.id) / x.room.staminaCost);
+    x.total = training + (best ? Math.max(0, need - training * x.same) / best : 0);
+  }
+  return rooms.filter((x) => Number.isFinite(x.total)).sort((a, b) => a.total - b.total || b.same - a.same).slice(0, 15);
 }
 
 // A conta vale enquanto a meta e os mapas abertos forem os mesmos.
 const keyOf = (plan) => 'criatura:' + plan.m.id + (plan.expLeft ? ':xp' : ':copias');
-const signOf = (plan) => world() + '/' + plan.tier + '/' + (copyTiers().length > 0);
+const signOf = (plan) => '2/' + world() + '/' + plan.tier + '/' + (copyTiers().length > 0);
 async function lastTraining(plan, mine) {
   const forExp = plan.expLeft > 0;
   if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
@@ -114,7 +119,6 @@ async function beginTraining(id, { room, team, forExp, same, along, alongIds = [
   status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
   estado.doing = 'treino de ' + name + ' em ' + roomName(room.id);
   await readyToFight(room.id, team, mine);
-  estado.farming = id; // as repetidas dela ficam guardadas também durante o treino
   await startBattle(() => {
     const now = planOf(id);
     if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true; // outra entra no lugar de quem chegou ao máximo
@@ -134,6 +138,7 @@ function nextInLine(skipped) {
   return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
 }
 async function masterLoop(id, status, mine, where) {
+  estado.farming = id;
   const skipped = new Set();
   let diceLeft = cfg.diceMax;
   let battles = 0;
@@ -144,6 +149,7 @@ async function masterLoop(id, status, mine, where) {
     const plan = id === null ? nextInLine(skipped) : planOf(id);
     if (!plan) throw new Halt(id === null ? 'Nenhuma outra criatura tem como avançar agora.' : 'Criatura não encontrada.');
     const name = speciesName(plan.m);
+    estado.farming = plan.m.id; // as repetidas dela ficam guardadas e os dados são só dela
     if (plan.done) return log(name + ' MASTERIZADA: nível ' + plan.level + ', tier ' + plan.tier + '!', 'good');
     if (plan.ready) {
       await exclusive(mine, async () => { const x = planOf(plan.m.id); if (x?.ready) await upgradeTier(x.m.id, x.copies.map((c) => c.id), mine); });

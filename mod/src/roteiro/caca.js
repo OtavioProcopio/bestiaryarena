@@ -1,8 +1,8 @@
 // Tasks de caça (Paw and Fur Society).
-import { fightUntil } from '../batalha/farmar.js';
+import { farmBest } from '../batalha/farmar.js';
 import { Halt } from '../nucleo/erros.js';
 import { act } from '../historico/batalhas.js';
-import { openRooms, roomName, speciesName } from '../nucleo/jogo.js';
+import { openRooms, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { gains, quests, receive, setQuest } from './conta.js';
@@ -23,10 +23,11 @@ export function taskState() {
 }
 
 // Mapa aberto com mais dessa criatura por stamina, como o jogo sugere.
-export function huntSpot(gameId) {
+export const huntSpot = (gameId) => huntSpots(gameId)[0] ?? null;
+function huntSpots(gameId) {
   return openRooms().map((room) => ({
     room, each: globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false && v.gameId === gameId).length
-  })).filter((x) => x.each).sort((a, b) => b.each / b.room.staminaCost - a.each / a.room.staminaCost)[0] ?? null;
+  })).filter((x) => x.each).sort((a, b) => b.each / b.room.staminaCost - a.each / a.room.staminaCost);
 }
 
 export async function newTask(mine) {
@@ -52,8 +53,8 @@ export async function huntTask(status, mine) {
   const spot = huntSpot(task.gameId);
   if (!spot) throw new Halt('Nenhum mapa aberto tem ' + task.name + '.');
   const done = () => taskState()?.done !== false;
-  if (!done()) await fightUntil({ room: spot.room, done, what: 'task de ' + task.name, status, mine });
+  if (!done()) await farmBest({ spots: huntSpots(task.gameId), done, what: 'task de ' + task.name, status, mine });
   const got = gains(await finishTask(mine));
-  act('recompensa', 'Task de ' + task.name + ' entregue em ' + roomName(spot.room.id) + '!' + (got ? ' Ganhou ' + got + '.' : ''));
+  act('recompensa', 'Task de ' + task.name + ' entregue!' + (got ? ' Ganhou ' + got + '.' : ''));
   if (taskState()?.canStart) await newTask(mine);
 }
