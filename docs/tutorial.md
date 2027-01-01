@@ -18,6 +18,8 @@ A lista é sua:
 | Incluir outro | **+ Adicionar ao plano** |
 | Refazer as sugestões | **Montar de novo**. O que você criou ou mudou fica |
 
+Quando uma caçada serve a mais de um passo, os outros aparecem com a borda verde tracejada e **Junto nesta caçada**. O bot procura sozinho o mapa que junta mais coisas, para gastar menos stamina.
+
 Dá para mexer com o bot rodando: ele termina a batalha e segue a lista nova. O plano fica guardado no navegador.
 
 Passo pronto sai da lista. Passo que não dá agora é pulado, com o motivo em amarelo, e tentado de novo mais tarde.

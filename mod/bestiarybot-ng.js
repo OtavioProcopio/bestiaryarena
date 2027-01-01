@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.29.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.30.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.29.0";
+      VERSION = "0.30.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -263,6 +263,8 @@
         // espécies que o plano está masterizando: as cópias úteis delas não saem
         withDice: /* @__PURE__ */ new Set(),
         // destas, também não saem as que os dados do plano vão rolar
+        combo: null,
+        // caçada que serve a vários passos: { room, steps, text }
         step: null,
         // passo do plano que está rodando
         chosen: /* @__PURE__ */ new Set(),
@@ -425,10 +427,10 @@
   function noteWin(roomId, floor, setup) {
     if (!setup?.length || setup.some((b) => b.monsterId == null || !Number.isInteger(b.tileIndex))) return;
     const all = read(WINS_KEY);
-    const list = all[roomId] || [];
-    const old = list.find((x) => x.f === floor && sameTeam(x.s, setup));
-    if (old && old === list[0] && Date.now() - old.em < FRESH) return;
-    all[roomId] = [{ f: floor, s: setup, em: Date.now() }, ...list.filter((x) => x !== old)].slice(0, PER_ROOM);
+    const list2 = all[roomId] || [];
+    const old = list2.find((x) => x.f === floor && sameTeam(x.s, setup));
+    if (old && old === list2[0] && Date.now() - old.em < FRESH) return;
+    all[roomId] = [{ f: floor, s: setup, em: Date.now() }, ...list2.filter((x) => x !== old)].slice(0, PER_ROOM);
     try {
       localStorage.setItem(WINS_KEY, JSON.stringify(all));
     } catch (_) {
@@ -441,7 +443,7 @@
     }
   }
   function knownSetups(roomId, floor = 0) {
-    const ofGame = Object.entries(player()?.boardConfigs || {}).filter(([key, list]) => key.slice(0, key.lastIndexOf("-")) === roomId && Array.isArray(list) && list.length).map(([, setup]) => ({ setup, from: "salva no jogo" }));
+    const ofGame = Object.entries(player()?.boardConfigs || {}).filter(([key, list2]) => key.slice(0, key.lastIndexOf("-")) === roomId && Array.isArray(list2) && list2.length).map(([, setup]) => ({ setup, from: "salva no jogo" }));
     const won = (read(WINS_KEY)[roomId] || []).map((x) => ({ setup: x.s, from: "que já venceu aqui", f: x.f }));
     const here = won.filter((x) => x.f >= floor).sort((a, b) => a.f - b.f);
     const below = won.filter((x) => x.f < floor).sort((a, b) => b.f - a.f);
@@ -580,7 +582,7 @@
       };
       CHOICES = { potionMaxTier: POTION_NAMES, fuseMaxTier: SCROLL_NAMES, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, planRefill: YES_NO, careSwap: YES_NO, sellMastered: YES_NO, sellRare: YES_NO, squeezeAuto: YES_NO, openTier: SCROLL_NAMES, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
       defaults = { sellNever: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), startBest: 1, startAuto: 1, startGoal: "velocidade", tab: "plano", planDice: 0, logOpen: 0, herdShow: "vale", herdSort: "forca" };
-      for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
+      for (const list2 of Object.values(FIELDS)) for (const [key, , value] of list2) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
         try {
@@ -725,7 +727,7 @@
   }
   function power() {
     const { monsters, equips } = player();
-    const top = (list) => list.filter(Number.isFinite).sort((a, b) => b - a).slice(0, 15).reduce((a, b) => a + b, 0);
+    const top = (list2) => list2.filter(Number.isFinite).sort((a, b) => b - a).slice(0, 15).reduce((a, b) => a + b, 0);
     return top(monsters.map((m) => globalThis.state.utils.expToCurrentLevel(m.exp))) + 3 * top((equips || []).map((e) => e.tier || 0));
   }
   function forgetMaps() {
@@ -812,7 +814,7 @@
     const students = learners ? creatures.filter((m) => learners.has(m.id)) : [];
     const items = [null, ...new Map(p.equips.map((e) => [e.gameId + "|" + e.tier + "|" + e.stat, e])).values()];
     if (!creatures.length || !place2.tiles.length) throw new Halt("Não há criaturas ou casas livres para calcular.");
-    const any = (list) => list[Math.floor(Math.random() * list.length)];
+    const any = (list2) => list2[Math.floor(Math.random() * list2.length)];
     const legal = (t) => t.length > 0 && (!must || t.some((x) => x.m === must)) && t.length <= place2.maxTeam && new Set(t.map((x) => x.m)).size === t.length && new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
     const anyone = () => any(students.length && Math.random() < 0.7 ? students : creatures);
     const fresh = () => ({ m: anyone(), e: any(items), tile: any(place2.tiles) });
@@ -839,9 +841,9 @@
     const seeds = Array.from({ length: RACE_SEEDS }, randomSeed);
     let fights = 0;
     let sliceEnd = 0;
-    async function score(team, list) {
+    async function score(team, list2) {
       const all = [];
-      for (const seed of list) {
+      for (const seed of list2) {
         if (performance.now() > sliceEnd) {
           await pause();
           checkEpoch(mine2);
@@ -873,7 +875,7 @@
       if (!(points <= best[0]?.points)) improved = Date.now();
       best = [...best.filter((x) => x.group !== group(team)), { team, points, group: group(team) }].sort((a, b) => b.points - a.points).slice(0, KEEP);
     }
-    const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+    const byId = (list2, id) => list2.find((x) => String(x.id) === String(id));
     for (const setup of [roomNow()?.id === roomId ? boardSetup() : [], ...knownSetups(roomId, floor).map((x) => x.setup), ...starts]) {
       const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
       if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place2.tiles.includes(x.tile))) await consider(team);
@@ -923,7 +925,7 @@
       return null;
     }
   }
-  var SEARCH_GOALS, SCREEN_SEEDS, STALE, RACE_SEEDS, MAPS_KEY, loadMaps, STRONGER, settled, FINAL_SEEDS, randomSeed, rated, SURE, growth, KNOWN_GOOD, MOST_KNOWN, hopeless, percentOf;
+  var SEARCH_GOALS, SCREEN_SEEDS, STALE, RACE_SEEDS, MAPS_KEY, loadMaps, STRONGER, settled, forceNow, FINAL_SEEDS, randomSeed, rated, SURE, growth, KNOWN_GOOD, MOST_KNOWN, hopeless, percentOf;
   var init_times = __esm({
     "mod/src/batalha/times.js"() {
       init_erros();
@@ -954,6 +956,7 @@
         const p = loadMaps()[roomId]?.p;
         return Number.isFinite(p) && power() - p < STRONGER;
       };
+      forceNow = () => Math.floor(power() / STRONGER);
       FINAL_SEEDS = 20;
       randomSeed = () => Math.floor(Math.random() * 2147483647);
       rated = /* @__PURE__ */ new Map();
@@ -1232,11 +1235,11 @@
     const { p, touched } = account;
     const used = /* @__PURE__ */ new Set();
     if (free) {
-      for (const list of Object.values(p.boardConfigs || {})) for (const b of list || []) used.add(b?.monsterId).add(b?.equipId);
+      for (const list2 of Object.values(p.boardConfigs || {})) for (const b of list2 || []) used.add(b?.monsterId).add(b?.equipId);
       for (const d of p.daycareSlots || []) used.add(d?.monsterId);
       for (const m of p.monsters) used.add(m.equipId);
     }
-    const differs = (list, there, test) => list.some((id) => {
+    const differs = (list2, there, test) => list2.some((id) => {
       if (touched.has(id)) return false;
       const now = there.find((x) => x.id === id);
       return !now || used.has(id) || !test(now);
@@ -1336,7 +1339,7 @@
     const main = /* @__PURE__ */ new Map();
     const rank = (m) => (m.tier ?? 0) * 1e10 + (complete(m) ? 1e9 : 0) + m.exp + genesOf(m);
     for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
-    const plans = (list) => list.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
+    const plans = (list2) => list2.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
     return [...plans([...main.values()]), ...shinies ? plans(p.monsters.filter((m) => m.shiny && main.get(m.gameId) !== m)) : []];
   }
   function copiesToTop(plan3) {
@@ -1405,14 +1408,14 @@
   }
   function waiting() {
     const all = player().monsters;
-    const list = new Map(masteryList({ shinies: true }).map((x) => [x.m.id, x]));
+    const list2 = new Map(masteryList({ shinies: true }).map((x) => [x.m.id, x]));
     for (const species of new Set(all.map((m) => m.gameId))) {
       const mine2 = all.filter((m) => m.gameId === species && genesOf(m) !== null && !((m.tier ?? 0) > 4));
-      const main = [...list.values()].find((x) => x.m.gameId === species);
+      const main = [...list2.values()].find((x) => x.m.gameId === species);
       const [top] = mine2.sort((a, b) => genesOf(b) - genesOf(a));
-      if (main && top && !list.has(top.id) && rarityOf(genesOf(top)) > rarityOf(genesOf(main.m))) list.set(top.id, planOf(top.id));
+      if (main && top && !list2.has(top.id) && rarityOf(genesOf(top)) > rarityOf(genesOf(main.m))) list2.set(top.id, planOf(top.id));
     }
-    return [...list.values()].filter((x) => x?.expLeft > 0 && !refused.has(x.m.id));
+    return [...list2.values()].filter((x) => x?.expLeft > 0 && !refused.has(x.m.id));
   }
   function careNext() {
     if (!herdFree()) return null;
@@ -1790,7 +1793,7 @@
   }
   function dropSpots(gameId, rarity = null) {
     const { ROOMS, getBoardMonstersFromRoomId } = globalThis.state.utils;
-    const boostedId = contextOf("daily")?.boostedMap?.roomId;
+    const boostedId2 = contextOf("daily")?.boostedMap?.roomId;
     const open2 = new Set(openRooms().map((x) => x.id));
     const rate = dropRate();
     const spots = [];
@@ -1803,7 +1806,7 @@
       } catch (_) {
         continue;
       }
-      const boosted = room.id === boostedId;
+      const boosted = room.id === boostedId2;
       const all = [...pool, ...room.extraMonsterDrops || []];
       const same2 = all.filter((v) => v.gameId === gameId);
       if (!same2.length) continue;
@@ -1843,9 +1846,9 @@
     const best = /* @__PURE__ */ new Set();
     const bySpecies = /* @__PURE__ */ new Map();
     for (const m of p.monsters) if (genesOf(m) !== null) bySpecies.set(m.gameId, [...bySpecies.get(m.gameId) || [], m]);
-    for (const list of bySpecies.values()) {
-      list.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
-      list.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
+    for (const list2 of bySpecies.values()) {
+      list2.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
+      list2.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
     }
     const reachable = cfg.sellRare ? null : openSpecies();
     const topped2 = new Set(p.monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
@@ -2833,20 +2836,20 @@
   function readyRewards() {
     const p = player();
     const q = quests();
-    const list = [];
+    const list2 = [];
     const levels = playerLevel() - p.lastLevelReward;
-    if (levels > 0) list.push({ name: "Recompensa de nível" + (levels > 1 ? " (" + levels + ")" : ""), icon: "yes", run: level });
-    if (q.seashell && q.seashell.readyAt <= Date.now()) list.push({ name: "Concha diária (sequência de " + q.seashell.streak + ")", icon: "yes", run: seashell });
-    if (q.tutorial?.ready && q.tutorial.step > 7) list.push({ name: "Quest principal concluída", icon: "quest", run: (mine2) => story("tutorial", mine2) });
-    if (q.cards?.ready) list.push({ name: "Quest de cartas concluída", icon: "quest", run: (mine2) => story("cards", mine2) });
-    if (q.xmas?.pass && q.xmas.tokensBank > 0) list.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
+    if (levels > 0) list2.push({ name: "Recompensa de nível" + (levels > 1 ? " (" + levels + ")" : ""), icon: "yes", run: level });
+    if (q.seashell && q.seashell.readyAt <= Date.now()) list2.push({ name: "Concha diária (sequência de " + q.seashell.streak + ")", icon: "yes", run: seashell });
+    if (q.tutorial?.ready && q.tutorial.step > 7) list2.push({ name: "Quest principal concluída", icon: "quest", run: (mine2) => story("tutorial", mine2) });
+    if (q.cards?.ready) list2.push({ name: "Quest de cartas concluída", icon: "quest", run: (mine2) => story("cards", mine2) });
+    if (q.xmas?.pass && q.xmas.tokensBank > 0) list2.push({ name: q.xmas.tokensBank + " tokens de Natal das invasões", icon: "xmas-token", run: bank });
     if (q.xmas) {
-      for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list.push({ name: "Natal: " + name, icon: "quest", run: (mine2) => xmasQuest(call, flag2, mine2) });
+      for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list2.push({ name: "Natal: " + name, icon: "quest", run: (mine2) => xmasQuest(call, flag2, mine2) });
     }
     const task = taskState();
-    if (task?.done) list.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
-    if (task?.canStart) list.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
-    return list.filter((r) => !(Date.now() < refused2.get(r.name)));
+    if (task?.done) list2.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
+    if (task?.canStart) list2.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
+    return list2.filter((r) => !(Date.now() < refused2.get(r.name)));
   }
   async function claimAll(mine2) {
     for (let i = 0; i < 30; i++) {
@@ -3135,9 +3138,9 @@
     openPanel("confirm", title2, (body) => {
       body.append(make("p", "", text2));
       if (lines.length) {
-        const list = make("div", "list");
-        list.append(...lines.map((line) => line instanceof Node ? line : make("div", "", line)));
-        body.append(list);
+        const list2 = make("div", "list");
+        list2.append(...lines.map((line) => line instanceof Node ? line : make("div", "", line)));
+        body.append(list2);
       }
       const end = make("div", "end");
       end.append(
@@ -3197,7 +3200,7 @@
 
   .page { flex: 0 1 auto; min-height: 0; max-height: min(100vh - 260px, 640px); overflow: auto; padding-bottom: 8px; }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 6px; } .link { padding: 2px 4px; border: 0; background: none; color: var(--blue); font-size: 12px; } .link:hover { text-decoration: underline; }
-  .pc { position: relative; margin: 0 8px 6px; background: var(--raise); border: 1px solid #2f3546; border-radius: 9px; overflow: hidden; } .pc.on { border-color: var(--green); } .pc.open { border-color: var(--blueline); } .pc.drag { opacity: .5; border-style: dashed; }
+  .pc { position: relative; margin: 0 8px 6px; background: var(--raise); border: 1px solid #2f3546; border-radius: 9px; overflow: hidden; } .pc.on { border-color: var(--green); } .pc.joined { border-color: var(--green); border-style: dashed; } .pc.open { border-color: var(--blueline); } .pc.drag { opacity: .5; border-style: dashed; }
   .pc .row1 { display: flex; align-items: center; gap: 9px; padding: 8px 6px 8px 4px; } .pc .grip { width: 22px; height: 34px; flex: none; padding: 0; border: 0; background: none; color: #69728a; font-size: 14px; letter-spacing: -2px; cursor: grab; touch-action: none; } .pc .grip:hover { color: #fff; }
   .pc .main2 { flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; } .pc .main2 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pc .sub { display: block; color: var(--soft); font-size: 12px; } .pc .sub.bad { color: var(--amber); }
   .pc .mini { width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 14px; } .pc .mini:hover { background: var(--high); color: #fff; }
@@ -3451,15 +3454,15 @@
     }
     return searchGroup(order, status, mine2, before, pick.room, true);
   }
-  async function searchGroup(list, status, mine2, before, only, last4) {
-    if (!list.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
-    const ids = new Set(list.map((x) => x.m.id));
-    const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
+  async function searchGroup(list2, status, mine2, before, only, last5) {
+    if (!list2.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
+    const ids = new Set(list2.map((x) => x.m.id));
+    const ready = new Set(list2.filter((x) => x.need && !x.missing).map((x) => x.m.id));
     const stats = roomStats();
     const rooms = openRooms().filter((r) => !only || r.id === only.id).map((room) => {
       const seen = seenIn(room.id, stats);
       const xp = xpOf(room.id);
-      return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
+      return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list2.length) / room.staminaCost };
     }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
     for (const [i, x] of rooms.entries()) {
@@ -3469,7 +3472,7 @@
       const base = await readyTeam(x.room.id, mine2, { min: cfg.masterChance });
       const filled = base && await fillGaps(x.room, base, ids, mine2, ids);
       const learning = filled ? filled.criaturas.filter((c) => ids.has(c.id)).length : 0;
-      const enough = learning >= Math.min(list.length, Math.max(1, filled?.criaturas.length - 1));
+      const enough = learning >= Math.min(list2.length, Math.max(1, filled?.criaturas.length - 1));
       const { teams } = enough ? { teams: [filled] } : await searchTeams(x.room.id, "velocidade", () => {
       }, mine2, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids, starts: setupsOf("grupo:" + x.room.id).map((s) => s.setup) });
       if (teams[0] && percentOf(teams[0]) >= cfg.masterChance) remember("grupo:" + x.room.id, x.room.id, teams[0], "");
@@ -3481,7 +3484,7 @@
         if (count2 && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count: count2, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
       }
     }
-    if (!best && last4) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only ? "em " + roomName(only.id) + " " : "") + "levando " + (list.length > 4 ? "criaturas que precisam de XP" : list.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Configurações, Masterizar.");
+    if (!best && last5) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only ? "em " + roomName(only.id) + " " : "") + "levando " + (list2.length > 4 ? "criaturas que precisam de XP" : list2.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Configurações, Masterizar.");
     return best;
   }
   function tellChanges(before, ids) {
@@ -3993,31 +3996,31 @@
     worker = null;
     unlock();
   }
-  function showTeams(list, r) {
-    list.append(make("div", "head", r.nome + (r.soPrimeiroAndar ? " (só o 1º andar)" : "")));
-    if (r.motivo) return list.append(make("div", "off", "Sem cálculo: " + r.motivo));
+  function showTeams(list2, r) {
+    list2.append(make("div", "head", r.nome + (r.soPrimeiroAndar ? " (só o 1º andar)" : "")));
+    if (r.motivo) return list2.append(make("div", "off", "Sem cálculo: " + r.motivo));
     r.times.forEach((team, i) => {
       const wins = Math.round(team.vitoria * 100);
-      list.append(make(
+      list2.append(make(
         "div",
         wins === 100 ? "on" : "off",
         (r.times.length > 1 ? i + 1 + "º: " : "") + "vence em " + wins + "% das simulações, rank " + team.rank + " de " + r.maxRank + (team.ticks ? ", " + team.ticks + " ticks" : "") + (team.ganham === void 0 ? "" : ", " + team.ganham + " ganham XP")
       ));
-      team.criaturas.forEach((c, j) => list.append(make("div", "unit", j + 1 + ". " + describe(c) + (team.casas ? ", casa " + team.casas[j] : ""))));
-      if (team.presas) list.append(make("div", "off", "Corredor: " + team.presas + " criatura(s) não alcançam o inimigo. O cálculo está otimista."));
+      team.criaturas.forEach((c, j) => list2.append(make("div", "unit", j + 1 + ". " + describe(c) + (team.casas ? ", casa " + team.casas[j] : ""))));
+      if (team.presas) list2.append(make("div", "off", "Corredor: " + team.presas + " criatura(s) não alcançam o inimigo. O cálculo está otimista."));
       if (team.casas && suggested?.teams === r.times) {
         const acts = make("div", "pickteam");
         acts.append(make("button", "btn", "Usar este time", () => useTeam(team, "manual")), make("button", "btn", "Lutar com este", () => {
           if (useTeam(team, "autoplay")) openStart({ board: true });
         }));
-        list.append(acts);
+        list2.append(acts);
       }
-      list.append(make("div", "test"));
+      list2.append(make("div", "test"));
     });
-    if (r.ignorados) list.append(make("div", "off", "Confiança baixa: inimigos com habilidade ou item fora do cálculo."));
-    if (r.times.length > 1 && r.foraDoCalculo.length) list.append(make("div", "off", "Suas criaturas fora do cálculo: " + r.foraDoCalculo.join(", ") + "."));
+    if (r.ignorados) list2.append(make("div", "off", "Confiança baixa: inimigos com habilidade ou item fora do cálculo."));
+    if (r.times.length > 1 && r.foraDoCalculo.length) list2.append(make("div", "off", "Suas criaturas fora do cálculo: " + r.foraDoCalculo.join(", ") + "."));
   }
-  function calculate(mapName, goal, list, status) {
+  function calculate(mapName, goal, list2, status) {
     if (goal === "xp") {
       log("A estimativa não conta XP. Uso o time que vence mais rápido.", "warn");
       goal = "velocidade";
@@ -4026,7 +4029,7 @@
     if (!deck) return log("Não consegui ler suas criaturas e equipamentos.", "bad");
     suggested = null;
     stopOptimizer();
-    list.replaceChildren();
+    list2.replaceChildren();
     status.textContent = "Calculando...";
     root.querySelectorAll(".calc").forEach((b) => {
       b.disabled = true;
@@ -4060,13 +4063,13 @@
         if (data2.times[0].vitoria === 1) won++;
       }
       if (mapName && data2.times?.every((t) => t.casas)) suggested = { map: mapName, teams: data2.times };
-      if (mapName || data2.times) showTeams(list, data2);
+      if (mapName || data2.times) showTeams(list2, data2);
       status.textContent = "Calculando... " + data2.feito + " de " + data2.total;
     };
     worker.postMessage({ deck, mapa: mapName, criterio: goal });
     notify("mudou");
   }
-  async function searchCurrent(goal, list, status) {
+  async function searchCurrent(goal, list2, status) {
     const s = readState();
     const room = roomNow();
     if (!s?.map || !room) {
@@ -4081,12 +4084,12 @@
       engine();
     } catch (error) {
       log("Motor de batalha do jogo indisponível. Usando a estimativa.", "warn");
-      calculate(s.map, goal, list, status);
+      calculate(s.map, goal, list2, status);
       return false;
     }
     stopOptimizer();
     suggested = null;
-    list.replaceChildren();
+    list2.replaceChildren();
     root.querySelectorAll(".calc").forEach((b) => {
       b.disabled = true;
     });
@@ -4101,7 +4104,7 @@
       }, mine2, { learners });
       if (learners) for (const t of r.teams) t.ganham = t.criaturas.filter((c) => learners.has(c.id)).length;
       suggested = { map: s.map, teams: r.teams };
-      showTeams(list, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === "multi" });
+      showTeams(list2, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === "multi" });
       status.textContent = "Pronto: " + r.fights + " batalhas no motor do jogo.";
       log("Melhor time, " + s.map + ": vence " + Math.round(r.teams[0].vitoria * 100) + "%.", r.teams[0].vitoria > 0 ? "good" : "warn");
     });
@@ -4129,10 +4132,10 @@
     log("Time colocado no mapa: " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
     return true;
   }
-  async function trySandbox(list, status) {
+  async function trySandbox(list2, status) {
     if (!suggested) return log("Calcule o mapa atual antes de testar.", "warn");
     const { map, teams } = suggested;
-    const lines = list.querySelectorAll(".test");
+    const lines = list2.querySelectorAll(".test");
     lines.forEach((l) => {
       l.textContent = "";
     });
@@ -4164,17 +4167,17 @@
       row.append(goal);
       if (typeof initialGoal === "string") goal.value = initialGoal;
       const status = make("p", "", "Usa suas criaturas e todos os seus itens, até os já equipados.");
-      const list = make("div", "list teams");
-      Object.assign(ui, { list, status });
+      const list2 = make("div", "list teams");
+      Object.assign(ui, { list: list2, status });
       const end = make("div", "end");
-      const tryIt = make("button", "btn calc try", "Testar no sandbox", () => trySandbox(list, status));
+      const tryIt = make("button", "btn calc try", "Testar no sandbox", () => trySandbox(list2, status));
       tryIt.disabled = true;
       end.append(
         tryIt,
-        make("button", "btn calc", "Todos os mapas", () => calculate(null, goal.value, list, status)),
-        make("button", "btn calc", "Mapa atual", () => searchCurrent(goal.value, list, status))
+        make("button", "btn calc", "Todos os mapas", () => calculate(null, goal.value, list2, status)),
+        make("button", "btn calc", "Mapa atual", () => searchCurrent(goal.value, list2, status))
       );
-      body.append(row, status, list, make("p", "off", "Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição."), end);
+      body.append(row, status, list2, make("p", "off", "Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição."), end);
     }, stopOptimizer);
     return ui;
   }
@@ -4523,20 +4526,20 @@
 
   // mod/src/janelas/dados-stats.js
   function copies(refreshStock) {
-    const list = make("div", "list teams");
+    const list2 = make("div", "list teams");
     const now = make("div", "result", "O resultado de cada cópia aparece aqui.");
     const done = make("div", "list rolls");
     done.hidden = true;
     let rolling = false;
     const draw = () => {
-      list.replaceChildren();
+      list2.replaceChildren();
       let plans = [];
       try {
         plans = masteryList().filter((x) => x.missing && rollable(x, true).length);
       } catch (error) {
         log("Dados: " + (error instanceof Halt ? error.message : "erro ao ler as criaturas."), "bad");
       }
-      if (!plans.length) list.append(make("div", "off", "Nenhuma repetida para rolar agora."));
+      if (!plans.length) list2.append(make("div", "off", "Nenhuma repetida para rolar agora."));
       for (const x of plans) {
         const spare = rollable(x, true);
         const uses = Math.min(spare.length, x.missing);
@@ -4553,7 +4556,7 @@
         });
         row.disabled = rolling;
         row.append(face(x.m.gameId, genesOf(x.m), x.m.shiny), title(x) + ": " + uses + " de " + x.missing + " " + RARITY_NAMES[x.rarity] + "(s) que faltam, " + (roll ? pct(roll.chance) + " por dado" : "sem dados"));
-        list.append(row);
+        list2.append(row);
       }
     };
     async function start(x) {
@@ -4581,7 +4584,7 @@
       draw();
     }
     draw();
-    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list];
+    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list2];
   }
   function openDice(selected) {
     openPanel("dice", "Rodar stats", (body) => {
@@ -4647,8 +4650,8 @@
     const grid = make("div", "grid");
     const draw = () => {
       const words2 = find2.value.trim().toLowerCase();
-      const list = cells.filter((c) => c.name.toLowerCase().includes(words2));
-      grid.replaceChildren(...list.length ? list.map((c) => cellOf(c, onPick)) : [make("p", "off", cells.length ? "Nada com esse nome." : "Nada para escolher agora.")]);
+      const list2 = cells.filter((c) => c.name.toLowerCase().includes(words2));
+      grid.replaceChildren(...list2.length ? list2.map((c) => cellOf(c, onPick)) : [make("p", "off", cells.length ? "Nada com esse nome." : "Nada para escolher agora.")]);
     };
     find2.addEventListener("input", draw);
     row.append(find2);
@@ -4681,7 +4684,7 @@
       if (!estado.busy) estado.doing = "itens: testando em " + roomName(roomId);
       const place2 = sim.arena(roomId);
       const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
-      const test = async (list) => {
+      const test = async (list2) => {
         let wins = 0;
         let points = 0;
         for (const seed of seeds) {
@@ -4690,7 +4693,7 @@
             checkEpoch(mine2);
             sliceEnd = performance.now() + 12;
           }
-          const f = sim.fight(place2, list, seed);
+          const f = sim.fight(place2, list2, seed);
           wins += f.won ? 1 : 0;
           points += f.won ? 1 + 0.3 * (1 - f.ticks / place2.maxTicks) : 0.3 * (1 - f.foesLeft);
         }
@@ -4741,11 +4744,11 @@
       dust: Math.max(0, (prev.dust || 0) + Number(reply.dustDiff)),
       equips: [...prev.equips.filter((x) => !gone2.includes(x.id)), next],
       // Como o jogo faz: os times salvos perdem o item que não existe mais.
-      boardConfigs: Object.fromEntries(Object.entries(prev.boardConfigs || {}).map(([k, list]) => [k, Array.isArray(list) ? list.map((x) => gone2.includes(x?.equipId) ? { ...x, equipId: void 0 } : x) : list]))
+      boardConfigs: Object.fromEntries(Object.entries(prev.boardConfigs || {}).map(([k, list2]) => [k, Array.isArray(list2) ? list2.map((x) => gone2.includes(x?.equipId) ? { ...x, equipId: void 0 } : x) : list2]))
     }));
     try {
       const teams = loadTeams();
-      for (const list of Object.values(teams)) for (const team of list) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
+      for (const list2 of Object.values(teams)) for (const team of list2) for (const x of team) if (x.equipId === idA) x.equipId = next.id;
       localStorage.setItem(TEAMS_KEY, JSON.stringify(teams));
     } catch (_) {
     }
@@ -4763,7 +4766,7 @@
     const p = player();
     const used = new Set(p.monsters.map((m) => m.equipId).filter(Boolean).map(String));
     for (const setup of Object.values(p.boardConfigs || {})) for (const b of setup || []) if (b?.equipId) used.add(String(b.equipId));
-    for (const list of Object.values(loadTeams())) for (const team of list) for (const x of team) if (x.equipId) used.add(String(x.equipId));
+    for (const list2 of Object.values(loadTeams())) for (const team of list2) for (const x of team) if (x.equipId) used.add(String(x.equipId));
     for (const id of savedItems()) used.add(id);
     const free = p.equips.filter((e) => !used.has(String(e.id)));
     return free.filter((e) => {
@@ -5076,10 +5079,10 @@
   function goldSpots() {
     const stats = roomStats();
     const drops = perWin((b) => b.d ? 1 : 0) ?? 1;
-    const perStamina = perWin((b) => b.c ? b.o / b.c : 0) ?? GOLD_GUESS / 12;
+    const perStamina2 = perWin((b) => b.c ? b.o / b.c : 0) ?? GOLD_GUESS / 12;
     return openRooms().map((room) => {
       const seen = seenIn(room.id, stats);
-      const each = (seen?.wins >= 3 ? seen.gold / seen.wins : perStamina * room.staminaCost) + drops * SELL;
+      const each = (seen?.wins >= 3 ? seen.gold / seen.wins : perStamina2 * room.staminaCost) + drops * SELL;
       return { room, each: Math.round(each), value: each / room.staminaCost };
     }).sort((a, b) => b.value - a.value);
   }
@@ -5116,11 +5119,11 @@
   });
 
   // mod/src/objetivos/estamina.js
-  function potionsIn(list) {
+  function potionsIn(list2) {
     let amount = 0;
     let points = 0;
     let spent2 = 0;
-    for (const b of list) {
+    for (const b of list2) {
       spent2 += b.c || 0;
       for (const [key, tier, n] of b.i || []) if (key === "stamina") {
         amount += n;
@@ -5289,7 +5292,19 @@
     const got = () => sealedOf(gameId).filter((m) => !before.has(m.id)).length;
     const name = speciesName({ gameId });
     await ensureRoom(mine2);
-    const x = await lastPlan(gameId, mine2) ?? await plan(gameId, status, mine2);
+    let x = await lastPlan(gameId, mine2);
+    if (!x) {
+      const key = "semselada:" + gameId;
+      const sign = world() + "/" + forceNow();
+      if (gaveUp(key, sign)) throw new Halt("o time ainda não aguenta os andares de " + name + " selada. Tento de novo quando a conta crescer ou em algumas horas.");
+      try {
+        x = await plan(gameId, status, mine2);
+      } catch (error) {
+        checkEpoch(mine2);
+        if (error instanceof Halt) giveUp(key, "", sign);
+        throw error;
+      }
+    }
     keep(gameId, x);
     const { room } = x;
     let battles2 = 0;
@@ -5375,12 +5390,12 @@
   }
   function spent(task) {
     const end = task.ended?.at ?? Infinity;
-    const list = data.batalhas.filter((b) => b.t >= task.began && b.t <= end);
-    const sum = (key) => list.reduce((n, b) => n + (b[key] || 0), 0);
+    const list2 = data.batalhas.filter((b) => b.t >= task.began && b.t <= end);
+    const sum = (key) => list2.reduce((n, b) => n + (b[key] || 0), 0);
     const now = task.ended?.count ?? count;
     const diff = (key) => now[key] - task.count[key];
-    const fell = potionsIn(list);
-    return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
+    const fell = potionsIn(list2);
+    return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list2.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list2.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
   }
   var NEEDS, itemTitle, boostedSpot, FARM, ODDS, keepOnStop;
   var init_objetivos = __esm({
@@ -5426,7 +5441,7 @@
   // mod/src/plano/plano.js
   function protect() {
     const all = player()?.monsters ?? [];
-    const species = (list) => new Set(list.filter((s) => s.do === "masterizar").flatMap((s) => s.who).map((id) => all.find((m) => m.id === id)?.gameId).filter(Boolean));
+    const species = (list2) => new Set(list2.filter((s) => s.do === "masterizar").flatMap((s) => s.who).map((id) => all.find((m) => m.id === id)?.gameId).filter(Boolean));
     estado.species = species(plan2.steps);
     estado.withDice = species(plan2.steps.filter((s) => s.dice));
   }
@@ -5439,8 +5454,8 @@
     if (estado.dice && !findStep(estado.step)?.dice) estado.dice = false;
     notify("plano");
   }
-  function addSteps(list, { top = false } = {}) {
-    const steps = list.map(newStep);
+  function addSteps(list2, { top = false } = {}) {
+    const steps = list2.map(newStep);
     if (top) plan2.steps.unshift(...steps);
     else plan2.steps.push(...steps);
     plan2.made = true;
@@ -5614,8 +5629,8 @@
     }
   }
   function nextInLine(skipped) {
-    const list = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
-    return list.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list[0];
+    const list2 = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
+    return list2.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list2[0];
   }
   async function masterLoop(id, status, mine2, where2, enough, max) {
     estado.farming = id;
@@ -5766,8 +5781,8 @@
       find = (id) => player().monsters.find((m) => m.id === id);
       levelOf = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
       names = (step) => {
-        const list = step.who.map(find).filter(Boolean).map((m) => speciesName(m) + (m.shiny ? " shiny" : ""));
-        return list.length > 3 ? list.slice(0, 2).join(", ") + " e mais " + (list.length - 2) : list.join(list.length === 2 ? " e " : ", ").replace(/, ([^,]*)$/, " e $1");
+        const list2 = step.who.map(find).filter(Boolean).map((m) => speciesName(m) + (m.shiny ? " shiny" : ""));
+        return list2.length > 3 ? list2.slice(0, 2).join(", ") + " e mais " + (list2.length - 2) : list2.join(list2.length === 2 ? " e " : ", ").replace(/, ([^,]*)$/, " e $1");
       };
       real = (room) => room === BOOSTED ? boostedRoom()?.id ?? "" : room;
       where = (step) => step.room === BOOSTED ? "no boosted do dia" : step.room ? "em " + roomName(step.room) : "";
@@ -5820,12 +5835,12 @@
           fields: ["who", "room", "level"],
           title: (s) => "Upar " + (names(s) || "criaturas"),
           view(s) {
-            const list = s.who.map(planOf).filter(Boolean);
+            const list2 = s.who.map(planOf).filter(Boolean);
             if (!s.who.some(find)) return { ...gone, wait: "escolha uma criatura" };
             const left = growing(s);
-            const over = s.until && list.some((x) => x.cap < s.until);
+            const over = s.until && list2.some((x) => x.cap < s.until);
             const [near] = [...left].sort((a, b) => a.expLeft - b.expLeft);
-            const part = list.length ? list.reduce((sum, x) => sum + Math.min(1, x.level / goalOf(s, x)), 0) / list.length : 1;
+            const part = list2.length ? list2.reduce((sum, x) => sum + Math.min(1, x.level / goalOf(s, x)), 0) / list2.length : 1;
             return { text: join(near ? speciesName(near.m) + " " + near.level + "/" + goalOf(s, near) : "todas no nível", s.until ? "até o nível " + s.until + (over ? " ou o máximo do tier" : "") : "até o máximo do tier", where(s)), done: !left.length, part };
           },
           async run(s, { status, mine: mine2, enough }) {
@@ -5906,9 +5921,9 @@
           fields: [],
           title: () => "Zerar mapas",
           view() {
-            const list = pendingRooms();
-            const [next] = list;
-            return next ? { text: list.length + " por zerar · próximo: " + roomName(next.id), ...list.every((r) => tooHard.has(r.id)) && { wait: "falta força para " + roomName(next.id) } } : { text: "nenhum por zerar", done: true };
+            const list2 = pendingRooms();
+            const [next] = list2;
+            return next ? { text: list2.length + " por zerar · próximo: " + roomName(next.id), ...list2.every((r) => tooHard.has(r.id)) && { wait: "falta força para " + roomName(next.id) } } : { text: "nenhum por zerar", done: true };
           },
           run: (s, { mine: mine2, enough }) => clearRooms(mine2, enough)
         },
@@ -5941,6 +5956,301 @@
     }
   });
 
+  // mod/src/plano/combinar.js
+  function wantsOf(step) {
+    const m = step.do === "masterizar" ? planOf(step.who[0]) : null;
+    if (step.do === "task") {
+      const t = taskState();
+      return !t?.gameId || t.done ? [] : [{ rate: new Map(openRooms().map((r) => [r.id, foesOf(r.id, t.gameId) / r.staminaCost])), w: 1, text: "a task de " + t.name }];
+    }
+    if (step.do === "cacar") return step.game ? [{ rate: perStamina(dropSpots(step.game)), w: 1, drop: true, text: "a caça de " + speciesName({ gameId: step.game }) }] : [];
+    if (step.do === "item") return step.game ? [{ rate: new Map(itemSpots(step.game).map((x) => [x.room.id, x.perStamina ?? x.chance / x.room.staminaCost])), w: 1, text: "o item do plano" }] : [];
+    if (step.do === "upar") return [{ ids: growing(step).map((x) => x.m.id) }];
+    if (!m || m.ready || m.done) return [];
+    const later = !m.missing && copiesToTop(m) > 0;
+    return [
+      ...m.missing || later ? [{ rate: perStamina(dropSpots(m.m.gameId, m.missing ? m.rarity : null)), w: later ? LATER : 1, drop: true, text: "as cópias de " + speciesName(m.m) }] : [],
+      ...m.expLeft ? [{ ids: [m.m.id] }] : []
+    ];
+  }
+  async function teamIn(room, must, ids, mine2, search, min) {
+    const learners = new Set([...ids].filter((id) => !inDaycareNow(id)));
+    const base = await readyTeam(room.id, mine2, { min });
+    const seated = base && (must ? await seat(room, base, must, mine2) : base);
+    if (seated) return learners.size && percentOf(seated) >= cfg.masterChance ? fillGaps(room, seated, learners, mine2, learners) : seated;
+    const key = "junto:" + room.id + ":" + (must?.id ?? "");
+    if (!search || hopeless(room.id, min) || gaveUp(key, "")) return null;
+    const { teams } = await searchTeams(room.id, "velocidade", () => {
+    }, mine2, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, must, learners: learners.size ? new Map([...learners].map((id) => [id, 1])) : null });
+    const [best] = teams.filter((t) => percentOf(t) >= min);
+    if (!best) giveUp(key, room.id, "");
+    return best ?? null;
+  }
+  async function combine(main, others, status, mine2) {
+    if (!JOINS.includes(main.do) || !others.length) return null;
+    const steps = [main, ...others];
+    const wants = steps.flatMap((step) => wantsOf(step).map((x) => ({ ...x, step })));
+    const first = wants.filter((x) => x.step === main);
+    if (!first.length || main.dice && !planOf(main.who[0])?.expLeft) return null;
+    const only = main.room ? roomFor(main.room) : null;
+    const fits = (step, room) => step === main || !step.room || roomFor(step.room)?.id === room.id;
+    const rooms = openRooms().filter((r) => (only ? r.id === only.id : true) && !banned.has(r.id));
+    const ids = new Set(wants.flatMap((x) => x.ids ?? []));
+    const mine1 = first.find((x) => x.ids);
+    const must = main.do === "masterizar" && mine1 ? planOf(main.who[0]).m : null;
+    const xpRate = new Map(openRooms().map((r) => [r.id, xpOf(r.id) / r.staminaCost]));
+    const topOf = (rate) => Math.max(0, ...rooms.map((r) => rate.get(r.id) || 0));
+    const xpTop = topOf(xpRate);
+    const seats = (r) => Math.min(r.maxTeamSize || 4, ids.size);
+    const manyTop = Math.max(0, ...rooms.map((r) => (xpRate.get(r.id) || 0) * seats(r)));
+    const tops = new Map(wants.filter((x) => x.rate).map((x) => [x, topOf(x.rate)]));
+    const share = (x, r) => tops.get(x) && fits(x.step, r) ? (x.rate.get(r.id) || 0) / tops.get(x) : 0;
+    const worth2 = (r, learning) => wants.reduce((sum, x) => sum + (x.rate ? x.w * share(x, r) : 0), 0) + (ids.size && manyTop ? xpRate.get(r.id) * learning / manyTop : 0);
+    const mainPart = (r) => Math.max(...first.map((x) => x.rate ? share(x, r) : xpTop ? xpRate.get(r.id) / xpTop : 0));
+    const list2 = rooms.map((room) => ({ room, top: worth2(room, seats(room)) * (last3 === room.id ? STAY : 1), part: mainPart(room) })).filter((x) => x.part >= MAIN_LEAST).sort((a, b) => b.top - a.top).slice(0, ROOMS_TRIED2);
+    let best = null;
+    for (const [i, { room, top }] of list2.entries()) {
+      if (best && best.gain >= top) break;
+      status("Vendo o que dá para juntar em " + roomName(room.id) + "...");
+      const team = await teamIn(room, must, ids, mine2, i < 2 || !best, mine1 ? cfg.masterChance : cfg.copyChance);
+      if (!team) continue;
+      const inTeam = new Set(team.criaturas.map((c) => c.id));
+      const learning = [...ids].filter((id) => inTeam.has(id)).length;
+      const served = wants.filter((x) => x.rate ? share(x, room) > 0 : x.ids.some((id) => inTeam.has(id)));
+      if (!served.some((x) => x.step === main)) continue;
+      const gain = team.vitoria * worth2(room, learning) * (last3 === room.id ? STAY : 1);
+      if (!best || gain > best.gain) best = { room, team, served, learning, gain, floor: 0 };
+    }
+    if (!best) return null;
+    const climb = climbTo(steps, best.room);
+    if (climb && (climb.next < RED || !best.served.some((x) => x.drop))) {
+      const higher = await rateTeam(best.room.id, best.team.pecas, mine2, void 0, climb.next, cfg.masterChance);
+      if (percentOf(higher) >= cfg.masterChance) Object.assign(best, { floor: climb.next, team: higher, climbing: climb.step });
+    }
+    const ends = /* @__PURE__ */ new Set([...best.served.map((x) => x.step), ...best.climbing ? [best.climbing] : []]);
+    return ends.size < 2 ? null : { ...best, main, steps, ends };
+  }
+  function textOf({ served, learning, climbing, floor }) {
+    return list([...new Set(served.filter((x) => x.text).map((x) => x.text)), ...learning ? ["a XP de " + learning + (learning > 1 ? " criaturas" : " criatura")] : [], ...climbing ? ["o " + floorName(floor)] : []]);
+  }
+  async function runCombined(x, status, mine2, enough) {
+    const { room, floor, team, main, steps, ends } = x;
+    const text2 = textOf(x);
+    const stage = stageOf(steps);
+    const began = Date.now();
+    const counted = [...ends].filter((s) => s.do === "cacar" || s.do === "item").map((s) => ({ s, base: s.got }));
+    const count2 = () => {
+      let changed2 = false;
+      for (const { s, base } of counted) {
+        const n = base + data.batalhas.filter((b) => b.t >= began && (s.do === "cacar" ? b.d?.g === s.game : b.e?.[0] === s.game)).length;
+        if (n !== s.got) {
+          s.got = n;
+          changed2 = true;
+        }
+      }
+      if (changed2) savePlan();
+    };
+    let asked = 0;
+    let over = false;
+    const done = () => {
+      if (!over && Date.now() - asked > 1e3) {
+        asked = Date.now();
+        count2();
+        over = stageOf(steps) !== stage || floor > 0 && reached(room.id) >= floor && !!x.climbing;
+      }
+      return over || enough();
+    };
+    last3 = room.id;
+    log("Caçada combinada em " + roomName(room.id) + (floor ? " no " + floorName(floor) : "") + " (vence " + percentOf(team) + "%): adianta " + text2 + ". Time: " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
+    estado.combo = { room: room.id, steps: new Set([...ends].map((s) => s.id)), text: text2 };
+    const hunted = counted.find(({ s }) => s.do === "cacar")?.s.game ?? null;
+    if (main.do === "masterizar") estado.farming = main.who[0];
+    if (hunted) estado.hunting = hunted;
+    for (const c of team.criaturas) estado.chosen.add(c.id);
+    try {
+      await fightUntil({ room, team, floor, done, what: "caçada combinada", status: (say2) => status(say2.startsWith("Lutando") ? "Em " + roomName(room.id) + (floor ? ", " + floorName(floor) : "") + ", de uma vez: " + text2 + "." : say2), mine: mine2, min: Math.min(cfg.copyChance, cfg.masterChance) });
+    } catch (error) {
+      banned.add(room.id);
+      last3 = null;
+      throw error;
+    } finally {
+      count2();
+      Object.assign(estado, { combo: null, farming: null, hunting: null });
+      estado.chosen.clear();
+    }
+  }
+  async function freeForMain(main, mine2) {
+    if (!["masterizar", "upar"].includes(main.do)) return;
+    for (const id of main.who) if (inDaycareNow(id) && planOf(id)?.expLeft && player().monsters.some((m) => m.id === id)) await takeOut(id, mine2);
+  }
+  var JOINS, ROOMS_TRIED2, MAIN_LEAST, LATER, STAY, boostedId, perStamina, foesOf, stageOf, climbTo, banned, last3, list, forgetBanned;
+  var init_combinar = __esm({
+    "mod/src/plano/combinar.js"() {
+      init_andares();
+      init_farmar();
+      init_memoria();
+      init_times();
+      init_batalhas();
+      init_chances();
+      init_itens();
+      init_vaga_creche();
+      init_config();
+      init_estado();
+      init_jogo();
+      init_registro();
+      init_caca();
+      init_escolhido();
+      init_grupo();
+      init_maestria();
+      init_xp();
+      init_plano();
+      init_tipos();
+      JOINS = ["task", "masterizar", "upar", "cacar", "item"];
+      ROOMS_TRIED2 = 8;
+      MAIN_LEAST = 0.5;
+      LATER = 0.5;
+      STAY = 1.1;
+      boostedId = () => contextOf("daily")?.boostedMap?.roomId ?? null;
+      perStamina = (spots) => new Map(spots.filter((x) => x.open !== false).map((x) => [x.room.id, x.perStamina]));
+      foesOf = (roomId, gameId) => {
+        try {
+          return globalThis.state.utils.getBoardMonstersFromRoomId(roomId).filter((v) => v.villain !== false && v.gameId === gameId).length;
+        } catch (_) {
+          return 0;
+        }
+      };
+      stageOf = (steps) => JSON.stringify([boostedId(), ...steps.map((s) => {
+        const m = s.do === "masterizar" ? planOf(s.who[0]) : null;
+        const t = s.do === "task" ? taskState() : null;
+        return [s.id, s.room, m && [m.tier, m.missing > 0, m.expLeft > 0], t && [t.gameId, t.done], s.do === "upar" && growing(s).map((x) => x.m.id).sort(), s.amount && s.got >= s.amount];
+      })]);
+      climbTo = (steps, room) => {
+        const s = hasFloors() && room.id !== boostedId() && reached(room.id) >= 0 && steps.find((x) => x.do === "subir" && (!x.room || x.room === room.id));
+        const next = reached(room.id) + 1;
+        return s && next <= (s.until || Math.min(TOP, cfg.climbTo)) ? { step: s, next } : null;
+      };
+      banned = /* @__PURE__ */ new Set();
+      last3 = null;
+      list = (parts) => parts.join(", ").replace(/, ([^,]*)$/, " e $1");
+      forgetBanned = () => banned.clear();
+    }
+  });
+
+  // mod/src/roteiro/despertar.js
+  function outlook(m) {
+    const tier = m.tier ?? 0;
+    const utils = globalThis.state.utils;
+    const runes = GENES.map((g) => ({ gene: g, need: Math.max(0, 20 - m[g]), have: stock(GENE_RUNES[g]) })).filter((x) => x.need);
+    const buy = runes.reduce((sum, x) => sum + Math.max(0, x.need - x.have), 0);
+    const xp = Math.max(0, utils.expAtLevel(50) - m.exp);
+    let copies2 = 0;
+    for (let t = tier; t < 4; t++) copies2 += (5 - t) * COPY_COST[t + 2];
+    const path = speciesName(m) === "Bear" && quests().tutorial && quests().tutorial.step <= 24;
+    return { m, tier, runes, runesNeeded: runes.reduce((s, x) => s + x.need, 0), runesMissing: buy, xp, path, effort: buy * RUNE_COST + xp / XP_PER_STAMINA2 + copies2 - (path ? PATH_BONUS : 0) };
+  }
+  function awakenList() {
+    const best = /* @__PURE__ */ new Map();
+    for (const m of player().monsters) {
+      if (genesOf(m) === null || (m.tier ?? 0) > 4 || isGazer(m)) continue;
+      const x = outlook(m);
+      if (!best.has(m.gameId) || best.get(m.gameId).effort > x.effort) best.set(m.gameId, x);
+    }
+    return [...best.values()].sort((a, b) => a.effort - b.effort);
+  }
+  function injections() {
+    return player().monsters.filter((m) => m.tier === 6 && genesOf(m) !== null && genesOf(m) < 100).map((m) => ({
+      m,
+      missing: GENES.filter((g) => m[g] < 20).map((g) => ({ gene: g, need: 20 - m[g] })),
+      options: sealedFor(m.gameId).map((s) => ({ s, gain: GENES.reduce((sum, g) => sum + Math.max(0, s[g] - m[g]), 0) })).filter((x) => x.gain).sort((a, b) => Number(isGazer(a.s)) - Number(isGazer(b.s)) || b.gain - a.gain)
+    }));
+  }
+  async function useRunes(id, mine2) {
+    const target2 = () => {
+      const m = player().monsters.find((x) => x.id === id);
+      if (!m) throw new Halt("A criatura saiu do deck.");
+      return m;
+    };
+    let used = 0;
+    try {
+      for (const gene of GENES) {
+        while (target2()[gene] < 20 && stock(GENE_RUNES[gene]) > 0) {
+          const reply = await api("inventory.monsterStatRune", { rune: GENE_RUNES[gene], monsterId: id }, mine2);
+          if (!(Number(reply.nextStatValue) > target2()[gene])) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+          receive({ ...reply, inventoryDiff: reply.inventoryDiff ?? { [GENE_RUNES[gene]]: -1 } });
+          updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, [gene]: Number(reply.nextStatValue) } : m) }));
+          used++;
+        }
+      }
+    } finally {
+      if (used) act("runa", speciesName(target2()) + " subiu para " + genesOf(target2()) + "% de genes com " + used + " runa(s).", { m: target2() });
+    }
+  }
+  function stonesFor(id) {
+    if (inDaycareNow(id)) return null;
+    const plan3 = planOf(id);
+    if (!plan3?.expLeft) return null;
+    for (const tier of [5, 4, 3, 2, 1]) {
+      const amount = Math.min(stock("insightStone" + tier), Math.round(plan3.expLeft / STONES[tier]));
+      if (amount) return { tier, amount, full: amount * STONES[tier] >= plan3.expLeft };
+    }
+    return null;
+  }
+  async function useStones(id, mine2) {
+    const first = stonesFor(id);
+    if (inDaycareNow(id)) throw new Halt("Ela está na creche, e lá o jogo não aceita pedra. Tire de lá antes.");
+    const board = contextOf("board");
+    if (board.gameStarted && board.mode !== "sandbox" && board.boardConfig.some((b) => b.type === "player" && b.databaseId === id)) throw new Halt("Ela está lutando agora. Use a pedra quando a batalha terminar.");
+    if (!first) throw new Halt("Nenhuma pedra do saber cabe agora sem desperdiçar.");
+    for (let i = 0; i < first.amount; i++) {
+      const reply = await api("inventory.insightStone", { rarity: first.tier, monsterId: id }, mine2);
+      if (!(Number(reply.addedExp) > 0)) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+      receive(reply);
+      updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, exp: m.exp + Number(reply.addedExp) } : m) }));
+    }
+    const plan3 = planOf(id);
+    act("runa", first.amount + " pedra(s) do saber em " + speciesName(plan3.m) + ": nível " + plan3.level + " de " + plan3.cap + ".", { m: plan3.m });
+  }
+  async function useAvarice(mine2) {
+    let gold = 0;
+    while (stock("runeAvarice") > 0) {
+      const reply = await api("inventory.useAvariceRune", void 0, mine2);
+      if (!(Number(reply.goldDiff) > 0)) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+      receive(reply);
+      gold += Number(reply.goldDiff);
+    }
+    act("runa", "Runas Avarentas viraram " + gold + " de gold.");
+  }
+  async function useBlank(mine2) {
+    if (!stock("runeBlank")) throw new Halt("Você não tem runa em branco.");
+    if ((player().gold || 0) < BLANK_GOLD) throw new Halt("Falta gold: cada runa em branco custa " + BLANK_GOLD + ".");
+    const reply = await api("inventory.useBlankRune", void 0, mine2);
+    if (!reply.rune) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
+    receive(reply);
+    act("runa", "A runa em branco virou " + (RUNE_NAMES[reply.rune] ?? reply.rune) + " e custou " + BLANK_GOLD + " de gold.");
+  }
+  var GENE_RUNES, STONES, RUNE_COST, XP_PER_STAMINA2, COPY_COST, PATH_BONUS, sealedFor, POINT_GOLD, usableRunes, BLANK_GOLD;
+  var init_despertar = __esm({
+    "mod/src/roteiro/despertar.js"() {
+      init_erros();
+      init_batalhas();
+      init_constantes();
+      init_jogo();
+      init_servidor();
+      init_maestria();
+      init_conta();
+      GENE_RUNES = { hp: "runeHp", ad: "runeAd", ap: "runeAp", armor: "runeAr", magicResist: "runeMr" };
+      STONES = [0, 1e4, 2e4, 5e4, 1e5, 5e5];
+      RUNE_COST = 480;
+      XP_PER_STAMINA2 = 9e3;
+      COPY_COST = [0, 0, 5, 15, 50, 150];
+      PATH_BONUS = 3e3;
+      sealedFor = (gameId) => player().monsters.filter((m) => m.tier === 5 && (m.gameId === gameId || isGazer(m)));
+      POINT_GOLD = 1e3;
+      usableRunes = (x) => x.runes.map((r) => ({ gene: r.gene, amount: Math.min(r.need, r.have) })).filter((r) => r.amount);
+      BLANK_GOLD = 3e3;
+    }
+  });
+
   // mod/src/plano/sugerir.js
   function worthList() {
     const row = sequence().filter((x) => x.plan);
@@ -5949,27 +6259,45 @@
     const good = all.filter(({ x }) => invest(x.m));
     return good.length ? good : all.slice(0, MASTER);
   }
+  function nextSealed() {
+    const x = awakenList().find((y) => y.tier === 4 && !y.xp && !sealedFor(y.m.gameId).length && sealedSpots(y.m.gameId).length);
+    return x ? { do: "selada", game: x.m.gameId, amount: 1, why: speciesName(x.m) + " já está no tier 4 nível 50. A selada da mesma espécie é o que falta para despertar e passar do nível 50" + (x.runesNeeded ? ", junto com " + x.runesNeeded + " ponto(s) de gene." : ".") } : null;
+  }
   function suggest() {
     const steps = [];
     if (taskState()) steps.push({ do: "task", why: "Dá poção, XP e marcas de caça. Vem primeiro sempre que há uma." });
     if (pendingRooms().some((r) => !tooHard.has(r.id))) steps.push({ do: "zerar", why: "É barato e abre mapas com mais XP e criaturas novas." });
-    const list = worthList();
-    const master = [...list.filter((y) => y.x.ready), ...list.filter((y) => !y.x.ready && !y.blocked)].slice(0, Math.max(MASTER, list.filter((y) => y.x.ready).length));
-    for (const { x, rank } of master) steps.push({ do: "masterizar", who: [x.m.id], why: x.ready ? "Já tem nível e cópias para subir de tier." : rank ? "É das que mais rendem para esta conta: nº " + rank + " do ranking, contando o que falta." : "Vale investir pelos genes." });
+    const list2 = worthList();
+    const master = [...list2.filter((y) => y.x.ready), ...list2.filter((y) => !y.x.ready && !y.blocked)].slice(0, Math.max(MASTER, list2.filter((y) => y.x.ready).length));
+    const sealed = nextSealed();
+    const ready = master.filter((y) => y.x.ready).length;
+    for (const [i, { x, rank }] of master.entries()) {
+      if (sealed && i === ready) steps.push(sealed);
+      steps.push({ do: "masterizar", who: [x.m.id], why: x.ready ? "Já tem nível e cópias para subir de tier." : rank ? "É das que mais rendem para esta conta: nº " + rank + " do ranking, contando o que falta." : "Vale investir pelos genes." });
+    }
+    if (sealed && !steps.includes(sealed)) steps.push(sealed);
     const used = new Set(master.map((y) => y.x.m.id));
-    const rest = list.filter((y) => !used.has(y.x.m.id) && y.x.expLeft && !inDaycareNow(y.x.m.id)).slice(0, 8);
+    const rest = list2.filter((y) => !used.has(y.x.m.id) && y.x.expLeft && !inDaycareNow(y.x.m.id)).slice(0, 8);
     if (rest.length) steps.push({ do: "upar", who: rest.map((y) => y.x.m.id), why: "As outras em que vale investir, várias por batalha." });
     if (hasFloors() && climbable().length) steps.push({ do: "subir", why: "Andar mais alto dá mais chance de shiny e, do 11 em diante, seladas." });
     return steps;
   }
   function refill(skip = () => false) {
     const have2 = /* @__PURE__ */ new Set([...plan2.steps.map(kindKey), ...plan2.gone]);
-    const list = suggest().filter((s) => {
+    const list2 = suggest().filter((s) => {
       const step = { who: [], ...s };
       return !have2.has(kindKey(step)) && !viewOf({ room: "", until: 0, got: 0, amount: 0, ...step }).done && !skip(step);
     });
-    if (list.length) addSteps(list);
-    return list.length;
+    if (list2.length) addSteps(list2);
+    return list2.length;
+  }
+  function addSealed() {
+    const sealed = nextSealed();
+    const key = sealed && kindKey({ who: [], ...sealed });
+    if (!sealed || plan2.gone.includes(key) || plan2.steps.some((s) => s.do === "selada")) return null;
+    const [step] = addSteps([sealed]);
+    moveStep(step.id, plan2.steps.findIndex((s) => !s.mine && !["task", "zerar"].includes(s.do)));
+    return step;
   }
   function rebuild2() {
     const before = { steps: [...plan2.steps], gone: [...plan2.gone] };
@@ -5988,8 +6316,10 @@
       init_andares();
       init_fases();
       init_jogo();
+      init_seladas();
       init_subir();
       init_caca();
+      init_despertar();
       init_maestria();
       init_ranking();
       init_plano();
@@ -6010,6 +6340,24 @@
       dropStep(s.id);
     }
   }
+  async function together(step, status, mine2, enough) {
+    if (planOf(step.who[0])?.ready && step.do === "masterizar") return false;
+    const others = plan2.steps.filter((s) => s !== step && runnable(s));
+    if (!others.length) return false;
+    await freeForMain(step, mine2);
+    const hunt = await combine(step, others, status, mine2);
+    if (!hunt || enough()) return !!hunt;
+    const from = estado.battles;
+    try {
+      await runCombined(hunt, status, mine2, enough);
+    } catch (error) {
+      checkEpoch(mine2);
+      if (!(error instanceof Halt)) throw error;
+      log("A caçada combinada parou: " + dot(error.message) + " Faço os passos de outro jeito.", "warn");
+      return estado.battles > from;
+    }
+    return true;
+  }
   async function walk(status, mine2) {
     const from = estado.battles;
     const over = () => estado.battles - from >= cfg.accountBattles;
@@ -6017,7 +6365,10 @@
     let claim = true;
     const failed = /* @__PURE__ */ new Set();
     stuck.clear();
+    forgetBanned();
     if (!plan2.steps.length) refill();
+    const sealed = cfg.planRefill && addSealed();
+    if (sealed) log("Coloquei no plano: " + TYPES.selada.title(sealed) + ". " + sealed.why);
     while (!over()) {
       checkEpoch(mine2);
       if (claim && readyRewards().length) try {
@@ -6031,6 +6382,7 @@
       if (grew2()) {
         stuck.clear();
         tooHard.clear();
+        forgetBanned();
       }
       clean();
       estado.focus = new Set(plan2.steps.flatMap((s) => s.who));
@@ -6060,7 +6412,7 @@
       };
       let why = "";
       try {
-        await type.run(step, { status, mine: mine2, enough });
+        if (!await together(step, status, mine2, enough)) await type.run(step, { status, mine: mine2, enough });
       } catch (error) {
         checkEpoch(mine2);
         if (!(error instanceof Halt)) throw error;
@@ -6069,9 +6421,10 @@
         estado.step = null;
       }
       if (!why && !stop && estado.battles === start && mark(step) === before) why = "não havia o que fazer agora";
+      const slow = step.do === "selada" ? "a selada demora" : "as cópias demoram";
       if (later && !why && findStep(step.id) === step) {
-        stuck.set(step.id, { sign, why: "Volto já: as cópias demoram a cair, então adianto os outros.", at: estado.battles });
-        log(type.title(step) + ": as cópias demoram a cair. Adianto os outros passos e volto.");
+        stuck.set(step.id, { sign, why: "Volto já: " + slow + " a cair, então adianto os outros.", at: estado.battles });
+        log(type.title(step) + ": " + slow + " a cair. Adianto os outros passos e volto.");
       } else if (why && findStep(step.id) === step && signOf(step) === sign) {
         stuck.set(step.id, { sign, why, at: estado.battles });
         failed.add(kindKey(step));
@@ -6094,7 +6447,9 @@
       init_registro();
       init_tarefas();
       init_objetivos();
+      init_maestria();
       init_recompensas();
+      init_combinar();
       init_plano();
       init_sugerir();
       init_tipos();
@@ -6112,8 +6467,8 @@
         const v = viewOf(s);
         return !v.wait && !v.done;
       };
-      nextStep = () => plan2.steps.find(runnable);
-      longHunt = (step, start) => !step.mine && estado.battles - start >= TURN && !!viewOf(step).cycle?.some((c) => c.key === "copias" && c.now) && plan2.steps.some((s) => s !== step && runnable(s));
+      nextStep = () => plan2.steps.find((s) => s.do === "masterizar" && planOf(s.who[0])?.ready && runnable(s)) ?? plan2.steps.find(runnable);
+      longHunt = (step, start) => !step.mine && estado.battles - start >= TURN && (step.do === "selada" || !!viewOf(step).cycle?.some((c) => c.key === "copias" && c.now)) && plan2.steps.some((s) => s !== step && runnable(s));
       startPlan = () => launch({
         name: "Plano",
         run: async (status, mine2) => {
@@ -6165,7 +6520,7 @@
     });
     grip.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      const list = card2.parentElement;
+      const list2 = card2.parentElement;
       grip.setPointerCapture(e.pointerId);
       card2.classList.add("drag");
       dragging = true;
@@ -6182,7 +6537,7 @@
         grip.removeEventListener("pointermove", move);
         card2.classList.remove("drag");
         dragging = false;
-        moveStep(step.id, [...list.querySelectorAll(".pc")].indexOf(card2));
+        moveStep(step.id, [...list2.querySelectorAll(".pc")].indexOf(card2));
         notify("plano");
       }, { once: true });
     });
@@ -6233,8 +6588,8 @@
   }
   function gamePicker(step) {
     const item = step.do === "item";
-    const list = farmChoices(item ? "item" : "criatura");
-    return picker(list.map((x) => ({ key: x.id, node: item ? ico("equips") : face(x.id, 0), name: x.name })), (id) => {
+    const list2 = farmChoices(item ? "item" : "criatura");
+    return picker(list2.map((x) => ({ key: x.id, node: item ? ico("equips") : face(x.id, 0), name: x.name })), (id) => {
       picking = null;
       editStep(step.id, { game: id, room: "", got: 0 });
     }, item ? "Procurar item" : "Procurar criatura");
@@ -6346,10 +6701,12 @@
     if (!step) return;
     const v = viewOf(step);
     const why = estado.step === step.id ? "" : estado.focus && stuckWhy(step) || v.wait || "";
+    const joined = estado.step !== step.id && !!estado.combo?.steps.has(step.id);
     card2.classList.toggle("on", estado.step === step.id);
+    card2.classList.toggle("joined", joined);
     card2.querySelector(".main2 b").textContent = TYPES[step.do].title(step);
     const sub = card2.querySelector(".sub");
-    sub.textContent = why ? (why.startsWith("Volto") ? "" : "Por enquanto não dá: ") + why : v.text;
+    sub.textContent = why ? (why.startsWith("Volto") ? "" : "Por enquanto não dá: ") + why : (joined ? "Junto nesta caçada · " : "") + v.text;
     sub.classList.toggle("bad", !!why);
     const bar = card2.querySelector(".track");
     bar.hidden = !Number.isFinite(v.part);
@@ -6414,13 +6771,13 @@
         open = null;
         say("Montei as sugestões de novo. O que você criou ou mudou ficou.", undo);
       }));
-      const list = make("div", "steps2");
-      list.append(...plan2.steps.map(cardOf));
+      const list2 = make("div", "steps2");
+      list2.append(...plan2.steps.map(cardOf));
       const add = button("add", null, adding ? "Cancelar" : "+ Adicionar ao plano", () => {
         adding = !adding;
         notify("plano");
       });
-      page.replaceChildren(top, list, ...plan2.steps.length ? [] : [make("p", "empty", "Plano vazio. Ao começar, o bot monta um com o que mais rende para a sua conta.")], add, ...adding ? [kinds()] : []);
+      page.replaceChildren(top, list2, ...plan2.steps.length ? [] : [make("p", "empty", "Plano vazio. Ao começar, o bot monta um com o que mais rende para a sua conta.")], add, ...adding ? [kinds()] : []);
       page.scrollTop = at;
       if (adding) reveal(".kinds");
       else if (open !== shown) reveal(".pc.open");
@@ -6605,13 +6962,13 @@
       if (hunt2.length) acts.append(act2("fight", hunt2.length > 1 ? "Caçar as " + hunt2.length : "Caçar", hunt2.map((game) => ({ do: "cacar", game, amount: 1 }))));
       return [line2, acts];
     }
-    const list = [...chosen].map((id) => player().monsters.find((m) => m.id === id)).filter(Boolean);
-    if (!list.length) return [make("p", "", "Toque em uma ou mais. ▲ já pode subir de tier.")];
-    const plans = list.map((m) => planOf(m.id)).filter(Boolean);
+    const list2 = [...chosen].map((id) => player().monsters.find((m) => m.id === id)).filter(Boolean);
+    if (!list2.length) return [make("p", "", "Toque em uma ou mais. ▲ já pode subir de tier.")];
+    const plans = list2.map((m) => planOf(m.id)).filter(Boolean);
     const line = make("div", "line");
     const about2 = make("div");
-    if (list.length === 1) {
-      const [m] = list;
+    if (list2.length === 1) {
+      const [m] = list2;
       const place2 = ranking().find((x) => x.gameId === m.gameId)?.place;
       const spots = dropSpots(m.gameId).filter((x) => x.open);
       about2.append(
@@ -6620,7 +6977,7 @@
       );
       line.append(face(m.gameId, genesOf(m), m.shiny), about2);
     } else {
-      about2.append(make("b", "", list.length + " escolhidas"), make("p", "", "Upar leva todas num passo só. Masterizar e caçar viram um passo para cada."));
+      about2.append(make("b", "", list2.length + " escolhidas"), make("p", "", "Upar leva todas num passo só. Masterizar e caçar viram um passo para cada."));
       line.append(about2, make("button", "link", "Limpar", () => {
         clear();
         notify("plano");
@@ -6629,9 +6986,9 @@
     const grow = plans.filter((x) => x.expLeft);
     if (grow.length) acts.append(act2("up", "Upar", [{ do: "upar", who: grow.map((x) => x.m.id) }]));
     if (plans.length) acts.append(act2("star-tier-4", "Masterizar", plans.map((x) => ({ do: "masterizar", who: [x.m.id] }))));
-    const hunt = [...new Set(list.map((m) => m.gameId))].filter((id) => dropSpots(id).some((x) => x.open));
+    const hunt = [...new Set(list2.map((m) => m.gameId))].filter((id) => dropSpots(id).some((x) => x.open));
     if (hunt.length) acts.append(act2("fight", "Caçar mais", hunt.map((game) => ({ do: "cacar", game }))));
-    if (list.length === 1) acts.append(button("btn", "mini-dicemanipulator", "Stats", () => openDice(list[0].id)));
+    if (list2.length === 1) acts.append(button("btn", "mini-dicemanipulator", "Stats", () => openDice(list2[0].id)));
     return [line, acts];
   }
   function herdPage() {
@@ -6675,13 +7032,13 @@
   }
   function drawHerd() {
     if (!page2?.isConnected || !player()) return;
-    let list;
+    let list2;
     try {
-      list = rows();
+      list2 = rows();
     } catch (_) {
       return page2.querySelector(".grid").replaceChildren(make("p", "off", "Não consegui ler as suas criaturas agora."));
     }
-    const sign = JSON.stringify([list.map((c) => [c.key, c.small, !!c.tag, c.mark]), [...chosen], cfg.herdShow, words]);
+    const sign = JSON.stringify([list2.map((c) => [c.key, c.small, !!c.tag, c.mark]), [...chosen], cfg.herdShow, words]);
     if (sign === drawn2) return;
     drawn2 = sign;
     for (const b of page2.querySelectorAll(".pill")) b.setAttribute("aria-pressed", String(b.dataset.key === cfg.herdShow));
@@ -6690,7 +7047,7 @@
       if (!chosen.delete(key)) chosen.add(key);
       drawHerd();
     };
-    page2.querySelector(".grid").replaceChildren(...list.length ? list.map((c) => cellOf({ ...c, on: chosen.has(c.key) }, pick)) : [make("p", "off", words ? "Nada com esse nome." : "Nenhuma aqui. Veja em Todas.")]);
+    page2.querySelector(".grid").replaceChildren(...list2.length ? list2.map((c) => cellOf({ ...c, on: chosen.has(c.key) }, pick)) : [make("p", "off", words ? "Nada com esse nome." : "Nenhuma aqui. Veja em Todas.")]);
     sheet.replaceChildren(...drawSheet());
   }
   var SHOW, SORT, chosen, words, page2, sheet, drawn2, levelOf2, text, clear, act2;
@@ -6752,121 +7109,6 @@
           return null;
         }
       };
-    }
-  });
-
-  // mod/src/roteiro/despertar.js
-  function outlook(m) {
-    const tier = m.tier ?? 0;
-    const utils = globalThis.state.utils;
-    const runes = GENES.map((g) => ({ gene: g, need: Math.max(0, 20 - m[g]), have: stock(GENE_RUNES[g]) })).filter((x) => x.need);
-    const buy = runes.reduce((sum, x) => sum + Math.max(0, x.need - x.have), 0);
-    const xp = Math.max(0, utils.expAtLevel(50) - m.exp);
-    let copies2 = 0;
-    for (let t = tier; t < 4; t++) copies2 += (5 - t) * COPY_COST[t + 2];
-    const path = speciesName(m) === "Bear" && quests().tutorial && quests().tutorial.step <= 24;
-    return { m, tier, runes, runesNeeded: runes.reduce((s, x) => s + x.need, 0), runesMissing: buy, xp, path, effort: buy * RUNE_COST + xp / XP_PER_STAMINA2 + copies2 - (path ? PATH_BONUS : 0) };
-  }
-  function awakenList() {
-    const best = /* @__PURE__ */ new Map();
-    for (const m of player().monsters) {
-      if (genesOf(m) === null || (m.tier ?? 0) > 4 || isGazer(m)) continue;
-      const x = outlook(m);
-      if (!best.has(m.gameId) || best.get(m.gameId).effort > x.effort) best.set(m.gameId, x);
-    }
-    return [...best.values()].sort((a, b) => a.effort - b.effort);
-  }
-  function injections() {
-    return player().monsters.filter((m) => m.tier === 6 && genesOf(m) !== null && genesOf(m) < 100).map((m) => ({
-      m,
-      missing: GENES.filter((g) => m[g] < 20).map((g) => ({ gene: g, need: 20 - m[g] })),
-      options: sealedFor(m.gameId).map((s) => ({ s, gain: GENES.reduce((sum, g) => sum + Math.max(0, s[g] - m[g]), 0) })).filter((x) => x.gain).sort((a, b) => Number(isGazer(a.s)) - Number(isGazer(b.s)) || b.gain - a.gain)
-    }));
-  }
-  async function useRunes(id, mine2) {
-    const target2 = () => {
-      const m = player().monsters.find((x) => x.id === id);
-      if (!m) throw new Halt("A criatura saiu do deck.");
-      return m;
-    };
-    let used = 0;
-    try {
-      for (const gene of GENES) {
-        while (target2()[gene] < 20 && stock(GENE_RUNES[gene]) > 0) {
-          const reply = await api("inventory.monsterStatRune", { rune: GENE_RUNES[gene], monsterId: id }, mine2);
-          if (!(Number(reply.nextStatValue) > target2()[gene])) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
-          receive({ ...reply, inventoryDiff: reply.inventoryDiff ?? { [GENE_RUNES[gene]]: -1 } });
-          updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, [gene]: Number(reply.nextStatValue) } : m) }));
-          used++;
-        }
-      }
-    } finally {
-      if (used) act("runa", speciesName(target2()) + " subiu para " + genesOf(target2()) + "% de genes com " + used + " runa(s).", { m: target2() });
-    }
-  }
-  function stonesFor(id) {
-    if (inDaycareNow(id)) return null;
-    const plan3 = planOf(id);
-    if (!plan3?.expLeft) return null;
-    for (const tier of [5, 4, 3, 2, 1]) {
-      const amount = Math.min(stock("insightStone" + tier), Math.round(plan3.expLeft / STONES[tier]));
-      if (amount) return { tier, amount, full: amount * STONES[tier] >= plan3.expLeft };
-    }
-    return null;
-  }
-  async function useStones(id, mine2) {
-    const first = stonesFor(id);
-    if (inDaycareNow(id)) throw new Halt("Ela está na creche, e lá o jogo não aceita pedra. Tire de lá antes.");
-    const board = contextOf("board");
-    if (board.gameStarted && board.mode !== "sandbox" && board.boardConfig.some((b) => b.type === "player" && b.databaseId === id)) throw new Halt("Ela está lutando agora. Use a pedra quando a batalha terminar.");
-    if (!first) throw new Halt("Nenhuma pedra do saber cabe agora sem desperdiçar.");
-    for (let i = 0; i < first.amount; i++) {
-      const reply = await api("inventory.insightStone", { rarity: first.tier, monsterId: id }, mine2);
-      if (!(Number(reply.addedExp) > 0)) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
-      receive(reply);
-      updatePlayer((prev) => ({ ...prev, monsters: prev.monsters.map((m) => m.id === id ? { ...m, exp: m.exp + Number(reply.addedExp) } : m) }));
-    }
-    const plan3 = planOf(id);
-    act("runa", first.amount + " pedra(s) do saber em " + speciesName(plan3.m) + ": nível " + plan3.level + " de " + plan3.cap + ".", { m: plan3.m });
-  }
-  async function useAvarice(mine2) {
-    let gold = 0;
-    while (stock("runeAvarice") > 0) {
-      const reply = await api("inventory.useAvariceRune", void 0, mine2);
-      if (!(Number(reply.goldDiff) > 0)) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
-      receive(reply);
-      gold += Number(reply.goldDiff);
-    }
-    act("runa", "Runas Avarentas viraram " + gold + " de gold.");
-  }
-  async function useBlank(mine2) {
-    if (!stock("runeBlank")) throw new Halt("Você não tem runa em branco.");
-    if ((player().gold || 0) < BLANK_GOLD) throw new Halt("Falta gold: cada runa em branco custa " + BLANK_GOLD + ".");
-    const reply = await api("inventory.useBlankRune", void 0, mine2);
-    if (!reply.rune) throw new Halt("Resposta inesperada. Recarregue o jogo para conferir.");
-    receive(reply);
-    act("runa", "A runa em branco virou " + (RUNE_NAMES[reply.rune] ?? reply.rune) + " e custou " + BLANK_GOLD + " de gold.");
-  }
-  var GENE_RUNES, STONES, RUNE_COST, XP_PER_STAMINA2, COPY_COST, PATH_BONUS, sealedFor, POINT_GOLD, usableRunes, BLANK_GOLD;
-  var init_despertar = __esm({
-    "mod/src/roteiro/despertar.js"() {
-      init_erros();
-      init_batalhas();
-      init_constantes();
-      init_jogo();
-      init_servidor();
-      init_maestria();
-      init_conta();
-      GENE_RUNES = { hp: "runeHp", ad: "runeAd", ap: "runeAp", armor: "runeAr", magicResist: "runeMr" };
-      STONES = [0, 1e4, 2e4, 5e4, 1e5, 5e5];
-      RUNE_COST = 480;
-      XP_PER_STAMINA2 = 9e3;
-      COPY_COST = [0, 0, 5, 15, 50, 150];
-      PATH_BONUS = 3e3;
-      sealedFor = (gameId) => player().monsters.filter((m) => m.tier === 5 && (m.gameId === gameId || isGazer(m)));
-      POINT_GOLD = 1e3;
-      usableRunes = (x) => x.runes.map((r) => ({ gene: r.gene, amount: Math.min(r.need, r.have) })).filter((r) => r.amount);
-      BLANK_GOLD = 3e3;
     }
   });
 
@@ -7085,7 +7327,7 @@
     let kind = "";
     const win = openPanel("data", "Histórico", (body) => {
       const sum = make("div", "sum");
-      const list = make("div", "list wide");
+      const list2 = make("div", "list wide");
       const note = make("p", "off");
       const draw = () => {
         const all = data.batalhas;
@@ -7102,9 +7344,9 @@
           box(big(stamina), "de stamina"),
           box(drops.length ? Math.round(averages(drops.map((b) => b.d.q))) + "%" : "-", "genes, em média")
         );
-        const top = list.scrollTop;
-        list.replaceChildren(...all.length || current === "historico" ? views[current](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
-        list.scrollTop = top;
+        const top = list2.scrollTop;
+        list2.replaceChildren(...all.length || current === "historico" ? views[current](drops) : [make("div", "off", "Nada guardado ainda. Cada batalha que terminar com o bot aberto entra aqui, mesmo as que você jogar na mão.")]);
+        list2.scrollTop = top;
         note.textContent = { mapas: "Ordenado por XP por stamina. A XP é por criatura do time.", genes: "O esperado vem da regra de genes do jogo para os mapas onde você lutou.", historico: "Tudo o que o bot gastou, vendeu, consumiu ou ganhou neste aparelho." }[current];
       };
       const views = {
@@ -7186,7 +7428,7 @@
       });
       const end = make("div", "end");
       end.append(button("btn", "shiny-star", "Caça a shiny", () => openShiny()), button("btn", "graph", "Exportar CSV", exportData));
-      body.append(nav.bar, sum, list, note, end);
+      body.append(nav.bar, sum, list2, note, end);
       nav.pick(first);
       body.draw = draw;
     });
@@ -7220,7 +7462,7 @@
       ];
       OLD_NAMES = { venda: "Vendeu", consumo: "Consumiu", pergaminho: "Pergaminho virou" };
       eventText = (e) => e.x ?? OLD_NAMES[e.tipo] + " " + speciesName({ gameId: e.g }) + (e.n ? " nv " + e.n : "") + " " + (e.q ?? "?") + "%" + (e.s ? " SHINY" : "");
-      averages = (list) => list.reduce((a, b) => a + b, 0) / (list.length || 1);
+      averages = (list2) => list2.reduce((a, b) => a + b, 0) / (list2.length || 1);
     }
   });
 
@@ -7377,7 +7619,7 @@
     noteMap(roomId, { v: agora, falta: null });
     return { agora, chance: agora, falta: null, time: now };
   }
-  var SECONDS, NEW_GENES, PROOF, AWAKEN, awakened2, itemSteps, last3, STAGES;
+  var SECONDS, NEW_GENES, PROOF, AWAKEN, awakened2, itemSteps, last4, STAGES;
   var init_analise = __esm({
     "mod/src/batalha/analise.js"() {
       init_motor();
@@ -7393,13 +7635,13 @@
       AWAKEN = 6;
       awakened2 = (m) => ({ ...m, ...Object.fromEntries(GENES.map((g) => [g, 20])), tier: AWAKEN, exp: Math.max(m.exp, globalThis.state.utils.expAtLevel(50)) });
       itemSteps = (e) => Array.from({ length: Math.max(1, 6 - e.tier) }, (_, i) => ({ ...e, tier: e.tier + i }));
-      last3 = (list) => list[list.length - 1];
+      last4 = (list2) => list2[list2.length - 1];
       STAGES = [
         { name: "subindo os níveis", creature: (s) => s[Math.min(1, s.length - 1)], item: (s) => s[0] },
         { name: "subindo um tier e melhorando itens", creature: (s) => s[Math.min(2, s.length - 1)], item: (s) => s[Math.min(1, s.length - 1)] },
-        { name: "com tudo no máximo", creature: last3, item: last3 },
-        { name: "com criaturas novas", creature: last3, item: last3, extra: newCreatures },
-        { name: "despertando suas criaturas", creature: (s) => awakened2(s[0]), item: last3 }
+        { name: "com tudo no máximo", creature: last4, item: last4 },
+        { name: "com criaturas novas", creature: last4, item: last4, extra: newCreatures },
+        { name: "despertando suas criaturas", creature: (s) => awakened2(s[0]), item: last4 }
       ];
     }
   });
@@ -7454,12 +7696,12 @@
         box.append(row);
       }
       const all = button("btn", "refresh", missing.length ? "Calcular os " + missing.length + " que faltam" : "Calcular todos de novo", () => {
-        const list = missing.length ? missing : rooms;
+        const list2 = missing.length ? missing : rooms;
         runTask("Calcular mapas", async (mine2) => {
-          for (const [i, room] of list.entries()) await searchTeams(room.id, "seguranca", (percent) => {
-            status.textContent = i + 1 + " de " + list.length + ", " + roomName(room.id) + ": " + percent + "%. STOP para, e o que já foi fica guardado.";
+          for (const [i, room] of list2.entries()) await searchTeams(room.id, "seguranca", (percent) => {
+            status.textContent = i + 1 + " de " + list2.length + ", " + roomName(room.id) + ": " + percent + "%. STOP para, e o que já foi fica guardado.";
           }, mine2, { seconds: EACH_SECONDS });
-          log(list.length + " mapa(s) calculado(s).", "good");
+          log(list2.length + " mapa(s) calculado(s).", "good");
         }).then(redraw);
       });
       const end = make("div", "end");

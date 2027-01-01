@@ -114,7 +114,7 @@ test('mapa escolhido: testa sem lutar e depois treina ali, com a criatura fixa e
   await plano(h, [master('urso'), up('slime')], { start: false }); await h.page.getByLabel('Ajustar Masterizar Bear').click(); assert.equal(await h.page.locator('.ed button', { hasText: 'Testar o time' }).count(), 0);
   await h.page.locator('select[name=room]').selectOption('boo'); await h.click('Testar o time');
   await h.page.locator('.tested', { hasText: /vence 100% com .*2 de 2 ganham XP.*Bear chega ao nível 30 em ~/ }).waitFor({ timeout: 20000 }); assert.equal((await board(h)).starts, 0);
-  await h.click('Começar'); await h.says('Time guardado para Bear', 15000); await h.says('Autoplay iniciado');
+  await h.click('Começar'); await h.says('Caçada combinada em Boosted', 15000); await h.says('Autoplay iniciado');
   const b = await board(h); assert.equal(b.room, 'boo'); assert.deepEqual(b.allies.map((a) => a.databaseId).sort(), ['slime', 'urso']); await h.click('STOP');
 }, { teamSeconds: 2 });
 test('mapa escolhido: se não vence, diz a chance e não gasta stamina', {}, async (h) => {

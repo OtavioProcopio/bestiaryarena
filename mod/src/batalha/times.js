@@ -31,6 +31,8 @@ function power() {
 }
 // O time deste mapa já foi procurado com a conta deste tamanho? Então o guardado é o que há de melhor.
 export const settled = (roomId) => { const p = loadMaps()[roomId]?.p; return Number.isFinite(p) && power() - p < STRONGER; };
+// Muda quando a conta fica mais forte o bastante para valer tentar de novo.
+export const forceNow = () => Math.floor(power() / STRONGER);
 export function forgetMaps() {
   try { localStorage.setItem(MAPS_KEY, JSON.stringify(Object.fromEntries(Object.entries(loadMaps()).map(([id, x]) => [id, { ...x, p: undefined }])))); } catch (_) { /* sem espaço */ }
 }

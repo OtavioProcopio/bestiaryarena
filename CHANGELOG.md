@@ -1,5 +1,12 @@
 # Versões
 
+## 0.30.0
+- **Uma caçada que serve para tudo:** antes de lutar, o plano procura o mapa em que a mesma stamina adianta mais passos de uma vez (task, cópias, XP, item, subir a porcentagem) com um time que ainda vence. O passo da vez continua mandando. Se não houver combinação boa, ele roda sozinho, como antes.
+- Na tela, os passos que vão juntos ficam com a borda verde tracejada e **Junto nesta caçada**.
+- **Depois do tier máximo:** o plano sugere caçar a selada da criatura que está mais perto de despertar. Ele não desperta nem injeta nada sozinho.
+- Quem já pode subir de tier passa na frente da fila.
+- Selada que o time ainda não aguenta não é calculada de novo a toda hora.
+
 ## 0.29.0
 - **Muito menos espera:** se a sala já tem uma formação que ganha, ela entra direto, sem calcular. Vale a que você salvou no jogo, a última que venceu ali e a que o bot já calculou. Upar e masterizar partem dela e só trocam quem não ganha XP.
 - Subir a porcentagem usa o time que venceu o andar de baixo, em vez de procurar dois times por andar.

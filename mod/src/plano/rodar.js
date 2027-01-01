@@ -6,9 +6,11 @@ import { estado } from '../nucleo/estado.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, sleep } from '../nucleo/tarefas.js';
 import { launch } from '../objetivos/objetivos.js';
+import { planOf } from '../treino/maestria.js';
 import { claimAll, readyRewards } from '../roteiro/recompensas.js';
+import { combine, forgetBanned, freeForMain, runCombined } from './combinar.js';
 import { dropStep, findStep, kindKey, plan, signOf } from './plano.js';
-import { refill } from './sugerir.js';
+import { addSealed, refill } from './sugerir.js';
 import { TYPES, viewOf } from './tipos.js';
 
 const RETRY = 30; // batalhas até tentar de novo um passo que não deu
@@ -26,13 +28,32 @@ export function stuckWhy(step) {
 const mark = (s) => { const v = viewOf(s); return v.text + '/' + v.part; };
 const dot = (text) => (/[.!?]$/.test(text) ? text : text + '.');
 const runnable = (s) => { if (stuckWhy(s)) return false; const v = viewOf(s); return !v.wait && !v.done; };
-const nextStep = () => plan.steps.find(runnable);
+// Quem já pode subir de tier passa na frente: leva um segundo, abre vagas e volta a ganhar XP.
+const nextStep = () => plan.steps.find((s) => s.do === 'masterizar' && planOf(s.who[0])?.ready && runnable(s)) ?? plan.steps.find(runnable);
 // Cópia rara pode levar centenas de batalhas. Passo que você criou ou mudou fica até o fim; numa sugestão, os outros andam no meio.
-const longHunt = (step, start) => !step.mine && estado.battles - start >= TURN && !!viewOf(step).cycle?.some((c) => c.key === 'copias' && c.now) && plan.steps.some((s) => s !== step && runnable(s));
+const longHunt = (step, start) => !step.mine && estado.battles - start >= TURN && (step.do === 'selada' || !!viewOf(step).cycle?.some((c) => c.key === 'copias' && c.now)) && plan.steps.some((s) => s !== step && runnable(s));
 
 // Tira da lista o que terminou.
 function clean() {
   for (const s of plan.steps.filter((x) => viewOf(x).done)) { log('Passo pronto: ' + TYPES[s.do].title(s) + '.', 'good'); dropStep(s.id); }
+}
+
+// Tenta a caçada que serve também aos outros passos. false = não há uma boa agora, e o passo roda sozinho.
+async function together(step, status, mine, enough) {
+  if (planOf(step.who[0])?.ready && step.do === 'masterizar') return false;
+  const others = plan.steps.filter((s) => s !== step && runnable(s));
+  if (!others.length) return false;
+  await freeForMain(step, mine);
+  const hunt = await combine(step, others, status, mine);
+  if (!hunt || enough()) return !!hunt;
+  const from = estado.battles;
+  try { await runCombined(hunt, status, mine, enough); } catch (error) {
+    checkEpoch(mine);
+    if (!(error instanceof Halt)) throw error;
+    log('A caçada combinada parou: ' + dot(error.message) + ' Faço os passos de outro jeito.', 'warn');
+    return estado.battles > from;
+  }
+  return true;
 }
 
 async function walk(status, mine) {
@@ -42,11 +63,14 @@ async function walk(status, mine) {
   let claim = true;
   const failed = new Set(); // sugestões que não deram nesta rodada: não voltam
   stuck.clear();
+  forgetBanned();
   if (!plan.steps.length) refill();
+  const sealed = cfg.planRefill && addSealed();
+  if (sealed) log('Coloquei no plano: ' + TYPES.selada.title(sealed) + '. ' + sealed.why);
   while (!over()) {
     checkEpoch(mine);
     if (claim && readyRewards().length) try { await claimAll(mine); } catch (error) { checkEpoch(mine); if (!(error instanceof Halt)) throw error; claim = false; log('Recompensas: ' + error.message, 'warn'); }
-    if (grew()) { stuck.clear(); tooHard.clear(); }
+    if (grew()) { stuck.clear(); tooHard.clear(); forgetBanned(); }
     clean();
     estado.focus = new Set(plan.steps.flatMap((s) => s.who));
     const step = nextStep();
@@ -71,16 +95,19 @@ async function walk(status, mine) {
       return (stop = later || over() || (claim && readyRewards().length > 0) || findStep(step.id) !== step || signOf(step) !== sign || nextStep()?.id !== step.id);
     };
     let why = '';
-    try { await type.run(step, { status, mine, enough }); } catch (error) {
+    try {
+      if (!(await together(step, status, mine, enough))) await type.run(step, { status, mine, enough });
+    } catch (error) {
       checkEpoch(mine);
       if (!(error instanceof Halt)) throw error;
       why = error.message;
     } finally { estado.step = null; }
     // Não lutou nem mudou nada: não insiste.
     if (!why && !stop && estado.battles === start && mark(step) === before) why = 'não havia o que fazer agora';
+    const slow = step.do === 'selada' ? 'a selada demora' : 'as cópias demoram';
     if (later && !why && findStep(step.id) === step) {
-      stuck.set(step.id, { sign, why: 'Volto já: as cópias demoram a cair, então adianto os outros.', at: estado.battles });
-      log(type.title(step) + ': as cópias demoram a cair. Adianto os outros passos e volto.');
+      stuck.set(step.id, { sign, why: 'Volto já: ' + slow + ' a cair, então adianto os outros.', at: estado.battles });
+      log(type.title(step) + ': ' + slow + ' a cair. Adianto os outros passos e volto.');
     } else if (why && findStep(step.id) === step && signOf(step) === sign) {
       stuck.set(step.id, { sign, why, at: estado.battles });
       failed.add(kindKey(step));

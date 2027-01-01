@@ -285,10 +285,12 @@ function freshen(card, first) {
   if (!step) return;
   const v = viewOf(step);
   const why = estado.step === step.id ? '' : (estado.focus && stuckWhy(step)) || v.wait || '';
+  const joined = estado.step !== step.id && !!estado.combo?.steps.has(step.id);
   card.classList.toggle('on', estado.step === step.id);
+  card.classList.toggle('joined', joined);
   card.querySelector('.main2 b').textContent = TYPES[step.do].title(step);
   const sub = card.querySelector('.sub');
-  sub.textContent = why ? (why.startsWith('Volto') ? '' : 'Por enquanto não dá: ') + why : v.text;
+  sub.textContent = why ? (why.startsWith('Volto') ? '' : 'Por enquanto não dá: ') + why : (joined ? 'Junto nesta caçada · ' : '') + v.text;
   sub.classList.toggle('bad', !!why);
   const bar = card.querySelector('.track');
   bar.hidden = !Number.isFinite(v.part);

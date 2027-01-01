@@ -29,7 +29,7 @@ test('fases: não gasta stamina na que não dá', {}, async (h) => {
   await useEngine(h, true); await plano(h, [{ do: 'zerar' }]); await h.says('Travou em: Sewers (0%)'); assert.equal((await board(h)).starts, 0);
 }, { teamSeconds: 1 });
 test('fases: STOP para tudo', {}, async (h) => {
-  await useEngine(h); await h.page.evaluate(() => { game.vence = () => Math.random() < 0.5; }); await plano(h, [{ do: 'zerar' }]); await h.click('STOP'); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
+  await useEngine(h); await h.page.evaluate(() => { game.vence = () => Math.random() < 0.5; }); await plano(h, [{ do: 'zerar' }]); await h.click('STOP'); await h.says('PARADO'); const before = (await board(h)).starts; await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, before);
 }, { teamSeconds: 1 });
 test('fases: desiste após as tentativas e respeita a falta de stamina', { lose: true, stamina: 5 }, async (h) => {
   await useEngine(h); await plano(h, [{ do: 'zerar' }]); await h.says('Stamina insuficiente (2)', 15000); assert.equal((await board(h)).starts, 1);

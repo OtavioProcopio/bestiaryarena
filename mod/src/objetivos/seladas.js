@@ -1,8 +1,8 @@
 // Farmar criatura selada: acha o mapa e o andar que o time aguenta, sobe até lá e repete.
 import { RED, ceiling, floorName, hasFloors, reached, sealedChance } from '../batalha/andares.js';
 import { fightUntil } from '../batalha/farmar.js';
-import { recall, remember, world } from '../batalha/memoria.js';
-import { percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
+import { gaveUp, giveUp, recall, remember, world } from '../batalha/memoria.js';
+import { forceNow, percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
 import { dropSpots } from '../historico/chances.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
@@ -11,7 +11,7 @@ import { estado } from '../nucleo/estado.js';
 import { big, pct } from '../nucleo/formato.js';
 import { contextOf, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { battleCap } from '../nucleo/tarefas.js';
+import { battleCap, checkEpoch } from '../nucleo/tarefas.js';
 
 const ROOMS_TRIED = 4;
 const CLIMB_TRIES = 10; // batalhas por andar na subida
@@ -120,7 +120,13 @@ export async function farmSealed({ gameId, amount, status, mine, enough = () => 
   const got = () => sealedOf(gameId).filter((m) => !before.has(m.id)).length;
   const name = speciesName({ gameId });
   await ensureRoom(mine);
-  const x = await lastPlan(gameId, mine) ?? await plan(gameId, status, mine);
+  let x = await lastPlan(gameId, mine);
+  if (!x) {
+    const key = 'semselada:' + gameId;
+    const sign = world() + '/' + forceNow();
+    if (gaveUp(key, sign)) throw new Halt('o time ainda não aguenta os andares de ' + name + ' selada. Tento de novo quando a conta crescer ou em algumas horas.');
+    try { x = await plan(gameId, status, mine); } catch (error) { checkEpoch(mine); if (error instanceof Halt) giveUp(key, '', sign); throw error; }
+  }
   keep(gameId, x);
   const { room } = x;
   let battles = 0;

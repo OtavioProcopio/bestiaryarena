@@ -85,8 +85,22 @@ const TASK = (extra) => ({ player: { exp: 0, lastLevelReward: 1, questLog: { tas
 test('plano: a task é feita, entregue e trocada; sem task pronta, os outros passos andam', TASK(), async (h) => {
   await useEngine(h); await herd(h, []); await idle(h); await plano(h, [{ do: 'task' }, up('urso')], { start: false }); assert.equal((await titles(h))[0], 'Task: caçar Rat'); assert.equal(await h.page.locator('.pc .sub').first().innerText(), '49 de 50 · em Sewers');
   await h.click('Começar'); await h.says('Autoplay iniciado', 20000); await h.page.evaluate(() => { const p = game.ctx.player; game.ctx.player = { ...p, questLog: { ...p.questLog, task: { ...p.questLog.task, killCount: 50 } } }; });
-  await h.says('Task de Rat entregue', 20000); assert((await steps(h)).some((s) => s.do === 'task')); await h.click('STOP');
+  await h.says('Pegou: Task de caça: Rat', 20000); assert((await steps(h)).some((s) => s.do === 'task')); await h.click('STOP');
 }, { teamSeconds: 1 });
+test('plano: a caçada vai ao mapa que serve à task, às cópias e à XP de uma vez, e mostra isso', TASK({ gameId: 2, killCount: 5 }), async (h) => {
+  await useEngine(h); await idle(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 17, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 20, tier: 0 })]; p.daycareSlots = []; p.boardConfigs = {}; p.rooms = { r: {}, boo: {} }; game.ctx.board.boardConfig = []; game.ctx.daily = { boostedMap: { roomId: 'nenhum' } };
+    state.utils.getBoardMonstersFromRoomId = (id) => ({ r: [1, 1], boo: [2, 1], fim: [1, 1] })[id].map((g, i) => ({ gameId: g, tileIndex: 10 + i, level: 20, villain: true, equip: null })); });
+  await plano(h, [up('rato'), master('urso'), { do: 'task' }]); await h.says('adianta as cópias de Bear, a task de Bear e a XP de 2 criaturas', 20000); await h.says('Autoplay iniciado'); const b = await board(h); assert.equal(b.room, 'boo'); assert.deepEqual(b.allies.map((a) => a.databaseId).sort(), ['rato', 'urso']);
+  await h.page.locator('.pc .sub', { hasText: 'Junto nesta caçada · 5 de 50' }).waitFor(); assert.equal(await h.page.locator('.pc.joined').count(), 2); await h.page.locator('.pc').first().scrollIntoViewIfNeeded(); if (process.env.FOTO) await h.page.screenshot({ path: process.env.FOTO }); await h.click('STOP');
+}, { teamSeconds: 1 });
+test('plano: sobe a porcentagem na mesma caçada quando o time aguenta', { player: { flagsB: 1 << 5 } }, async (h) => {
+  await useEngine(h); await three(h); await idle(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: { floor: 2 } }; game.ctx.daily = { boostedMap: { roomId: 'nenhum' } }; });
+  await plano(h, [up('urso'), { do: 'subir' }]); await h.says('no andar 3', 20000); await h.says('Autoplay iniciado'); assert.equal(await h.page.evaluate(() => game.ctx.board.floor), 3); await h.click('STOP');
+}, { teamSeconds: 1 });
+test('plano: quem já está no tier máximo ganha o passo da selada, sem despertar sozinho', { player: { flagsB: 1 << 5 } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 20, { exp: 50, tier: 4 }), mon('urso', 2, 17, { exp: 20, tier: 0 })]; p.daycareSlots = []; p.boardConfigs = {}; p.rooms = { r: { floor: 0 } }; game.ctx.board.boardConfig = []; localStorage.removeItem('bestiarybot-ng-plano'); }); await h.load();
+  await h.page.locator('.pc').first().waitFor(); assert((await titles(h)).includes('Selada de Rat'), (await titles(h)).join()); assert.equal((await h.calls()).length, 0);
+});
 test('plano: poções alterna treino e task', TASK({ gameId: null, resetAt: Date.now() + 1e8 }), async (h) => {
   await useEngine(h); await herd(h, []); await idle(h); await plano(h, [{ do: 'pocoes', amount: 50 }]); await h.says('Farmar enquanto a task não chega em', 20000); await h.says('Autoplay iniciado', 20000);
   await h.page.evaluate(() => { const p = game.ctx.player; game.ctx.player = { ...p, questLog: { ...p.questLog, task: { ...p.questLog.task, resetAt: 0 } } }; }); await h.says('Nova task', 20000); await h.click('STOP');

@@ -34,7 +34,7 @@ const gone = { wait: 'a criatura não está mais no bestiário' };
 
 // Upar: quem ainda não chegou ao nível pedido. Passar do máximo do tier só masterizando.
 const goalOf = (step, x) => Math.min(step.until || x.cap, x.cap);
-const growing = (step) => step.who.map(planOf).filter((x) => x && x.expLeft > 0 && x.level < goalOf(step, x));
+export const growing = (step) => step.who.map(planOf).filter((x) => x && x.expLeft > 0 && x.level < goalOf(step, x));
 
 // Conta o que caiu desde que o passo começou; o que já tinha caído antes de um STOP continua valendo.
 async function collect(step, own, enough, run, seen = () => 0) {

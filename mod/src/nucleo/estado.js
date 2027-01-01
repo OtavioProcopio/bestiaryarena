@@ -16,6 +16,7 @@ export const estado = {
   focus: null, // criaturas do plano enquanto ele roda: elas e as que valem investir levam a XP. null = sem plano rodando
   species: new Set(), // espécies que o plano está masterizando: as cópias úteis delas não saem
   withDice: new Set(), // destas, também não saem as que os dados do plano vão rolar
+  combo: null, // caçada que serve a vários passos: { room, steps, text }
   step: null, // passo do plano que está rodando
   chosen: new Set(), // criaturas que você escolheu no Upar: a creche não leva
   diceOver: false, // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa
