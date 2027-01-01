@@ -31,7 +31,7 @@ O que dá para pôr na fila:
 
 O resto fica no menu **⋯**.
 
-Ao começar, o bot liga os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. O que ele pode e o que nunca pode fazer você decide na aba **Regras**.
+Ao começar, o bot liga os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. O que ele pode e o que nunca pode fazer você decide em **Configurações**.
 
 **STOP** interrompe a caçada e pausa o autoplay. Ficam ligados só os automáticos que você já tinha ligado; outro STOP desliga tudo. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
@@ -62,7 +62,7 @@ Com o jogo aberto no computador, aperte F12, abra a aba **Console** e cole o con
 ## Primeiro uso
 
 1. Trave no jogo as criaturas que você não quer perder.
-2. Olhe a aba **Regras** e marque o que ele nunca pode fazer.
+2. Abra **Configurações** (⚙) e marque o que ele nunca pode fazer.
 3. Na aba **Caçar**, escolha o mapa e clique no botão verde.
 4. **STOP** para tudo quando você quiser.
 
@@ -81,7 +81,7 @@ Com o jogo aberto no computador, aperte F12, abra a aba **Console** e cole o con
 | --- | --- |
 | Funcionou no jogo, em 30/12/2026 | Upar em grupo, treinar uma criatura, subir tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos |
 | Começou no jogo, sem ver até o fim | Farmar poções: caçou a task, mas ainda não vi a entrega |
-| Só em página e servidor falsos | As telas Caçar, Criaturas, Fila e Regras, a escolha da porcentagem que mais rende, a venda nova por cor, subir a porcentagem, caçar com quem cai no mapa, mapa escolhido, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
+| Só em página e servidor falsos | As telas Caçar, Criaturas, Fila e Configurações, escolher quem vai no time e a principal da espécie, a escolha da porcentagem que mais rende, a venda nova por cor, subir a porcentagem, caçar com quem cai no mapa, mapa escolhido, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
 
 ## Proteções
 

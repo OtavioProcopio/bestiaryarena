@@ -6,6 +6,7 @@ import { DICE_NAMES, GENE_NAMES, GENES, MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES 
 import { count, estado } from '../nucleo/estado.js';
 import { applyInventory, genesOf, inUseIds, player, rarityOf, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
 import { colorBanned } from '../nucleo/proibicoes.js';
+import { isMain, isSpare } from '../nucleo/principais.js';
 import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
@@ -112,7 +113,7 @@ export const copyTiers = (even = false) => (diceOn(even) && !estado.diceOver ? t
 export function rollable(plan, even = false) {
   if (plan.tier >= 4 || !diceOn(even)) return [];
   const inUse = inUseIds(player());
-  const free = player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && canRoll(x) && !colorBanned('dice', x) && !x.equipId && !((x.tier ?? 0) > 0) &&
+  const free = player().monsters.filter((x) => x.gameId === plan.m.gameId && x.id !== plan.m.id && !isMain(x) && !isSpare(x) && canRoll(x) && !colorBanned('dice', x) && !x.equipId && !((x.tier ?? 0) > 0) &&
     genesOf(x) < cfg.protectGenes && genesOf(x) <= genesOf(plan.m) && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)));
   const kept = new Set();
   for (let tier = plan.tier; tier < 4; tier++) free.filter((x) => rarityOf(genesOf(x)) === tier + 2).sort((a, b) => genesOf(a) - genesOf(b)).slice(0, 5 - tier).forEach((x) => kept.add(x.id));

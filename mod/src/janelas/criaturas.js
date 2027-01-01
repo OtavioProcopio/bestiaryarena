@@ -3,7 +3,7 @@ import { button, face, goTab, ico, make } from './base.js';
 import { setHunt } from './cacar.js';
 import { openAwaken } from './despertar.js';
 import { openDice } from './dados-stats.js';
-import { sendToPlan } from './plano.js';
+import { say, sendToPlan, swapMain } from './plano.js';
 import { dropSpots } from '../historico/chances.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
@@ -12,13 +12,16 @@ import { notify } from '../nucleo/avisos.js';
 import { genesOf, inDaycareNow, player, rarityOf, roomName, speciesName } from '../nucleo/jogo.js';
 import { plan } from '../plano/plano.js';
 import { closedText } from '../treino/copias.js';
-import { masteryList, planOf } from '../treino/maestria.js';
+import { taskState } from '../roteiro/caca.js';
+import { backTo, chosenMain, isMain, isSpare, mainsNow, setMain, setSpare } from '../nucleo/principais.js';
+import { betterOf, copiesOf, copiesToTop, masteryList, planOf } from '../treino/maestria.js';
 
 const SHOW = [['evoluindo', 'up', 'Evoluindo'], ['prontas', 'star-tier-4', 'Tier 4 completo']];
 let open = ''; // criatura aberta
 let words = '';
 let page = null;
 let drawn = '';
+let task = null; // a task de caça de agora
 
 // Shiny primeiro, depois a cor, depois quem falta menos.
 const order = (a, b) => Number(!!b.m.shiny) - Number(!!a.m.shiny) || rarityOf(genesOf(b.m)) - rarityOf(genesOf(a.m)) || Number(!!b.x?.ready) - Number(!!a.x?.ready) || (a.x?.effort ?? 0) - (b.x?.effort ?? 0) || genesOf(b.m) - genesOf(a.m);
@@ -26,6 +29,8 @@ function rows() {
   const find = (m) => (speciesName(m) + (m.shiny ? ' shiny' : '')).toLowerCase().includes(words.trim().toLowerCase());
   const plans = masteryList({ shinies: true });
   const seen = new Set(plans.map((x) => x.m.id));
+  try { task = taskState(); } catch (_) { task = null; }
+  if (task && (!task.gameId || task.done)) task = null;
   const list = cfg.herdShow === 'prontas'
     ? player().monsters.filter((m) => !seen.has(m.id) && (m.tier ?? 0) >= 4 && genesOf(m) !== null).map((m) => ({ m, x: null }))
     : plans.map((x) => ({ m: x.m, x }));
@@ -45,8 +50,52 @@ function acts({ m, x }) {
   box.append(button('btn', 'mini-dicemanipulator', 'Stats', () => openDice(m.id)));
   const where = make('p', 'hint', spots.length ? 'Cai em ' + spots.slice(0, 3).map((s) => roomName(s.room.id)).join(', ') + '.' : 'Nenhum mapa aberto dá mais dela.' + closedText(m.gameId));
   const more = make('div', 'more3');
-  more.append(where, box);
+  more.append(where, box, ...siblings(m, x));
   return more;
+}
+// As outras da mesma espécie: qual é a principal é escolha sua, e a treinada só vira cópia se você deixar.
+function pickMain(m) {
+  const was = mainsNow();
+  const old = masteryList().find((x) => x.m.gameId === m.gameId)?.m ?? player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id).sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0) || b.exp - a.exp)[0];
+  setMain(m);
+  const undoQueue = old ? swapMain(old.id, m.id) : () => {};
+  open = m.id;
+  cfg.herdShow = 'evoluindo';
+  saveConfig();
+  say(speciesName(m) + ' de ' + genesOf(m) + '% agora é a principal. O bot evolui ela.', () => { backTo(was); undoQueue(); notify('mudou'); });
+  notify('mudou');
+}
+const MOST = 8;
+function siblings(m, x) {
+  const others = player().monsters.filter((y) => y.gameId === m.gameId && y.id !== m.id && !((y.tier ?? 0) > 4) && genesOf(y) !== null).sort((a, b) => genesOf(b) - genesOf(a) || b.exp - a.exp);
+  if (!others.length) return [];
+  const box = make('div', 'twins');
+  box.append(make('h4', '', 'Outras ' + others.length + ' desta espécie'));
+  const better = betterOf(m);
+  if (better) {
+    const y = planOf(better.id);
+    box.append(make('p', 'hint good', 'A de ' + genesOf(better) + '% é melhor para o longo prazo: faltam ' + (100 - genesOf(better)) + ' ponto(s) de gene para despertar, contra ' + (100 - genesOf(m)) + ' desta. Em troca, ' + (y ? 'faltam ' + shortExp(Math.max(0, globalThis.state.utils.expAtLevel(50) - better.exp)) + ' de XP e ' + copiesToTop(y) + ' cópia(s) até o tier 4 nível 50.' : 'ela recomeça de trás.')));
+  }
+  const fits = (y) => x && x.tier <= rarityOf(genesOf(y)) - 2; // a cor diz em que subida ela serve
+  for (const y of others.slice(0, MOST)) {
+    const row = make('div', 'twin');
+    const text = make('span', 'grow', genesOf(y) + '% · nível ' + levelOf(y) + ' · tier ' + (y.tier ?? 0) + (y.shiny ? ' · shiny' : '') + (y.locked ? ' · trancada' : ''));
+    row.append(face(y.gameId, genesOf(y), y.shiny), text, button('btn' + (better?.id === y.id ? ' go' : ''), null, 'Tornar principal', () => pickMain(y)));
+    const free = copiesOf(m, rarityOf(genesOf(y))).some((c) => c.id === y.id);
+    if (fits(y) && !y.shiny && !y.locked && !y.equipId && (isSpare(y) || !free)) {
+      const label = make('label', 'ban');
+      const check = make('input');
+      Object.assign(check, { type: 'checkbox', checked: isSpare(y), name: 'gastar' });
+      check.addEventListener('change', () => { setSpare(y.id, check.checked); notify('mudou'); });
+      const at = rarityOf(genesOf(y)) - 2;
+      label.append(check, make('span', '', 'Pode gastar como cópia na subida do tier ' + at + ' para o ' + (at + 1) + '. Ela some, com nível e tudo.'));
+      row.append(label);
+    }
+    box.append(row);
+  }
+  if (others.length > MOST) box.append(make('p', 'hint', 'Mais ' + (others.length - MOST) + ' com genes menores.'));
+  if (chosenMain(m.gameId)) box.append(make('button', 'link', 'Deixar o bot escolher a principal', () => { const was = mainsNow(); backTo({ ...was, mains: was.mains.split(',').filter((z) => z.split('=')[0] !== String(m.gameId)).join(',') }); notify('mudou'); }));
+  return [box];
 }
 function rowOf({ m, x }) {
   const card = make('div', 'hr' + (open === m.id ? ' open' : ''));
@@ -57,6 +106,9 @@ function rowOf({ m, x }) {
   const inPlan = plan.steps.some((s) => s.who.includes(m.id));
   if (inPlan) name.append(make('em', 'badge', 'na fila'));
   if (inDaycareNow(m.id)) name.append(make('em', 'badge', 'na creche'));
+  if (betterOf(m)) name.append(make('em', 'badge warn', 'há uma melhor: ' + genesOf(betterOf(m)) + '%'));
+  if (isMain(m)) name.append(make('em', 'badge', 'você escolheu'));
+  if (task?.gameId === m.gameId) name.append(make('em', 'badge', 'task ' + task.kills + '/' + task.need));
   const chips = make('span', 'needs');
   const chip = (icon, label, ok) => { const c = make('i', ok ? 'ok' : ''); c.append(ico(icon), (ok ? '✓ ' : '') + label); chips.append(c); };
   if (x) {
@@ -93,7 +145,7 @@ export function drawHerd() {
   const box = page.querySelector('.herd');
   let list;
   try { list = rows(); } catch (_) { return box.replaceChildren(make('p', 'empty', 'Não consegui ler as suas criaturas agora.')); }
-  const sign = JSON.stringify([list.map(({ m, x }) => [m.id, m.exp, m.tier, x?.missing, inDaycareNow(m.id)]), plan.steps.flatMap((s) => s.who), open, cfg.herdShow, words]);
+  const sign = JSON.stringify([list.map(({ m, x }) => [m.id, m.exp, m.tier, x?.missing, inDaycareNow(m.id)]), plan.steps.flatMap((s) => s.who), open, cfg.herdShow, words, cfg.mains, cfg.spares, task?.kills, player().monsters.length]);
   if (sign === drawn) return;
   drawn = sign;
   for (const b of page.querySelectorAll('.chips .chip')) b.setAttribute('aria-checked', String(b.dataset.key === cfg.herdShow));

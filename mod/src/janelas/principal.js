@@ -9,7 +9,6 @@ import { openSettings } from './configuracoes.js';
 import { askFuse, askScrolls, askSell } from './confirmacoes.js';
 import { canHunt, drawHunt, goHunt, huntLabel, huntPage } from './cacar.js';
 import { drawHerd, herdPage } from './criaturas.js';
-import { drawRules, rulesPage } from './regras.js';
 import { applySize, resize } from './tamanho.js';
 import { openDice } from './dados-stats.js';
 import { openAwaken } from './despertar.js';
@@ -71,7 +70,7 @@ function toggleMenu(from) {
 }
 
 // Cada aba: montar a página, pôr em dia, e o botão de começar dela.
-const PAGES = { cacar: [huntPage, drawHunt], criaturas: [herdPage, drawHerd], plano: [planPage, drawPlan], regras: [rulesPage, drawRules] };
+const PAGES = { cacar: [huntPage, drawHunt], criaturas: [herdPage, drawHerd], plano: [planPage, drawPlan] };
 let shownTab = '';
 function showTab(key) {
   cfg.tab = key;
@@ -96,12 +95,16 @@ export function buildMain() {
   const roll = bar.lastElementChild; // a principal não tem fechar: sair fica no menu, para não ser sem querer
   const tabs = make('div', 'tabrow');
   tabs.setAttribute('role', 'tablist');
-  for (const [key, icon, name] of [['cacar', 'fight', 'Caçar'], ['criaturas', 'creature', 'Criaturas'], ['plano', 'quest', 'Fila'], ['regras', 'yes', 'Regras']]) {
+  for (const [key, icon, name] of [['cacar', 'fight', 'Caçar'], ['criaturas', 'creature', 'Criaturas'], ['plano', 'quest', 'Fila']]) {
     const tab = button('tab', icon, name, () => { closeMenu(); showTab(key); });
     tab.dataset.key = key;
     tab.setAttribute('role', 'tab');
     tabs.append(tab);
   }
+  const set = make('button', 'gear', '⚙', () => { closeMenu(); openSettings(); });
+  set.setAttribute('aria-label', 'Configurações');
+  set.title = 'Configurações e o que o bot nunca faz';
+  bar.insertBefore(set, roll);
   const more = make('button', 'dots', '⋯', () => toggleMenu(more));
   more.setAttribute('aria-label', 'Menu');
   bar.insertBefore(more, roll);
@@ -162,7 +165,7 @@ function drawNow() {
   const active = [...Object.keys(auto).filter((key) => auto[key]).map((key) => SHORT[key])];
   const busy = estado.busy || !!estado.quick || run.phase !== 'idle' || !!worker || !!(s && sessionActive(s));
   const go = win.querySelector('.now .go');
-  go.hidden = busy || cfg.tab === 'criaturas' || cfg.tab === 'regras';
+  go.hidden = busy || cfg.tab === 'criaturas';
   go.textContent = cfg.tab === 'plano' ? 'Começar' : huntLabel();
   go.disabled = cfg.tab === 'plano' ? !plan.steps.length && !cfg.queueRefill : !canHunt();
   win.querySelector('.now .stop').hidden = !busy && !active.length;

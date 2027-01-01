@@ -13,7 +13,7 @@ export function askSell() {
   let list;
   try { list = roomPlan(true, false); } catch (_) { return log('O jogo ainda está carregando. Tente de novo em alguns segundos.', 'warn'); }
   const found = list.filter((x) => x.action === 'vender' && !x.use).map((x) => x.m).slice(0, cfg.sellLimit);
-  if (!found.length) return log('Nada para vender: suas regras guardam tudo. Elas ficam na aba Regras.', 'warn');
+  if (!found.length) return log('Nada para vender: suas regras guardam tudo. Elas ficam nas Configurações.', 'warn');
   const ids = found.map((m) => String(m.id));
   confirmAction(
     'Vender criaturas',

@@ -105,8 +105,10 @@ export const hopeless = (roomId, min) => settled(roomId) && loadMaps()[roomId].v
 // deck: { monsters, equips } imaginados, para saber o que mudaria o resultado; nada disso é guardado.
 // starts: times já conhecidos, de onde a procura também parte.
 // floor: andar do mapa. O que se acha acima do primeiro não entra nos times guardados do mapa.
-// must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem; 'calma' ainda procura um mais rápido, e para quando deixa de melhorar.
-export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
+// must: criatura obrigatória no time, ou uma lista. only: o time são só elas. quick: para assim que um time vencer todas as batalhas de triagem; 'calma' ainda procura um mais rápido, e para quando deixa de melhorar.
+export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must: wanted = null, only = false, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
+  const musts = [].concat(wanted ?? []);
+  const must = musts.length > 0;
   const sim = engine();
   const p = deck ? { ...player(), ...deck } : player();
   const place = sim.arena(roomId, floor);
@@ -121,14 +123,15 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   }
   // Entre duas da mesma espécie que precisam de XP (a principal e uma shiny), vale a primeira da ordem recebida.
   if (learners) for (const m of [...learners.keys()].reverse().map((id) => p.monsters.find((x) => x.id === id))) if (m && !inDaycare.has(String(m.id))) strongest.set(speciesName(m).replace('Barrel ', ''), m);
-  if (must) strongest.set(speciesName(must).replace('Barrel ', ''), must);
-  const creatures = [...strongest.values()];
+  for (const m of musts) strongest.set(speciesName(m).replace('Barrel ', ''), m);
+  const creatures = only && must ? musts : [...strongest.values()];
   const students = learners ? creatures.filter((m) => learners.has(m.id)) : [];
   const items = [null, ...new Map(p.equips.map((e) => [e.gameId + '|' + e.tier + '|' + e.stat, e])).values()];
+  if (musts.length > place.maxTeam) throw new Halt('Neste mapa cabem ' + place.maxTeam + ' criaturas. Tire ' + (musts.length - place.maxTeam) + '.');
   if (!creatures.length || !place.tiles.length) throw new Halt('Não há criaturas ou casas livres para calcular.');
 
   const any = (list) => list[Math.floor(Math.random() * list.length)];
-  const legal = (t) => t.length > 0 && (!must || t.some((x) => x.m === must)) && t.length <= place.maxTeam && new Set(t.map((x) => x.m)).size === t.length &&
+  const legal = (t) => t.length > 0 && musts.every((m) => t.some((x) => x.m === m)) && t.length <= place.maxTeam && (!only || t.length === musts.length) && new Set(t.map((x) => x.m)).size === t.length &&
     new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
   const anyone = () => (students.length && Math.random() < 0.7 ? any(students) : likely());
   // Quem tem mais nível entra mais vezes no sorteio; as outras ainda têm vez.
@@ -149,7 +152,7 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
       const kind = Math.random();
       if (t.length < place.maxTeam && kind < 0.3) t.push(fresh());
       else if (kind < 0.35 && t.length > 1) t.splice(t.indexOf(a), 1);
-      else if (kind < 0.55) a.m = anyone();
+      else if (kind < 0.55) { if (!musts.includes(a.m)) a.m = anyone(); }
       else if (kind < 0.75) a.e = any(items);
       else if (kind < 0.9) a.tile = near(a.tile);
       else if (kind < 0.95) [a.tile, b.tile] = [b.tile, a.tile];
@@ -207,7 +210,7 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   while (Date.now() - begin < limit && !(quick && settledDown()) && !(quick === true && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place.maxTeam) : 1000))) {
     // No começo sorteia mais; depois refina os melhores.
     const wild = !best.length || Math.random() < (Date.now() - begin < limit / 5 ? 0.6 : 0.08);
-    const team = wild ? Array.from({ length: Math.min(place.maxTeam, creatures.length) }, (_, i) => (must && !i ? { ...fresh(), m: must } : fresh())) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
+    const team = wild ? Array.from({ length: Math.min(place.maxTeam, creatures.length) }, (_, i) => (musts[i] ? { ...fresh(), m: musts[i] } : fresh())) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
     await consider(team);
     if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
     onProgress(Math.min(99, Math.round((Date.now() - begin) / limit * 100)), fights);

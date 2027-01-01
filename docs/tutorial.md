@@ -10,10 +10,13 @@ As criaturas e os números dos prints são inventados. Para instalar, veja o [RE
 
 - **Mapa:** toque no nome para trocar. Dá para procurar pelo mapa ou pela criatura que cai nele. Embaixo aparece o que cai ali e o que falta de cada uma na sua conta.
 - **Dificuldade:** **A que mais rende** compara os andares em que o seu time vence. Ou fixe uma porcentagem. A próxima abre quando você vence a anterior.
-- **Time:** **Mais XP** leva quem ainda precisa upar, **Mais rápido** só quer vencer logo e **O que pus no mapa** usa o time que você montou no jogo. Dá para levar sempre uma criatura.
+- **Time:** **Mais XP** leva quem ainda precisa upar, **Mais rápido** só quer vencer logo e **O que pus no mapa** usa o time que você montou no jogo.
+- **Quem vai:** em **+ Pôr**, escolha uma ou várias criaturas, até as fracas. O bot acha a posição e os itens e completa as vagas. Com **Só estas** marcado, vão só elas.
 - **Parar:** sem parar ou depois de tantas batalhas.
 
 **Ver a chance antes** testa tudo isso sem gastar stamina.
+
+![Escolher quem vai](tutorial/escolher.jpg)
 
 ![Escolher o mapa](tutorial/mapas.jpg)
 
@@ -23,11 +26,15 @@ As criaturas e os números dos prints são inventados. Para instalar, veja o [RE
 
 As que ainda evoluem, com as **shiny primeiro** e depois pela cor. Cada linha diz quanto falta de nível e de cópias; borda verde é quem já pode subir de tier. Toque numa para **Upar agora**, **Caçar cópias** ou pôr na fila.
 
-## 3. Regras: o que o bot nunca faz
+**Duas da mesma espécie?** A principal é a que o bot upa e masteriza, e ele avisa quando há outra amarela com genes bem melhores. Toque na linha e em **Tornar principal** para trocar. A fila acompanha, e dá para desfazer.
 
-![Regras](tutorial/regras.jpg)
+A que deixou de ser principal fica guardada: o bot não vende nem gasta. Se quiser usá-la para subir a nova, marque **Pode gastar como cópia**. Ela some, com nível e tudo, e só serve para o tier que pede a cor dela: amarela, só do tier 3 para o 4. O bot usa antes as outras cópias.
 
-Cada função tem uma chave para ligar ou desligar e caixinhas do que ela **nunca** pode tocar. Marcou, já vale, **mesmo com o bestiário cheio**: nesse caso ele avisa e não vende.
+## 3. Configurações: o que o bot pode e nunca faz
+
+![Configurações](tutorial/configuracoes.jpg)
+
+A engrenagem ⚙ no topo abre esta tela. Cada função tem uma chave para ligar ou desligar, caixinhas do que ela **nunca** pode tocar e os ajustes dela. Vale depois de **Salvar**, **mesmo com o bestiário cheio**: nesse caso ele avisa e não vende.
 
 De fábrica, ele nunca vende roxa, amarela, criatura que nenhum mapa aberto dá, cópia que serve para as suas melhores nem a que passou do nível 10. O que sobra sai sempre da pior cor para a melhor. Você também pode proibir uma espécie pelo nome ou um mapa.
 
@@ -90,8 +97,8 @@ Letra pequena ou grande demais? **Letra maior** e **Letra menor**.
 
 ## No celular
 
-| Caçar | Criaturas | Regras | Rodando |
+| Caçar | Criaturas | Configurações | Rodando |
 | --- | --- | --- | --- |
-| ![Caçar no celular](tutorial/celular-cacar.jpg) | ![Criaturas no celular](tutorial/celular-criaturas.jpg) | ![Regras no celular](tutorial/celular-regras.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) |
+| ![Caçar no celular](tutorial/celular-cacar.jpg) | ![Criaturas no celular](tutorial/celular-criaturas.jpg) | ![Configurações no celular](tutorial/celular-configuracoes.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) |
 
 O painel aberto ocupa a metade de baixo, e o jogo continua à vista em cima. Quando começa a caçar ele recolhe sozinho, com o STOP à mão: o **+** abre e o **–** recolhe. O registro fica em **⋯ > Registro**. O jogo precisa ficar aberto na tela.

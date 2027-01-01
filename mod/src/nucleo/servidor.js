@@ -3,6 +3,7 @@ import { Halt } from './erros.js';
 import { API_GAP_MS, GENES } from './constantes.js';
 import { estado } from './estado.js';
 import { humanCheckVisible, player } from './jogo.js';
+import { isSpare } from './principais.js';
 import { guard } from './regras.js';
 import { checkEpoch, sleep } from './tarefas.js';
 
@@ -58,7 +59,7 @@ function changed({ monsters = [], equips = [], free, equal = whole }) {
   const { p, touched } = account;
   const used = new Set();
   if (free) {
-    for (const list of Object.values(p.boardConfigs || {})) for (const b of list || []) used.add(b?.monsterId).add(b?.equipId);
+    for (const list of Object.values(p.boardConfigs || {})) for (const b of list || []) { if (!isSpare({ id: b?.monsterId })) used.add(b?.monsterId); used.add(b?.equipId); } // a que você liberou pode sair de um time salvo
     for (const d of p.daycareSlots || []) used.add(d?.monsterId);
     for (const m of p.monsters) used.add(m.equipId);
   }

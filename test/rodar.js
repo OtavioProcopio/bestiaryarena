@@ -46,6 +46,8 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
         auto: async (key) => { await h.menu('Automáticos'); await page.locator('.toggle[data-auto=' + key + ']').click(); await page.getByRole('dialog', { name: 'Automáticos' }).getByRole('button', { name: 'Fechar' }).click(); },
         // Aba Caçar com o time que está no mapa: uma batalha se o jogo está no manual, várias se está no autoplay.
         fight: async () => h.hunt('mapa', await page.evaluate(() => game.ctx.board.mode === 'autoplay') ? h.cfg.battleMax ?? 50 : 1),
+        // Configurações, na parte pedida.
+        config: async (part) => { if (!(await page.locator('.opts').count())) await page.locator('.gear').click(); await page.locator('.opts nav button', { hasText: part }).click(); },
         // Aba Caçar no mapa aberto. team: mapa | xp | rapido.
         hunt: async (team, amount) => {
           await h.tab('Caçar');
@@ -62,7 +64,7 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
       await body(h).catch(async (e) => { throw new Error(e.message + '\n  log: ' + (await page.locator('.log').innerText().catch(() => '')) + ' ' + errors); });
       assert.deepEqual(errors, []);
       console.log('ok - ' + name);
-    } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(-700)); }
+    } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(-(process.env.LONGO || 700))); }
     await context.close();
   }
   const queue = tests.filter((t) => !filters.length || filters.some((f) => t.name.includes(f)));

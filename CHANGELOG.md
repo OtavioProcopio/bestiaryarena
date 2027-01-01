@@ -1,5 +1,13 @@
 # Versões
 
+## 0.33.0
+- **Regras dentro de Configurações:** cada função tem sua parte, com as caixinhas do que o bot nunca faz e os ajustes juntos. A aba Regras saiu, e a engrenagem ⚙ no topo abre direto. Só vale depois de Salvar.
+- **Ponha quem quiser no time da caçada:** uma ou várias, até as fracas. O bot acha a posição e os itens e completa as vagas, ou vai **só com estas**.
+- **Você escolhe a principal de cada espécie:** em Criaturas, o bot avisa quando há outra amarela da mesma espécie com genes bem melhores. **Tornar principal** troca, e a fila acompanha. Dá para voltar atrás.
+- **A antiga pode virar cópia:** só se você marcar **Pode gastar como cópia** nela, e ela é a última a sair. A de genes bem melhores nunca é gasta sozinha.
+- **Criaturas** mostra quantas faltam na task daquela espécie.
+- **Correção:** time salvo no mapa não entra mais no lugar do time que você montou.
+
 ## 0.32.0
 - **Caçar direto num mapa** (aba nova, a primeira): escolha o mapa, a porcentagem, o tipo de time e quantas batalhas. **Ver a chance antes** testa sem gastar stamina.
 - **A porcentagem que mais rende:** caçando, upando ou masterizando, o bot compara os andares em que o time vence e luta no melhor, em vez de ficar sempre em 100%. Não passa de 300% sozinho, porque dali para cima a criatura comum quase não cai. Dá para fixar outra.

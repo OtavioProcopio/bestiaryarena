@@ -132,4 +132,23 @@ test('upar: tira da creche, para no nível pedido, não gasta nada e sai do plan
   assert((await board(h)).allies.some((a) => a.databaseId === 'urso')); assert.deepEqual(await h.calls(), [['inventory.removeFromDaycare', { slotId: 'v1' }]]);
   await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 25; }); await h.says('Passo pronto: Upar Bear', 20000); await h.says('Fila terminada'); assert.equal((await h.calls()).length, 1); assert.equal((await steps(h)).length, 0);
 }, { teamSeconds: 2, allowCare: 1 });
+// Duas da mesma espécie: a velha nível 45 com 83% e a nova com 96%.
+const twins = (h, extra = []) => h.page.evaluate((extra) => { const p = game.ctx.player; p.monsters = [mon('velha', 1, 16.6, { exp: 45, tier: 3 }), mon('nova', 1, 19.2, { exp: 20, tier: 0 }), mon('urso', 2, 12, { exp: 20, tier: 0 }), ...extra.map(([id, g, x]) => mon(id, 1, g, x))]; p.boardConfigs = { 'r-0': [{ monsterId: 'velha' }] }; p.daycareSlots = []; game.ctx.board.boardConfig = []; }, extra);
+test('principal: avisa que há uma de genes melhores, você troca e a fila acompanha, com desfazer', {}, async (h) => {
+  await useEngine(h); await twins(h); await plano(h, [master('velha')], { start: false }); await h.tab('Criaturas'); const row = h.page.locator('.hr', { hasText: 'Rat' }); assert.equal(await row.count(), 1);
+  await row.locator('.badge', { hasText: 'há uma melhor: 96%' }).waitFor(); await row.locator('.hline').click(); await row.getByText('faltam 4 ponto(s) de gene para despertar, contra 17 desta').waitFor(); await h.click('Tornar principal');
+  await row.locator('.hline small', { hasText: '96%' }).waitFor(); await row.locator('.badge', { hasText: 'você escolheu' }).waitFor(); assert.deepEqual((await steps(h))[0].who, ['nova']);
+  await h.load(); await h.tab('Criaturas'); await row.locator('.hline small', { hasText: '96%' }).waitFor(); await h.tab('Fila'); assert.deepEqual(await h.page.locator('.pc .main2 b').allInnerTexts(), ['Masterizar Rat']); assert.equal((await h.calls()).length, 0);
+});
+test('principal: a treinada só vira cópia se você deixar, depois das outras, e a escolhida nunca', {}, async (h) => {
+  await useEngine(h); await twins(h, [['am', 16.2, { exp: 5, tier: 0 }]]); await h.page.evaluate(() => { const n = game.ctx.player.monsters.find((m) => m.id === 'nova'); Object.assign(n, { exp: 45, tier: 3 }); game.ctx.player.monsters.find((m) => m.id === 'velha').exp = 45; }); await h.tab('Criaturas'); await h.page.locator('.hline', { hasText: 'Rat' }).click();
+  if (!(await h.page.locator('.badge', { hasText: 'você escolheu' }).count())) await h.page.locator('.twin', { hasText: '96%' }).getByRole('button').click().catch(() => {});
+  await h.auto('evolve'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), []); // falta uma: a velha não está liberada
+  await h.page.locator('.twin', { hasText: '83%' }).locator('input[name=gastar]').check(); await h.says('subiu para o tier 4', 9000);
+  assert.deepEqual(await h.calls(), [['inventory.upgradeMonsterTier', { upgradingMonsterId: 'nova', sacrificingMonsterIds: ['am', 'velha'] }]]);
+});
+test('principal: a de genes bem melhores não é gasta sozinha para subir a outra', {}, async (h) => {
+  await useEngine(h); await twins(h, [['am', 16.2, { exp: 5, tier: 0 }]]); await h.page.evaluate(() => { for (const m of game.ctx.player.monsters) { if (m.id === 'nova') Object.assign(m, { hp: 17.6, ad: 17.6, ap: 17.6, armor: 17.6, magicResist: 17.6, exp: 5 }); if (m.id === 'velha') Object.assign(m, { hp: 16, ad: 16, ap: 16, armor: 16, magicResist: 16 }); } });
+  await h.auto('evolve'); await h.page.waitForTimeout(5000); assert.deepEqual(await h.calls(), []);
+});
 };

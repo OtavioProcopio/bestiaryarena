@@ -36,6 +36,7 @@ function fakeAccount(names) {
   const have = names.filter((n) => ids[n]);
   const list = have.map((n, i) => mon('m' + i, n, 14 + i % 6, i % 3, state.utils.expAtLevel(30 + (i % 3) * 5) - (n === 'Wolf' ? 3 : i % 4) * 9000));
   for (let i = 0; i < 18; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
+  list.push(mon('w2', 'Wolf', 19, 0, state.utils.expAtLevel(20))); // a de genes melhores, para mostrar a escolha da principal
   Object.assign(list[2], { shiny: true });
   for (const m of list) if (['m0', 'm9', 'm7'].includes(m.id)) Object.assign(m, { tier: 4, exp: state.utils.expAtLevel(50) }); // três fortes, já masterizadas
   const rooms = Object.fromEntries(state.utils.ROOMS.slice(0, 45).map((r, i) => [r.id, { count: 1, floor: i % 6 }]));
@@ -76,6 +77,14 @@ async function tour({ page, main }, prefix, shoot) {
   await shoot(prefix + 'mapas');
   await main.locator('.rooms .cell', { hasText: 'Cave Entrance' }).click();
   await wait(400);
+  await main.locator('.seat.plus').click();
+  await main.locator('.picker input').fill('rat');
+  await wait(300);
+  await shoot(prefix + 'escolher');
+  await main.locator('.picker .cell').first().click();
+  await wait(300);
+  if (await main.locator('.picker').count()) await main.locator('.seat.plus').click();
+  await wait(300);
   if (!prefix) {
     await main.locator('.btn', { hasText: 'Ver a chance antes' }).click();
     await main.locator('.tested.good, .tested.bad').waitFor({ timeout: 90000 }).catch(() => console.log('teste da caçada não terminou'));
@@ -97,8 +106,10 @@ async function tour({ page, main }, prefix, shoot) {
   await wait(400);
   await shoot(prefix + 'adicionar');
   await main.locator('.add').click();
-  await tab('Regras');
-  await shoot(prefix + 'regras');
+  await main.locator('.gear').click();
+  await wait(400);
+  await shoot(prefix + 'configuracoes', prefix ? undefined : 'Configurações');
+  await page.getByRole('dialog', { name: 'Configurações' }).getByRole('button', { name: 'Cancelar' }).click();
   await tab('Caçar');
   if (!prefix) {
     await main.locator('.dots').click();
@@ -136,7 +147,7 @@ async function desktop() {
 async function phone() {
   const it = await open(browser, devices['Pixel 7']);
   // Do celular bastam quatro telas; as outras são iguais às do computador.
-  await tour(it, 'celular-', (file) => /cacar|criaturas|regras|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
+  await tour(it, 'celular-', (file) => /cacar|escolher|criaturas|configuracoes|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
 }
 await Promise.all([desktop(), phone()]);
 await browser.close();

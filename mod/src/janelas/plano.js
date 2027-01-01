@@ -34,10 +34,17 @@ let toast = null; // { text, undo, until }
 let tests = new Map(); // passo -> { sign, text, ok }
 
 export const clearToast = () => { toast = null; };
-const say = (text, undo) => { toast = { text, undo, until: Date.now() + UNDO_MS }; notify('plano'); };
+export const say = (text, undo) => { toast = { text, undo, until: Date.now() + UNDO_MS }; notify('plano'); };
 const mon = (id) => player()?.monsters.find((m) => m.id === id);
 
 // Entra no plano pela aba Criaturas ou por outra janela. Se já está lá, só abre.
+// Trocou a principal da espécie: os passos da antiga passam para a nova. Devolve como desfazer.
+export function swapMain(from, to) {
+  const steps = plan.steps.filter((s) => s.who.includes(from));
+  const was = steps.map((s) => [s.id, s.who]);
+  for (const s of steps) editStep(s.id, { who: [...new Set(s.who.map((id) => (id === from ? to : id)))] });
+  return () => { for (const [id, who] of was) editStep(id, { who }); };
+}
 export function sendToPlan(steps) {
   const fresh = steps.filter((s) => !plan.steps.some((x) => kindKey(x) === kindKey({ who: [], ...s }) && s.do !== 'upar'));
   const added = addSteps(fresh.map((s) => ({ ...(TYPES[s.do].amount && { amount: TYPES[s.do].amount }), ...(s.do === 'masterizar' && { dice: cfg.planDice }), ...s, mine: 1 })));

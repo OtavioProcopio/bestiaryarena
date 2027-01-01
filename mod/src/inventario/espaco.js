@@ -107,6 +107,6 @@ export async function ensureRoom(mine) {
   if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
   const free = slotsFree();
   if (free === null || free > 0) { warned = false; return; }
-  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Você não deixou o bot vender ou consumir cópias (aba Regras).' : auto.sell && auto.evolve ? 'As suas regras guardam tudo o que sobrou, então não vendi nada. Para abrir vaga, suba o tier de alguém ou mude a aba Regras.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
+  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Você não deixou o bot vender ou consumir cópias (veja as Configurações).' : auto.sell && auto.evolve ? 'As suas regras guardam tudo o que sobrou, então não vendi nada. Para abrir vaga, suba o tier de alguém ou mude as Configurações.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
   warned = true;
 }

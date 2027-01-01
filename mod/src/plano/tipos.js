@@ -103,9 +103,9 @@ export const TYPES = {
   },
   mapa: {
     icon: 'map', name: 'Caçar num mapa', why: 'Você escolhe o mapa, a porcentagem e quantas batalhas.', fields: ['room', 'at', 'team', 'amount'], amount: 50, unit: 'batalhas',
-    title: (s) => 'Caçar em ' + (s.room ? roomName(s.room) : '...') + (s.at > 0 ? ' ' + (100 + 20 * s.at) + '%' : ''),
+    title: (s) => 'Caçar em ' + (s.room ? roomName(s.room) : '...') + (s.at > 0 ? ' ' + (100 + 20 * s.at) + '%' : '') + (s.who.length ? ' com ' + names(s) : ''),
     view: (s) => (!s.room ? { wait: 'escolha o mapa' } : !roomOf(s.room) ? { wait: 'este mapa não está aberto' } : battles(s)),
-    run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who[0] ?? '' }, status, mine, done))
+    run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who }, status, mine, done))
   },
   cacar: {
     icon: 'creature', name: 'Caçar criatura', why: 'Junta cópias de uma espécie, sua ou que você ainda não tem.', fields: ['game', 'room', 'at', 'amount'], amount: 5, unit: 'caírem',

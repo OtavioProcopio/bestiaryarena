@@ -7,6 +7,7 @@ import { MAX_SELL_EXP, RARITY_FROM } from '../nucleo/constantes.js';
 import { count } from '../nucleo/estado.js';
 import { creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { banned, colorBanned, trained } from '../nucleo/proibicoes.js';
+import { isMain, isSpare } from '../nucleo/principais.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { strongest } from '../treino/ranking.js';
@@ -41,7 +42,7 @@ export function sellable(onlyIds, below = cfg.sellBelow, forSqueeze = false) {
   return p.monsters.filter((m) => {
     const id = String(m.id);
     const genes = genesOf(m);
-    return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) &&
+    return m.id != null && !isMain(m) && !isSpare(m) && genes !== null && genes < Math.min(below, cfg.protectGenes) &&
       !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened &&
       !(Number(m.tier) >= 5) && !isGazer(m) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
       !inUse.has(id) && !best.has(id) && !(banned('sell', 'treinada') && trained(m)) && !never.includes(speciesName(m).toLowerCase()) &&

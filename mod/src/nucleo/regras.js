@@ -4,6 +4,7 @@ import { cfg } from './config.js';
 import { Halt } from './erros.js';
 import { estado } from './estado.js';
 import { player } from './jogo.js';
+import { isSpare } from './principais.js';
 import { colorBanned } from './proibicoes.js';
 
 export const ACTIONS = { dice: 'usar dados', evolve: 'consumir cópias', sell: 'vender criaturas', squeeze: 'espremer amarelas', potion: 'beber poção', open: 'abrir pergaminhos', fuse: 'juntar pergaminhos', care: 'mexer na creche' };
@@ -40,6 +41,6 @@ export function guard(procedure, json, byHand) {
   if (byHand || FREE.test(procedure)) return;
   if (!SPENDS[procedure]) throw new Halt('Isto só pode ser feito quando você clica. Não gastei nada.');
   const action = SPENDS[procedure](json);
-  if (action && !can(action)) throw new Halt(action === 'dice' ? 'Dados só saem num passo de masterizar em que você escolheu usar. Não gastei nada.' : 'Você não deixou o bot ' + ACTIONS[action] + '. Não gastei nada. Isso muda na aba Regras.');
-  for (const id of USES[procedure]?.(json) ?? []) if (colorBanned(ACTION_OF[procedure], player()?.monsters.find((m) => m.id === id))) throw new Halt('Uma regra sua proíbe ' + ACTIONS[ACTION_OF[procedure]] + ' desta cor. Não gastei nada.');
+  if (action && !can(action)) throw new Halt(action === 'dice' ? 'Dados só saem num passo de masterizar em que você escolheu usar. Não gastei nada.' : 'Você não deixou o bot ' + ACTIONS[action] + '. Não gastei nada. Isso muda nas Configurações.');
+  for (const id of USES[procedure]?.(json) ?? []) if (!(ACTION_OF[procedure] === 'evolve' && isSpare({ id })) && colorBanned(ACTION_OF[procedure], player()?.monsters.find((m) => m.id === id))) throw new Halt('Uma regra sua proíbe ' + ACTIONS[ACTION_OF[procedure]] + ' desta cor. Não gastei nada.');
 }

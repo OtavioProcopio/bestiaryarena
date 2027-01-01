@@ -27,7 +27,7 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 3. Nenhum módulo depende de outro em círculo.
 4. Pedido ao servidor do jogo só sai por `nucleo/servidor.js`, que espaça os pedidos, nunca repete e para na verificação humana.
 5. Todo pedido que gasta algo tem uma ação em `nucleo/regras.js`, que confere se você deixou. Pedido sem ação só sai com clique. Há um teste para isso.
-6. O que o bot nunca faz fica em `nucleo/proibicoes.js`, com a chave, o texto e o valor de fábrica. A aba Regras se monta a partir dali. Função nova que gasta algo ganha uma linha lá e consulta `banned()`.
+6. O que o bot nunca faz fica em `nucleo/proibicoes.js`, com a chave, o texto e o valor de fábrica. Configurações se monta a partir dali. Função nova que gasta algo ganha uma linha lá e consulta `banned()`.
 7. O que muda durante o uso e serve a mais de um módulo fica em `nucleo/estado.js`.
 8. Toda ação que consome ou vende confere as criaturas de novo logo antes do pedido.
 

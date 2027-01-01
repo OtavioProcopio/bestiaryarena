@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.32.0
+// @version      0.33.0
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.32.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.33.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -85,7 +85,7 @@ function ligar() {
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.32.0";
+      VERSION = "0.33.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -131,16 +131,16 @@ function ligar() {
     if (chunks.indexOf(probe) !== -1) chunks.splice(chunks.indexOf(probe), 1);
     if (!load2?.m) fail();
     const text = (fn) => Function.prototype.toString.call(fn);
-    const find2 = (words2, valid) => {
+    const find2 = (words3, valid) => {
       for (const [id, factory] of Object.entries(load2.m)) {
         const code = text(factory);
-        if (!words2.every((w) => code.includes(w))) continue;
+        if (!words3.every((w) => code.includes(w))) continue;
         const found = load2(id);
         if (valid(found)) return found;
       }
       return fail();
     };
-    const pick = (words2, valid) => Object.values(find2(words2, (m) => Object.values(m).some(valid))).find(valid);
+    const pick = (words3, valid) => Object.values(find2(words3, (m) => Object.values(m).some(valid))).find(valid);
     const Base = pick(["this.serverPlay=", "this.spawnMonster="], (v) => typeof v === "function" && text(v).includes("this.tickEngine="));
     const World = pick(["super({...", "resolveMonster:", "resolveEquipment:"], (v) => typeof v === "function" && Object.getPrototypeOf(v) === Base);
     const rules = find2([text(utils.expToCurrentLevel)], (m) => Object.values(m).includes(utils.expToCurrentLevel));
@@ -611,7 +611,7 @@ function ligar() {
         ]
       };
       CHOICES = { scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
-      defaults = { sellNever: "", bans: "", noRooms: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), tab: "cacar", huntRoom: "", huntAt: -1, huntTeam: "xp", huntAmount: 0, textSize: 0, planDice: 0, logOpen: 0, herdShow: "evoluindo" };
+      defaults = { sellNever: "", bans: "", mains: "", spares: "", noRooms: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), tab: "cacar", huntRoom: "", huntAt: -1, huntTeam: "xp", huntWho: "", huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, logOpen: 0, herdShow: "evoluindo" };
       for (const list2 of Object.values(FIELDS)) for (const [key, , value] of list2) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
@@ -693,9 +693,9 @@ function ligar() {
     estado.busy = true;
     estado.doing = name;
     const mine = estado.epoch;
-    const task = estado.task = { name, epoch: mine, began: Date.now(), count: { ...count }, say: "", ...extra2 };
+    const task2 = estado.task = { name, epoch: mine, began: Date.now(), count: { ...count }, say: "", ...extra2 };
     const end = (ok, why) => {
-      task.ended = { ok, why, at: Date.now(), count: { ...count } };
+      task2.ended = { ok, why, at: Date.now(), count: { ...count } };
     };
     notify("mudou");
     try {
@@ -824,7 +824,9 @@ function ligar() {
     }
     return best;
   }
-  async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
+  async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must: wanted = null, only = false, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
+    const musts = [].concat(wanted ?? []);
+    const must = musts.length > 0;
     const sim = engine();
     const p = deck ? { ...player(), ...deck } : player();
     const place2 = sim.arena(roomId, floor);
@@ -839,13 +841,14 @@ function ligar() {
     if (learners) {
       for (const m of [...learners.keys()].reverse().map((id) => p.monsters.find((x) => x.id === id))) if (m && !inDaycare.has(String(m.id))) strongest2.set(speciesName(m).replace("Barrel ", ""), m);
     }
-    if (must) strongest2.set(speciesName(must).replace("Barrel ", ""), must);
-    const creatures = [...strongest2.values()];
+    for (const m of musts) strongest2.set(speciesName(m).replace("Barrel ", ""), m);
+    const creatures = only && must ? musts : [...strongest2.values()];
     const students = learners ? creatures.filter((m) => learners.has(m.id)) : [];
     const items = [null, ...new Map(p.equips.map((e) => [e.gameId + "|" + e.tier + "|" + e.stat, e])).values()];
+    if (musts.length > place2.maxTeam) throw new Halt("Neste mapa cabem " + place2.maxTeam + " criaturas. Tire " + (musts.length - place2.maxTeam) + ".");
     if (!creatures.length || !place2.tiles.length) throw new Halt("Não há criaturas ou casas livres para calcular.");
     const any = (list2) => list2[Math.floor(Math.random() * list2.length)];
-    const legal = (t) => t.length > 0 && (!must || t.some((x) => x.m === must)) && t.length <= place2.maxTeam && new Set(t.map((x) => x.m)).size === t.length && new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
+    const legal = (t) => t.length > 0 && musts.every((m) => t.some((x) => x.m === m)) && t.length <= place2.maxTeam && (!only || t.length === musts.length) && new Set(t.map((x) => x.m)).size === t.length && new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
     const anyone = () => students.length && Math.random() < 0.7 ? any(students) : likely();
     const weights = creatures.map((m) => globalThis.state.utils.expToCurrentLevel(m.exp) ** 3);
     const weight = weights.reduce((a, b) => a + b, 0);
@@ -866,8 +869,9 @@ function ligar() {
         const kind = Math.random();
         if (t.length < place2.maxTeam && kind < 0.3) t.push(fresh());
         else if (kind < 0.35 && t.length > 1) t.splice(t.indexOf(a), 1);
-        else if (kind < 0.55) a.m = anyone();
-        else if (kind < 0.75) a.e = any(items);
+        else if (kind < 0.55) {
+          if (!musts.includes(a.m)) a.m = anyone();
+        } else if (kind < 0.75) a.e = any(items);
         else if (kind < 0.9) a.tile = near(a.tile);
         else if (kind < 0.95) [a.tile, b.tile] = [b.tile, a.tile];
         else [a.e, b.e] = [b.e, a.e];
@@ -926,7 +930,7 @@ function ligar() {
     const settledDown = () => best[0]?.points >= winning && Date.now() - improved > limit2 * STALE;
     while (Date.now() - begin < limit2 && !(quick && settledDown()) && !(quick === true && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place2.maxTeam) : 1e3))) {
       const wild = !best.length || Math.random() < (Date.now() - begin < limit2 / 5 ? 0.6 : 0.08);
-      const team = wild ? Array.from({ length: Math.min(place2.maxTeam, creatures.length) }, (_, i) => must && !i ? { ...fresh(), m: must } : fresh()) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
+      const team = wild ? Array.from({ length: Math.min(place2.maxTeam, creatures.length) }, (_, i) => musts[i] ? { ...fresh(), m: musts[i] } : fresh()) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
       await consider(team);
       if (performance.now() > sliceEnd) {
         await pause();
@@ -1206,6 +1210,41 @@ function ligar() {
     }
   });
 
+  // mod/src/nucleo/principais.js
+  function chosenMain(gameId) {
+    const id = pairs().get(String(gameId));
+    return id && player()?.monsters.find((m) => String(m.id) === id && m.gameId === gameId && !((m.tier ?? 0) > 4)) || null;
+  }
+  function spareFree(m) {
+    const s = readState();
+    return isSpare(m) && !isMain(m) && !inDaycareNow(m.id) && !(s && (s.fighting || sessionActive(s)));
+  }
+  function setMain(m) {
+    cfg.mains = [...pairs().set(String(m.gameId), String(m.id))].map((x) => x.join("=")).join(",");
+    setSpare(m.id, false);
+  }
+  function setSpare(id, on) {
+    const have2 = new Set(player().monsters.map((m) => String(m.id)));
+    cfg.spares = [.../* @__PURE__ */ new Set([...words(cfg.spares).filter((x) => x !== String(id) && have2.has(x)), ...on ? [String(id)] : []])].join(",");
+    saveConfig();
+  }
+  function backTo(was) {
+    Object.assign(cfg, was);
+    saveConfig();
+  }
+  var words, pairs, isMain, isSpare, mainsNow;
+  var init_principais = __esm({
+    "mod/src/nucleo/principais.js"() {
+      init_config();
+      init_jogo();
+      words = (text) => text.split(",").filter(Boolean);
+      pairs = () => new Map(words(cfg.mains).map((x) => x.split("=")));
+      isMain = (m) => chosenMain(m.gameId)?.id === m.id;
+      isSpare = (m) => words(cfg.spares).includes(String(m.id));
+      mainsNow = () => ({ mains: cfg.mains, spares: cfg.spares });
+    }
+  });
+
   // mod/src/nucleo/proibicoes.js
   function banned(action, key) {
     const value = saved().get(action + ":" + key);
@@ -1299,8 +1338,8 @@ function ligar() {
     if (byHand || FREE.test(procedure)) return;
     if (!SPENDS[procedure]) throw new Halt("Isto só pode ser feito quando você clica. Não gastei nada.");
     const action = SPENDS[procedure](json);
-    if (action && !can(action)) throw new Halt(action === "dice" ? "Dados só saem num passo de masterizar em que você escolheu usar. Não gastei nada." : "Você não deixou o bot " + ACTIONS[action] + ". Não gastei nada. Isso muda na aba Regras.");
-    for (const id of USES[procedure]?.(json) ?? []) if (colorBanned(ACTION_OF[procedure], player()?.monsters.find((m) => m.id === id))) throw new Halt("Uma regra sua proíbe " + ACTIONS[ACTION_OF[procedure]] + " desta cor. Não gastei nada.");
+    if (action && !can(action)) throw new Halt(action === "dice" ? "Dados só saem num passo de masterizar em que você escolheu usar. Não gastei nada." : "Você não deixou o bot " + ACTIONS[action] + ". Não gastei nada. Isso muda nas Configurações.");
+    for (const id of USES[procedure]?.(json) ?? []) if (!(ACTION_OF[procedure] === "evolve" && isSpare({ id })) && colorBanned(ACTION_OF[procedure], player()?.monsters.find((m) => m.id === id))) throw new Halt("Uma regra sua proíbe " + ACTIONS[ACTION_OF[procedure]] + " desta cor. Não gastei nada.");
   }
   var ACTIONS, FIELD, inStep, can, SPENDS, FREE, USES, ACTION_OF;
   var init_regras = __esm({
@@ -1309,6 +1348,7 @@ function ligar() {
       init_erros();
       init_estado();
       init_jogo();
+      init_principais();
       init_proibicoes();
       ACTIONS = { dice: "usar dados", evolve: "consumir cópias", sell: "vender criaturas", squeeze: "espremer amarelas", potion: "beber poção", open: "abrir pergaminhos", fuse: "juntar pergaminhos", care: "mexer na creche" };
       FIELD = { evolve: "allowEvolve", sell: "allowSell", squeeze: "squeezeAuto", potion: "allowPotion", open: "allowOpen", fuse: "allowFuse", care: "allowCare" };
@@ -1370,7 +1410,10 @@ function ligar() {
     const { p, touched } = account;
     const used = /* @__PURE__ */ new Set();
     if (free) {
-      for (const list2 of Object.values(p.boardConfigs || {})) for (const b of list2 || []) used.add(b?.monsterId).add(b?.equipId);
+      for (const list2 of Object.values(p.boardConfigs || {})) for (const b of list2 || []) {
+        if (!isSpare({ id: b?.monsterId })) used.add(b?.monsterId);
+        used.add(b?.equipId);
+      }
       for (const d of p.daycareSlots || []) used.add(d?.monsterId);
       for (const m of p.monsters) used.add(m.equipId);
     }
@@ -1404,6 +1447,7 @@ function ligar() {
       init_constantes();
       init_estado();
       init_jogo();
+      init_principais();
       init_regras();
       init_tarefas();
       FRESH_MS = 12e4;
@@ -1561,8 +1605,17 @@ function ligar() {
     const main = /* @__PURE__ */ new Map();
     const rank = (m) => (m.tier ?? 0) * 1e10 + (complete(m) ? 1e9 : 0) + m.exp + genesOf(m);
     for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
+    for (const gameId of main.keys()) {
+      const mine = chosenMain(gameId);
+      if (mine) main.set(gameId, mine);
+    }
     const plans2 = (list2) => list2.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
     return [...plans2([...main.values()]), ...shinies ? plans2(p.monsters.filter((m) => m.shiny && main.get(m.gameId) !== m)) : []];
+  }
+  function betterOf(m) {
+    if (m.shiny || complete(m) || chosenMain(m.gameId)) return null;
+    const [best] = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) >= RARITY_FROM[5] && genesOf(x) >= genesOf(m) + BETTER).sort((a, b) => genesOf(b) - genesOf(a) || b.exp - a.exp);
+    return best ?? null;
   }
   function copiesToTop(plan3) {
     let sum = -plan3.copies.length;
@@ -1593,7 +1646,7 @@ function ligar() {
     for (const x of consumed) if (data2.sacrificedIds.includes(x.id)) act("consumo", "Consumiu " + creatureText(x) + " para subir " + speciesName(m) + " ao tier " + data2.nextTier + ".", { m: x, level: "" });
     act("tier", speciesName(m) + " subiu para o tier " + data2.nextTier + "! Novo nível máximo: " + (engine().caps[data2.nextTier] ?? "?") + "." + (Number(data2.goldDiff) < 0 ? " Custou " + -data2.goldDiff + " gold." : ""), { m });
   }
-  var COPY_EFFORT, complete, invest, copiesOf, title, planOf;
+  var COPY_EFFORT, complete, invest, copiesOf, BETTER, title, planOf;
   var init_maestria = __esm({
     "mod/src/treino/maestria.js"() {
       init_erros();
@@ -1605,13 +1658,15 @@ function ligar() {
       init_formato();
       init_proibicoes();
       init_chances();
+      init_principais();
       init_jogo();
       init_servidor();
       COPY_EFFORT = [0, 1, 2, 5, 12, 30];
       complete = (m) => genesOf(m) === 100;
       invest = (m) => !!m.shiny || genesOf(m) >= RARITY_FROM[cfg.accountRarity] || !!estado.focus?.has(m.id);
-      copiesOf = (m, rarity, inUse = inUseIds(player())) => (banned("evolve", "fechado") && openSpecies().size && !openSpecies().has(m.gameId) ? [] : player().monsters).filter((x) => !colorBanned("evolve", x) && !(banned("evolve", "treinada") && trained(x)) && x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity && !(m.shiny && ((x.tier ?? 0) > (m.tier ?? 0) || x.exp > m.exp)) && // a shiny nunca consome a que está mais avançada que ela
-      genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !isGazer(x) && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
+      copiesOf = (m, rarity, inUse = inUseIds(player())) => (banned("evolve", "fechado") && openSpecies().size && !openSpecies().has(m.gameId) ? [] : player().monsters).filter((x) => x.gameId === m.gameId && x.id !== m.id && !isMain(x) && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity && !(m.shiny && ((x.tier ?? 0) > (m.tier ?? 0) || x.exp > m.exp)) && // a shiny nunca consome a que está mais avançada que ela
+      !x.locked && !x.shiny && !isGazer(x) && !x.equipId && (spareFree(x) || !isSpare(x) && !colorBanned("evolve", x) && !(banned("evolve", "treinada") && trained(x)) && genesOf(x) < cfg.protectGenes && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))).sort((a, b) => Number(isSpare(a)) - Number(isSpare(b)) || genesOf(a) - genesOf(b));
+      BETTER = 8;
       title = (x) => speciesName(x.m) + (x.m.shiny ? " SHINY" : "") + " nv " + x.level + " ★" + x.tier + " (" + genesOf(x.m) + "%)";
       planOf = (id) => {
         const m = player()?.monsters.find((x) => x.id === id);
@@ -1844,7 +1899,7 @@ function ligar() {
     }
     return rollCache[dice];
   }
-  function bestRoll(m, lo, hi, tiers, chosen) {
+  function bestRoll(m, lo, hi, tiers, chosen2) {
     const genes = GENES.map((g) => ({ g, v: m[g] })).sort((a, b) => a.v - b.v);
     const total = genesOf(m);
     let best = null;
@@ -1852,7 +1907,7 @@ function ligar() {
       const have2 = stock("diceManipulator" + tier);
       if (!have2) continue;
       const n = dicePower(tier);
-      const picked = chosen ? genes.filter((x) => chosen.includes(x.g)) : total > hi ? genes.slice(-n) : genes.slice(0, n);
+      const picked = chosen2 ? genes.filter((x) => chosen2.includes(x.g)) : total > hi ? genes.slice(-n) : genes.slice(0, n);
       const kept2 = total - picked.reduce((sum, x) => sum + x.v, 0);
       const chance = range(n, lo - kept2, hi - kept2);
       const better = range(n, total + 1 - kept2, 100);
@@ -1876,7 +1931,7 @@ function ligar() {
     if (!stock("diceManipulator" + tier)) throw new Halt("Acabaram os dados deste tipo.");
     return { before, after: await rollOnce(before, { tier, stats }, mine), tier, stats };
   }
-  async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen, quiet } = {}) {
+  async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen: chosen2, quiet } = {}) {
     let used = 0;
     for (; ; ) {
       const m = player().monsters.find((x) => x.id === id);
@@ -1885,7 +1940,7 @@ function ligar() {
       if (genes >= lo && genes <= hi) return { used, done: true, genes };
       if (!allowed(m)) return { used, done: false, kept: true, genes };
       if (used >= max) return { used, done: false, genes, why: "Limite de " + max + " dados atingido." };
-      const roll = bestRoll(m, lo, hi, tiers, chosen);
+      const roll = bestRoll(m, lo, hi, tiers, chosen2);
       if (!roll) return { used, done: false, genes, why: "Acabaram os dados que servem." };
       const after = await rollOnce(m, roll, mine, quiet);
       used++;
@@ -1904,7 +1959,7 @@ function ligar() {
   function rollable(plan3, even = false) {
     if (plan3.tier >= 4 || !diceOn(even)) return [];
     const inUse = inUseIds(player());
-    const free = player().monsters.filter((x) => x.gameId === plan3.m.gameId && x.id !== plan3.m.id && canRoll(x) && !colorBanned("dice", x) && !x.equipId && !((x.tier ?? 0) > 0) && genesOf(x) < cfg.protectGenes && genesOf(x) <= genesOf(plan3.m) && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)));
+    const free = player().monsters.filter((x) => x.gameId === plan3.m.gameId && x.id !== plan3.m.id && !isMain(x) && !isSpare(x) && canRoll(x) && !colorBanned("dice", x) && !x.equipId && !((x.tier ?? 0) > 0) && genesOf(x) < cfg.protectGenes && genesOf(x) <= genesOf(plan3.m) && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)));
     const kept2 = /* @__PURE__ */ new Set();
     for (let tier = plan3.tier; tier < 4; tier++) free.filter((x) => rarityOf(genesOf(x)) === tier + 2).sort((a, b) => genesOf(a) - genesOf(b)).slice(0, 5 - tier).forEach((x) => kept2.add(x.id));
     return free.filter((x) => !kept2.has(x.id)).sort((a, b) => genesOf(b) - genesOf(a));
@@ -1951,6 +2006,7 @@ function ligar() {
       init_estado();
       init_jogo();
       init_proibicoes();
+      init_principais();
       init_regras();
       init_registro();
       init_servidor();
@@ -1978,7 +2034,7 @@ function ligar() {
     "mod/src/inventario/evolucao.js"() {
       init_regras();
       init_maestria();
-      evolveNext = () => can("evolve") ? masteryList({ shinies: true }).find((x) => x.ready) ?? null : null;
+      evolveNext = () => can("evolve") ? masteryList({ shinies: true }).find((x) => x.ready && !x.copies.some((c) => betterOf(x.m)?.id === c.id)) ?? null : null;
     }
   });
 
@@ -2310,7 +2366,7 @@ function ligar() {
     return p.monsters.filter((m) => {
       const id = String(m.id);
       const genes = genesOf(m);
-      return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) && !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened && !(Number(m.tier) >= 5) && !isGazer(m) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) && !inUse.has(id) && !best.has(id) && !(banned("sell", "treinada") && trained(m)) && !never.includes(speciesName(m).toLowerCase()) && (!onlyIds || onlyIds.has(id)) && (forSqueeze ? !bansOfSqueeze(m) : !colorBanned("sell", m) && !no(m));
+      return m.id != null && !isMain(m) && !isSpare(m) && genes !== null && genes < Math.min(below, cfg.protectGenes) && !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened && !(Number(m.tier) >= 5) && !isGazer(m) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) && !inUse.has(id) && !best.has(id) && !(banned("sell", "treinada") && trained(m)) && !never.includes(speciesName(m).toLowerCase()) && (!onlyIds || onlyIds.has(id)) && (forSqueeze ? !bansOfSqueeze(m) : !colorBanned("sell", m) && !no(m));
     });
   }
   async function sellCreatures(ids, limit2, mine, below, why) {
@@ -2351,6 +2407,7 @@ function ligar() {
       init_estado();
       init_jogo();
       init_proibicoes();
+      init_principais();
       init_registro();
       init_servidor();
       init_ranking();
@@ -2421,7 +2478,7 @@ function ligar() {
       warned = false;
       return;
     }
-    if (!warned) log("Bestiário cheio: o que cair agora se perde. " + (!can("sell") || !can("evolve") ? "Você não deixou o bot vender ou consumir cópias (aba Regras)." : auto.sell && auto.evolve ? "As suas regras guardam tudo o que sobrou, então não vendi nada. Para abrir vaga, suba o tier de alguém ou mude a aba Regras." : "Ligue a Evolução e a Venda automáticas."), "warn");
+    if (!warned) log("Bestiário cheio: o que cair agora se perde. " + (!can("sell") || !can("evolve") ? "Você não deixou o bot vender ou consumir cópias (veja as Configurações)." : auto.sell && auto.evolve ? "As suas regras guardam tudo o que sobrou, então não vendi nada. Para abrir vaga, suba o tier de alguém ou mude as Configurações." : "Ligue a Evolução e a Venda automáticas."), "warn");
     warned = true;
   }
   var SQUEEZE, canSqueeze, slotsFree, roomLimit, roomNeeded, roomTurn, crowd, weak, weakNeeded, consumeReady, warned;
@@ -2754,7 +2811,7 @@ function ligar() {
         checkEpoch(mine);
         continue;
       }
-      if (!drinks()) throw new Halt("Stamina insuficiente (" + now + "). " + (auto.potion ? "Você não deixou o bot beber poção (aba Regras)." : "Com a Poção automática ligada, eu continuo."));
+      if (!drinks()) throw new Halt("Stamina insuficiente (" + now + "). " + (auto.potion ? "Você não deixou o bot beber poção (veja as Configurações)." : "Com a Poção automática ligada, eu continuo."));
       if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt("Stamina insuficiente e o limite de poções acabou.");
       await drinkPotion(mine);
       await sleep(500);
@@ -3013,10 +3070,10 @@ function ligar() {
     })).filter((x) => x.each).sort((a, b) => b.each / b.room.staminaCost - a.each / a.room.staminaCost);
   }
   async function newTask(mine) {
-    const task = await api("quest.setNewHuntingTask", void 0, mine);
-    if (!task.gameId) throw new Halt("Resposta inesperada. Recarregue o jogo.");
-    receive({}, setQuest("task", task));
-    log("Nova task: " + killsFor(task.rank) + " " + speciesName(task) + ".", "good");
+    const task2 = await api("quest.setNewHuntingTask", void 0, mine);
+    if (!task2.gameId) throw new Halt("Resposta inesperada. Recarregue o jogo.");
+    receive({}, setQuest("task", task2));
+    log("Nova task: " + killsFor(task2.rank) + " " + speciesName(task2) + ".", "good");
   }
   async function finishTask(mine) {
     const reply = await api("quest.finishHuntingTask", void 0, mine);
@@ -3028,15 +3085,15 @@ function ligar() {
     return reply;
   }
   async function huntTask(status, mine, picker2 = null, enough = () => false) {
-    const task = taskState();
-    if (!task?.gameId) throw new Halt("Você não tem task de caça agora.");
-    const spot = huntSpot(task.gameId);
-    if (!spot) throw new Halt("Nenhum mapa aberto tem " + task.name + ".");
+    const task2 = taskState();
+    if (!task2?.gameId) throw new Halt("Você não tem task de caça agora.");
+    const spot = huntSpot(task2.gameId);
+    if (!spot) throw new Halt("Nenhum mapa aberto tem " + task2.name + ".");
     const done = () => taskState()?.done !== false;
-    if (!done()) await farmBest({ spots: huntSpots(task.gameId), done: () => done() || enough(), what: "task de " + task.name, status, mine, picker: picker2 });
+    if (!done()) await farmBest({ spots: huntSpots(task2.gameId), done: () => done() || enough(), what: "task de " + task2.name, status, mine, picker: picker2 });
     if (!done()) return;
     const got = gains(await finishTask(mine));
-    act("recompensa", "Task de " + task.name + " entregue!" + (got ? " Ganhou " + got + "." : ""));
+    act("recompensa", "Task de " + task2.name + " entregue!" + (got ? " Ganhou " + got + "." : ""));
     if (taskState()?.canStart) await newTask(mine);
   }
   var killsFor, SUPREME_RANK, potionFor, huntSpot;
@@ -3068,8 +3125,8 @@ function ligar() {
     const reply = await api("quest.seashell", void 0, mine);
     if (!reply.nextState) throw new Halt("Resposta inesperada. Recarregue o jogo.");
     receive(reply, (next) => {
-      const task = reply.taskState ?? (reply.marksDiff && next.questLog.task ? { ...next.questLog.task, points: next.questLog.task.points + reply.marksDiff } : next.questLog.task);
-      return { ...next, questLog: { ...next.questLog, seashell: reply.nextState, task } };
+      const task2 = reply.taskState ?? (reply.marksDiff && next.questLog.task ? { ...next.questLog.task, points: next.questLog.task.points + reply.marksDiff } : next.questLog.task);
+      return { ...next, questLog: { ...next.questLog, seashell: reply.nextState, task: task2 } };
     });
     return reply;
   }
@@ -3105,9 +3162,9 @@ function ligar() {
     if (q.xmas) {
       for (const [call, flag2, name, ready] of XMAS) if (!q.xmas[flag2] && ready(q.xmas)) list2.push({ name: "Natal: " + name, icon: "quest", run: (mine) => xmasQuest(call, flag2, mine) });
     }
-    const task = taskState();
-    if (task?.done) list2.push({ name: "Task de caça: " + task.name, icon: "quest", run: finishTask });
-    if (task?.canStart) list2.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
+    const task2 = taskState();
+    if (task2?.done) list2.push({ name: "Task de caça: " + task2.name, icon: "quest", run: finishTask });
+    if (task2?.canStart) list2.push({ name: "Pegar nova task de caça", icon: "quest", run: newTask });
     return list2.filter((r) => !(Date.now() < refused2.get(r.name)));
   }
   async function claimAll(mine) {
@@ -3159,7 +3216,7 @@ function ligar() {
       if (key === "open") autoStart.open = count.scrolls;
     }
     auto[key] = on;
-    if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + " " : "") + "Mas você não deixou o bot " + ACTIONS[key] + ", na aba Regras.";
+    if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + " " : "") + "Mas você não deixou o bot " + ACTIONS[key] + ", nas Configurações.";
     log(AUTO_NAMES[key] + (on ? " LIGADA." : " desligada.") + (reason ? " " + reason : ""), on ? "good" : "warn");
     notify("mudou");
   }
@@ -3792,7 +3849,7 @@ function ligar() {
       estado.doing = doing + " (procurando um melhor)";
     }, mine, before, pick).then((best) => {
       estado.doing = doing;
-      if (same2(best.team) !== same2(spot.team) && worth(best) > worth(spot) * BETTER) later.next = best;
+      if (same2(best.team) !== same2(spot.team) && worth(best) > worth(spot) * BETTER2) later.next = best;
       else remember(keyOf(pick), spot.room.id, spot.team, world(), { since: Date.now(), count: spot.count, boosted: boostedNow() });
     }).catch(() => {
       estado.doing = doing;
@@ -3886,7 +3943,7 @@ function ligar() {
       if (battles2) log("Treino em grupo: " + battles2 + " batalha(s), " + big(total) + " de XP somada.", "good");
     }
   }
-  var learnersNow, FIRST, keyOf, needyOf, DAY, boostedNow, TRY_FIRST, BETTER;
+  var learnersNow, FIRST, keyOf, needyOf, DAY, boostedNow, TRY_FIRST, BETTER2;
   var init_grupo = __esm({
     "mod/src/treino/grupo.js"() {
       init_erros();
@@ -3916,7 +3973,7 @@ function ligar() {
       DAY = 864e5;
       boostedNow = () => contextOf("daily")?.boostedMap?.roomId ?? null;
       TRY_FIRST = 8;
-      BETTER = 1.15;
+      BETTER2 = 1.15;
     }
   });
 
@@ -4111,14 +4168,14 @@ function ligar() {
     return team;
   }
   function localPicker(status, mine) {
-    let who2 = null;
+    let who = null;
     return {
       next: async (room) => {
         const team = await localTeam(room, status, mine);
-        who2 = whoOf(room.id);
+        who = whoOf(room.id);
         return team;
       },
-      stale: (room) => who2 !== null && who2 !== whoOf(room.id)
+      stale: (room) => who !== null && who !== whoOf(room.id)
     };
   }
   async function tryLocal(room, status, mine) {
@@ -4158,14 +4215,14 @@ function ligar() {
 
   // mod/src/objetivos/task.js
   async function huntAndClimb(status, mine, enough = () => false) {
-    const task = taskState();
-    if (!task?.gameId) throw new Halt("Você não tem task de caça agora.");
+    const task2 = taskState();
+    if (!task2?.gameId) throw new Halt("Você não tem task de caça agora.");
     const over = () => taskState()?.done !== false;
     const done = () => over() || enough();
-    if (topped(task.gameId) && !done()) {
-      log("Você já masterizou " + task.name + ". Vou aproveitar a task para subir a porcentagem do mapa.");
+    if (topped(task2.gameId) && !done()) {
+      log("Você já masterizou " + task2.name + ". Vou aproveitar a task para subir a porcentagem do mapa.");
       for (; ; ) {
-        const room = huntSpot(task.gameId)?.room;
+        const room = huntSpot(task2.gameId)?.room;
         checkEpoch(mine);
         if (done() || !room || !climbable().some((r) => r.id === room.id) || !await climbOnce(room, status, mine, done)) break;
       }
@@ -4275,16 +4332,16 @@ function ligar() {
         status("Pegando as recompensas prontas.");
         await claimAll(mine);
       }
-      const task = huntable();
-      if (task) {
+      const task2 = huntable();
+      if (task2) {
         const before = tally.fights;
         try {
           await huntAndClimb(status, mine, over);
         } catch (error) {
           checkEpoch(mine);
           if (!(error instanceof Halt) || tally.fights > before) throw error;
-          tooHard2.add(task.gameId);
-          log("Task de " + task.name + ": " + error.message + " Sigo treinando.", "warn");
+          tooHard2.add(task2.gameId);
+          log("Task de " + task2.name + ": " + error.message + " Sigo treinando.", "warn");
         }
         continue;
       }
@@ -4589,8 +4646,8 @@ function ligar() {
   // mod/src/objetivos/objetivos.js
   function spotsFor({ what, id, room }) {
     const all = FARM[what](id);
-    const chosen = room && ODDS.includes(what) && all.filter((x) => x.room.id === room);
-    return chosen?.length ? chosen : all.filter((x) => mayHunt(x.room.id) || what === "boosted");
+    const chosen2 = room && ODDS.includes(what) && all.filter((x) => x.room.id === room);
+    return chosen2?.length ? chosen2 : all.filter((x) => mayHunt(x.room.id) || what === "boosted");
   }
   async function launch(job, goal, extra2 = []) {
     if (estado.busy) {
@@ -4622,12 +4679,12 @@ function ligar() {
     }
     return [...ids].map((id) => ({ id, name: what === "item" ? itemTitle(id) : speciesName({ gameId: id }) })).sort((a, b) => a.name.localeCompare(b.name));
   }
-  function spent(task) {
-    const end = task.ended?.at ?? Infinity;
-    const list2 = data.batalhas.filter((b) => b.t >= task.began && b.t <= end);
+  function spent(task2) {
+    const end = task2.ended?.at ?? Infinity;
+    const list2 = data.batalhas.filter((b) => b.t >= task2.began && b.t <= end);
     const sum = (key) => list2.reduce((n, b) => n + (b[key] || 0), 0);
-    const now = task.ended?.count ?? count;
-    const diff = (key) => now[key] - task.count[key];
+    const now = task2.ended?.count ?? count;
+    const diff = (key) => now[key] - task2.count[key];
     const fell = potionsIn(list2);
     return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list2.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list2.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
   }
@@ -4709,13 +4766,34 @@ function ligar() {
     }
     return battles2;
   }
-  async function teamFor2(room, { kind, who: who2, at, min }, status, mine) {
+  async function teamWith(room, { kind, ids, only, floor, min }, status, mine) {
+    const musts = ids.map((id) => player().monsters.find((m) => m.id === id)).filter(Boolean);
+    if (musts.length < ids.length) throw new Halt("Uma das criaturas que você escolheu não está mais no bestiário.");
+    const away = musts.find((m) => inDaycareNow(m.id));
+    if (away) throw new Halt(speciesName(away) + " está na creche. Quando você clicar em Caçar, eu tiro de lá.");
+    const learners = kind === "xp" && !only ? learnerWorth() : /* @__PURE__ */ new Map();
+    const key = ["meu", room.id, floor, only ? "so" : kind, ...[...ids].sort()].join(":");
+    const old = await recall(key, min, mine);
+    if (old && ids.every((id) => old.team.criaturas.some((c) => c.id === id))) return learners.size ? fillGaps(room, old.team, /* @__PURE__ */ new Set([...learners.keys(), ...ids]), mine, null, floor) : old.team;
+    let best = null;
+    for (const opts of learners.size ? [{ learners }, {}] : [{}]) {
+      const { teams } = await searchTeams(room.id, "velocidade", (p) => status("Montando um time com " + musts.map(speciesName).join(", ") + ": " + p + "%"), mine, { quick: true, floor, must: musts, only, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), ...opts });
+      for (const t of teams) if (!best || t.vitoria > best.vitoria) best = t;
+      if (best && percentOf(best) >= min) break;
+    }
+    if (!best) throw new Halt("Não consegui pôr essas criaturas em " + roomName(room.id) + ".");
+    if (percentOf(best) >= min) remember(key, room.id, best, world(), { floor });
+    return best;
+  }
+  async function teamFor2(room, { kind, ids, only, at, min }, status, mine) {
     const floor = at > 0 ? at : 0;
+    const who = ids[0] ?? "";
+    if (ids.length > 1 || ids.length && (only || kind !== "xp")) return teamWith(room, { kind, ids, only, floor, min }, status, mine);
     const learners = learnerWorth();
-    const xp = kind === "xp" && (who2 || learners.size);
+    const xp = kind === "xp" && (who || learners.size);
     if (kind === "xp" && !xp) log("Nenhuma criatura precisa de XP agora. Uso o time que vence mais rápido.", "warn");
     if (xp) {
-      const { team } = await pickedTeam({ room, id: who2 || null }, status, mine);
+      const { team } = await pickedTeam({ room, id: who || null }, status, mine);
       if (!floor) return team;
       const up = await rateTeam(room.id, team.pecas, mine, void 0, floor);
       if (percentOf(up) >= min) return up;
@@ -4724,9 +4802,9 @@ function ligar() {
       if (ready) return ready;
     }
     status("Procurando um time para " + roomName(room.id) + (floor ? " em " + (100 + 20 * floor) + "%" : "") + "...");
-    const must = who2 ? player().monsters.find((m) => m.id === who2) : null;
+    const must = who ? player().monsters.find((m) => m.id === who) : null;
     const near = await readyTeam(room.id, mine, { floor });
-    let best = near && (!must || near.criaturas.some((c) => c.id === who2)) ? near : null;
+    let best = near && (!must || near.criaturas.some((c) => c.id === who)) ? near : null;
     for (const opts of xp && learners.size ? [{ learners }, {}] : [{}]) {
       const { teams } = await searchTeams(room.id, "velocidade", () => {
       }, mine, { quick: true, floor, must, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), starts: near ? [setupOf(near)] : [], ...opts });
@@ -4736,12 +4814,14 @@ function ligar() {
     if (!best) throw new Halt("Não achei um time para " + roomName(room.id) + ".");
     return best;
   }
-  async function huntMap({ room: id, at = BEST, team: kind = "xp", who: who2 = "", amount = 0, force = false }, status, mine, done = () => false) {
+  async function huntMap({ room: id, at = BEST, team: kind = "xp", who = [], only = false, amount = 0, force = false }, status, mine, done = () => false) {
     const room = roomOf(id);
     if (!room) throw new Halt(roomName(id) + " não está aberto para você.");
     if (kind === "mapa") return fightBoard(room, { at, amount }, status, mine, done);
     const min = force ? 0 : cfg.copyChance;
-    const pick = { kind, who: who2, at, min };
+    const ids = idsOf(who);
+    for (const x of ids) await takeOut(x, mine);
+    const pick = { kind, ids, only, at, min };
     const next = async () => teamFor2(room, pick, status, mine);
     const growing2 = (t) => t.criaturas.map((c) => c.id).filter((x) => planOf(x)?.expLeft > 0);
     let team = null;
@@ -4760,25 +4840,25 @@ function ligar() {
     estado.floorPick = at >= 0 ? at : null;
     forgetWeak();
     try {
-      return await fightUntil({ room, team: first, done, what: "caçada", status, mine, max: amount || Infinity, min, picker: picker2, losses: force ? 15 : 5, swap: kind === "rapido" });
+      return await fightUntil({ room, team: first, done, what: "caçada", status, mine, max: amount || Infinity, min, picker: picker2, losses: force ? 15 : 5, swap: kind === "rapido" && !ids.length });
     } finally {
       estado.floorPick = null;
       estado.chosen.clear();
     }
   }
-  async function tryFloors({ room: id, team: kind, who: who2, at }, status, mine) {
+  async function tryFloors({ room: id, team: kind, who, only = false, at }, status, mine) {
     const room = roomOf(id);
     if (!room) throw new Halt(roomName(id) + " não está aberto para você.");
     const mapa = kind === "mapa" ? rebuild(boardSetup()) : null;
     if (kind === "mapa" && !(mapa?.length && roomNow()?.id === id)) throw new Halt("Não há time seu neste mapa para testar.");
     if (mapa && at < 0) at = contextOf("board").floor || 0;
-    const team = mapa ? await rateTeam(room.id, mapa, mine, void 0, Math.max(0, at)) : await teamFor2(room, { kind, who: who2, at: Math.max(0, at), min: cfg.copyChance }, status, mine);
+    const team = mapa ? await rateTeam(room.id, mapa, mine, void 0, Math.max(0, at)) : await teamFor2(room, { kind, ids: idsOf(who), only, at: Math.max(0, at), min: cfg.copyChance }, status, mine);
     if (at > 0 || mapa) return { tries: [{ floor: at, win: percentOf(team) }], best: at, team };
     const base = await rateTeam(room.id, team.pecas, mine);
-    const r = await bestFloor(room, base, mine, { min: cfg.masterChance, swap: kind === "rapido", onTry: (f) => status("Testando " + (100 + 20 * f) + "%...") });
+    const r = await bestFloor(room, base, mine, { min: cfg.masterChance, swap: kind === "rapido" && !idsOf(who).length, onTry: (f) => status("Testando " + (100 + 20 * f) + "%...") });
     return { tries: [{ floor: 0, win: percentOf(base) }, ...r.tries], best: r.floor, team: r.team };
   }
-  var LOSSES, BEST, roomOf, startHunt;
+  var LOSSES, idsOf, BEST, roomOf, startHunt;
   var init_cacada = __esm({
     "mod/src/batalha/cacada.js"() {
       init_andares();
@@ -4787,6 +4867,7 @@ function ligar() {
       init_formacoes();
       init_melhor_andar();
       init_preparo();
+      init_memoria();
       init_times();
       init_config();
       init_constantes();
@@ -4798,14 +4879,17 @@ function ligar() {
       init_tarefas();
       init_objetivos();
       init_escolhido();
+      init_grupo();
+      init_vaga_creche();
       init_maestria();
       LOSSES = 8;
+      idsOf = (who) => [].concat(who || []);
       BEST = -1;
       roomOf = (id) => openRooms().find((r) => r.id === id) ?? null;
       startHunt = (set) => launch({
         name: "Caçar em " + roomName(set.room),
         run: async (status, mine) => {
-          estado.focus = new Set(set.who ? [set.who] : []);
+          estado.focus = new Set(idsOf(set.who));
           try {
             const n = await huntMap(set, status, mine);
             log("Caçada terminada: " + n + " batalha(s).", "good");
@@ -5218,7 +5302,7 @@ function ligar() {
   .icon { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; } .icon:hover { background: var(--high); }
   .toggle { position: relative; width: 40px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 11px; background: #4a5268; } .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .12s; } .toggle[aria-checked=true] { background: var(--green); } .toggle[aria-checked=true]::after { left: 21px; }
   .opts { display: flex; min-height: 300px; overflow: hidden; } .opts nav { display: flex; flex-direction: column; gap: 1px; flex: none; padding: 8px; overflow: auto; background: #181b23; } .opts nav button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 0; border-radius: 7px; background: none; color: #c4cbdc; text-align: left; white-space: nowrap; } .opts nav button:hover { background: var(--raise); } .opts nav [aria-selected=true] { background: var(--high); color: #fff; }
-  .opts section { width: 330px; padding: 14px; overflow: auto; } .opts section > b { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 14px; } .opts section > p { margin-bottom: 10px; font-size: 13.5px; }
+  .opts section { width: 400px; max-height: 62vh; padding: 14px; overflow: auto; } .opts section > b { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 14px; } .opts section > p { margin-bottom: 10px; font-size: 13.5px; }
   .here, .result { padding: 8px 11px; background: var(--raise); border-radius: 8px; } .body > .here, .result { margin-bottom: 9px; max-width: none; } .result.good, .tested.good { background: #1d3527; color: var(--greentext); } .result.bad, .tested.bad { background: #3a2323; color: var(--redtext); } .ed .tested { margin-bottom: 9px; font-size: 13.5px; }
   .genes { width: 420px; margin-bottom: 9px; background: var(--deep); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; } .gene { display: grid; grid-template-columns: 18px 88px 1fr 24px 28px 66px; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid #262b39; background: none; text-align: left; } .gene:last-child { border: 0; } .gene:hover:not(:disabled) { background: var(--raise); } .gene b { text-align: right; } .gene .meter { margin: 0; } .gene[aria-pressed=true] { background: #3a3420; } .gene em { white-space: nowrap; color: var(--amber); font-style: normal; font-size: 13.5px; } .up { color: var(--greentext); } .down { color: var(--redtext); }
   .dice { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 9px; width: 420px; } .dice button { padding: 6px 2px; background: var(--raise); border: 1px solid #2f3546; border-radius: 8px; font-size: 13.5px; } .dice b { display: block; font-size: 13.5px; } .dice button:disabled { opacity: .45; } .dice [aria-pressed=true] { border-color: var(--blue); background: #26304a; } .result, .list.rolls { width: 420px; } .list.rolls { height: 84px; }
@@ -5233,8 +5317,10 @@ function ligar() {
   .rooms { margin-top: 9px; } .rooms .grid { display: block; max-height: none; } .rooms .cell { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 11px; width: 100%; margin-bottom: 5px; padding: 7px 10px; text-align: left; } .rooms .cell .faces { grid-row: span 2; min-width: 96px; justify-content: flex-start; } .rooms .cell b { margin: 0; font-size: 14.5px; font-weight: 600; } .rooms .cell small { font-size: 13px; } .rooms .cell .face { width: 34px; height: 34px; }
   .herd { padding: 0 8px 8px; } .hr { margin-bottom: 6px; border: 1px solid #2f3546; border-radius: 10px; background: var(--raise); } .hr.open { border-color: var(--blueline); } .hr.ready { border-color: var(--green); } .hline { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 11px; border: 0; background: none; text-align: left; } .hline .face { width: 44px; height: 44px; } .hline b { display: block; font-size: 15px; } .hline > small { color: var(--soft); font-size: 13px; text-align: right; white-space: pre; } .badge { margin-left: 8px; padding: 1px 7px; border-radius: 9px; background: #33405f; font-size: 12.5px; font-style: normal; font-weight: 400; }
   .needs { display: flex; flex-wrap: wrap; gap: 3px 13px; } .needs i { display: inline-flex; align-items: center; gap: 5px; color: #c4cbdc; font-size: 13px; font-style: normal; } .needs .ok { color: var(--greentext); } .needs .ico { width: 13px; height: 13px; } .more3 { padding: 2px 11px 11px; } .more3 .hint { margin-bottom: 9px; } .more3 .acts2 { display: flex; flex-wrap: wrap; gap: 7px; }
-  .rule { margin: 8px 8px 0; padding: 11px 13px; border: 1px solid #2f3546; border-radius: 10px; background: var(--raise); } .rhead { display: flex; align-items: center; gap: 9px; } .rhead b { flex: 1; font-size: 15px; } .rule .hint { margin-top: 7px; } .bans { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; } .ban { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; line-height: 1.25; } .ban span { min-width: 0; } .dye { flex: none; width: 12px; height: 12px; border-radius: 3px; background: #8b91a1; } .dye.r2 { background: #43b35a; } .dye.r3 { background: #4a8cf0; } .dye.r4 { background: #a855e8; } .dye.r5 { background: #e6b422; } .names { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .names .face { width: 22px; height: 22px; border-width: 1px; } .x3 { color: var(--redtext); } .icon { border: 0; background: none; }
+  .rule h4, .more4 { margin: 12px 0 4px; } .rule .hint { margin: 7px 0; } .bar .gear { font-size: 17px; } .bans { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; } .ban { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; line-height: 1.25; } .ban span { min-width: 0; } .dye { flex: none; width: 12px; height: 12px; border-radius: 3px; background: #8b91a1; } .dye.r2 { background: #43b35a; } .dye.r3 { background: #4a8cf0; } .dye.r4 { background: #a855e8; } .dye.r5 { background: #e6b422; } .names { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .names .face { width: 22px; height: 22px; border-width: 1px; } .x3 { color: var(--redtext); } .icon { border: 0; background: none; }
 
+  .seats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; padding: 6px 4px; border: 1px solid #435072; border-radius: 9px; background: var(--raise); } .seat:hover { border-color: var(--blue); } .seat small { max-width: 100%; overflow: hidden; color: var(--soft); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; } .seat i { position: absolute; top: 1px; right: 6px; color: var(--redtext); font-style: normal; } .seat.plus { justify-content: center; border-style: dashed; } .seat.plus b { color: var(--blue); font-size: 22px; line-height: 1.2; }
+  .twins { margin-top: 13px; padding-top: 10px; border-top: 1px solid #2f3546; } .twin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; } .twin .face { width: 34px; height: 34px; } .twin .ban { flex: 1 0 100%; color: var(--soft); font-size: 13.5px; } .badge.warn { background: #4a3a12; color: var(--amber); }
   @media (max-width: 640px) {
     .win, .win.main { left: 0 !important; width: 100% !important; min-width: 0; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
     .win:not(.main) { top: 0 !important; border-radius: 0; max-height: 100dvh; }
@@ -5273,8 +5359,150 @@ function ligar() {
     }
   });
 
+  // mod/src/janelas/escolher.js
+  function cellOf({ node, name, small: small2, tag, mark: mark2, on, key }, onPick) {
+    const cell = make("button", "cell", null, () => onPick(key));
+    cell.setAttribute("aria-pressed", String(!!on));
+    cell.title = name;
+    cell.append(node, make("b", "", name), make("small", "", small2 || ""));
+    if (tag) {
+      tag.classList.add("tag");
+      cell.append(tag);
+    }
+    if (mark2) cell.append(make("span", "mark", mark2));
+    return cell;
+  }
+  function picker(cells, onPick, hint = "Procurar") {
+    const box = make("div", "picker");
+    const row = make("div", "find");
+    const find2 = make("input");
+    Object.assign(find2, { type: "search", placeholder: hint });
+    find2.setAttribute("aria-label", hint);
+    const grid = make("div", "grid");
+    const draw = () => {
+      const words3 = find2.value.trim().toLowerCase();
+      const list2 = cells.filter((c) => (c.name + " " + (c.words ?? "")).toLowerCase().includes(words3));
+      grid.replaceChildren(...list2.length ? list2.map((c) => cellOf(c, onPick)) : [make("p", "off", cells.length ? "Nada com esse nome." : "Nada para escolher agora.")]);
+    };
+    find2.addEventListener("input", draw);
+    row.append(find2);
+    box.append(row, grid);
+    draw();
+    return box;
+  }
+  var init_escolher = __esm({
+    "mod/src/janelas/escolher.js"() {
+      init_base();
+    }
+  });
+
+  // mod/src/janelas/regras.js
+  function names(list2, drop, add, label) {
+    const box = make("div", "names");
+    for (const [key, node, text] of list2) {
+      const b = make("button", "pill", null, () => drop(key));
+      b.ariaLabel = "Tirar " + text;
+      b.append(...node ? [node] : [], text, make("span", "x3", "×"));
+      box.append(b);
+    }
+    box.append(make("button", "link", label, add));
+    return box;
+  }
+  function ruleBlock(action) {
+    const rule = BANS[action];
+    const box = make("div", "rule");
+    const now = () => ({ on: !rule.allow || !!cfg[rule.allow], marks: new Map(rule.list.map(([key]) => [key, banned(action, key)])), species: splitNames(cfg.sellNever), rooms: [...offRooms()] });
+    let draft = now();
+    let picking3 = false;
+    const toggle = () => {
+      picking3 = !picking3;
+      draw();
+    };
+    function speciesList() {
+      const own = [...new Map((player()?.monsters ?? []).map((m) => [m.gameId, speciesName(m)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+      const set = (list2) => {
+        draft.species = list2;
+        picking3 = false;
+        draw();
+      };
+      const nodes = [names(draft.species.map((n) => {
+        const x = own.find(([, name]) => name.toLowerCase() === n);
+        return [n, x && face(x[0], 0), x?.[1] ?? n];
+      }), (n) => set(draft.species.filter((y) => y !== n)), toggle, "+ Nunca vender uma espécie")];
+      if (picking3) nodes.push(picker(own.filter(([, n]) => !draft.species.includes(n.toLowerCase())).map(([id, name]) => ({ key: name, node: face(id, 0), name })), (name) => set([...draft.species, name.toLowerCase()]), "Procurar criatura"));
+      return nodes;
+    }
+    function roomList() {
+      const set = (list2) => {
+        draft.rooms = list2;
+        picking3 = false;
+        draw();
+      };
+      const nodes = [names(draft.rooms.map((id) => [id, null, roomName(id)]), (id) => set(draft.rooms.filter((y) => y !== id)), toggle, "+ Nunca ir a um mapa")];
+      if (picking3) nodes.push(picker(openRooms().filter((r) => !draft.rooms.includes(r.id)).map((r) => ({ key: r.id, node: ico("map"), name: roomName(r.id), small: r.staminaCost + " stamina" })), (id) => set([...draft.rooms, id]), "Procurar mapa"));
+      return nodes;
+    }
+    function draw() {
+      const nodes = [];
+      if (rule.allow) {
+        const row = make("div", "row");
+        const t = make("button", "toggle", null, () => {
+          draft.on = !draft.on;
+          draw();
+        });
+        t.setAttribute("role", "switch");
+        t.setAttribute("aria-checked", String(draft.on));
+        t.ariaLabel = "Deixar o bot: " + rule.name;
+        row.append(make("span", "", "O bot pode fazer isto sozinho"), t);
+        nodes.push(row);
+      }
+      if (draft.on) {
+        const list2 = make("div", "bans");
+        for (const [key, text, , color] of rule.list) {
+          const label = make("label", "ban");
+          const check = make("input");
+          Object.assign(check, { type: "checkbox", checked: draft.marks.get(key), name: action + "-" + key });
+          check.addEventListener("change", () => draft.marks.set(key, check.checked));
+          label.append(check, ...color ? [make("i", "dye r" + color)] : [], make("span", "", text));
+          list2.append(label);
+        }
+        nodes.push(make("h4", "", rule.ban + ":"), list2, ...rule.species ? speciesList() : [], ...rule.rooms ? roomList() : []);
+        if (rule.always) nodes.push(make("p", "hint", rule.always));
+      }
+      box.replaceChildren(...nodes);
+    }
+    draw();
+    return {
+      node: box,
+      save() {
+        if (rule.allow) {
+          cfg[rule.allow] = Number(draft.on);
+          if (!draft.on && auto[action]) setAuto(action, false, "Você proibiu nas Configurações.");
+        }
+        for (const [key, on] of draft.marks) if (on !== banned(action, key)) setBan(action, key, on);
+        if (rule.species) cfg.sellNever = draft.species.join(", ");
+        if (rule.rooms) cfg.noRooms = draft.rooms.join(",");
+      },
+      reset() {
+        draft = { ...draft, on: action !== "squeeze", marks: new Map(rule.list.map(([key, , on]) => [key, !!on])) };
+        draw();
+      }
+    };
+  }
+  var init_regras2 = __esm({
+    "mod/src/janelas/regras.js"() {
+      init_base();
+      init_escolher();
+      init_automaticos();
+      init_config();
+      init_estado();
+      init_jogo();
+      init_proibicoes();
+    }
+  });
+
   // mod/src/janelas/configuracoes.js
-  function openSettings(first = "account") {
+  function openSettings(first = "sell") {
     closeWindow("settings");
     const win = openWindow("settings", "Configurações");
     const area = make("div", "opts");
@@ -5282,27 +5510,34 @@ function ligar() {
     const inputs = [];
     const texts = [];
     const toggles = [];
+    const rules = [];
     const pages = {};
     const show = (key) => {
-      for (const [k, page5] of Object.entries(pages)) page5.section.hidden = k !== key;
-      for (const [k, page5] of Object.entries(pages)) page5.tab.setAttribute("aria-selected", String(k === key));
+      for (const [k, page4] of Object.entries(pages)) page4.section.hidden = k !== key;
+      for (const [k, page4] of Object.entries(pages)) page4.tab.setAttribute("aria-selected", String(k === key));
     };
     area.append(nav);
-    for (const [key, icon, name, note, textField, autoKey] of SECTIONS) {
+    for (const [key, icon, name, note, textField, autoKey, rule] of SECTIONS) {
       const section = make("section");
       const head = make("b");
       head.append(ico(icon), name);
       section.append(head);
       if (note) section.append(make("p", "off", note));
+      if (rule) {
+        const r = ruleBlock(rule);
+        rules.push({ key, ...r });
+        section.append(r.node);
+      }
+      if (rule && (autoKey || FIELDS[key])) section.append(make("h4", "more4", "Ajustes"));
       if (autoKey) {
         const row = make("label", "row");
         const box = make("input");
         Object.assign(box, { type: "checkbox", checked: auto[autoKey], name: "auto-" + autoKey });
-        row.append(make("span", "", AUTO_NAMES[autoKey] + " ligada"), box);
+        row.append(make("span", "", "Deixar ligado mesmo sem caçar"), box);
         section.append(row);
         toggles.push({ key: autoKey, box, was: auto[autoKey] });
       }
-      for (const [field2, label, fallback, min, max] of FIELDS[key]) {
+      for (const [field2, label, fallback, min, max] of FIELDS[key] ?? []) {
         const row = make("label", "row");
         const choices = CHOICES[field2];
         const input = make(choices ? "select" : "input");
@@ -5343,6 +5578,7 @@ function ligar() {
           x.input.value = x.fallback;
           x.input.removeAttribute("aria-invalid");
         }
+        for (const r of rules) if (!pages[r.key].section.hidden) r.reset();
       }),
       make("button", "btn", "Cancelar", () => closeWindow("settings")),
       button("btn", "yes", "Salvar", () => {
@@ -5359,9 +5595,11 @@ function ligar() {
         }
         for (const { name, input } of inputs) cfg[name] = Number(input.value);
         for (const { name, text } of texts) cfg[name] = text.value;
+        for (const r of rules) r.save();
         saveConfig();
         closeWindow("settings");
         log("Configuração salva.");
+        notify("mudou");
         for (const { key, box, was } of toggles) if (box.checked !== was) setAuto(key, box.checked);
       })
     );
@@ -5374,22 +5612,25 @@ function ligar() {
     "mod/src/janelas/configuracoes.js"() {
       init_automaticos();
       init_memoria();
+      init_regras2();
       init_base();
       init_config();
       init_constantes();
       init_estado();
+      init_avisos();
       init_registro();
       SECTIONS = [
-        ["account", "quest", "Fila", "O que ele pode e o que nunca pode fazer fica na aba Regras."],
-        ["potion", "stamina3", "Poções", "Usa primeiro as menores.", null, "potion"],
-        ["fuse", "summonscroll3", "Juntar pergaminhos", "Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).", null, "fuse"],
-        ["scroll", "summonscroll1", "Usar pergaminhos", "Abrir sozinho começa pelos melhores e espera se o bestiário encher. Os tipos que ele nunca abre ficam na aba Regras.", ["scrollWanted", "Parar se sair"], "open"],
-        ["sell", "goldpile", "Venda", "Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e sai primeiro a pior cor. O que nunca sai você marca na aba Regras.", null, "sell"],
-        ["battle", "autoplay", "Batalha", null],
+        ["sell", "goldpile", "Venda", "Sai sempre da pior cor para a melhor, e só quando o bestiário enche.", null, "sell", "sell"],
+        ["squeeze", "dust", "Espremer", "Transforma amarela que sobra em poeira.", null, null, "squeeze"],
+        ["master", "star-tier-4", "Masterizar", "Consome cópias para subir o tier de quem chegou ao nível máximo. Não usa dados sozinho.", null, "evolve", "evolve"],
+        ["dice", "mini-dicemanipulator", "Dados", "Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior.", null, null, "dice"],
+        ["care", "daycare", "Creche", "Confirma cada nível para a creche não travar.", null, "care", "care"],
+        ["potion", "stamina3", "Poções", "Usa primeiro as menores.", null, "potion", "potion"],
+        ["fuse", "summonscroll3", "Juntar pergaminhos", "O Exceptional dá criatura amarela e é o único com chance de shiny (1%).", null, "fuse", "fuse"],
+        ["scroll", "summonscroll1", "Abrir pergaminhos", "Começa pelos melhores e espera se o bestiário encher.", ["scrollWanted", "Parar se sair"], "open", "open"],
+        ["battle", "autoplay", "Batalha", null, null, null, "hunt"],
         ["clear", "map", "Zerar e subir mapas", null],
-        ["master", "star-tier-4", "Masterizar", "A evolução automática sobe o tier de quem já está no nível máximo, mesmo com batalha rodando. Nunca usa dados sozinha. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.", null, "evolve"],
-        ["dice", "mini-dicemanipulator", "Dados", "Rolam os genes. O jogo sempre fica com o resultado novo, mesmo pior; por isso o bot só rola repetidas sozinho, nunca a principal."],
-        ["care", "daycare", "Creche", "Confirma cada nível para a creche não travar. Funciona junto com as outras tarefas.", null, "care"],
+        ["account", "quest", "Fila", null],
         ["shiny", "shiny-star", "Caça a shiny", "Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro."],
         ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."]
       ];
@@ -5415,7 +5656,7 @@ function ligar() {
         row.append(ico(icon), text, adjust, toggle);
         box.append(row);
       }
-      body.append(make("p", "off", "Caçando ou com a fila, o bot liga sozinho o que precisa. Aqui você deixa ligado por conta própria."), box, button("btn", "yes", "Regras", () => goTab("regras")));
+      body.append(make("p", "off", "Caçando ou com a fila, o bot liga sozinho o que precisa. Aqui você deixa ligado por conta própria."), box, button("btn", "yes", "O que o bot nunca faz", () => openSettings()));
     });
     showAutos();
   }
@@ -5458,7 +5699,7 @@ function ligar() {
       return log("O jogo ainda está carregando. Tente de novo em alguns segundos.", "warn");
     }
     const found = list2.filter((x) => x.action === "vender" && !x.use).map((x) => x.m).slice(0, cfg.sellLimit);
-    if (!found.length) return log("Nada para vender: suas regras guardam tudo. Elas ficam na aba Regras.", "warn");
+    if (!found.length) return log("Nada para vender: suas regras guardam tudo. Elas ficam nas Configurações.", "warn");
     const ids = found.map((m) => String(m.id));
     confirmAction(
       "Vender criaturas",
@@ -5507,43 +5748,6 @@ function ligar() {
     }
   });
 
-  // mod/src/janelas/escolher.js
-  function cellOf({ node, name, small: small2, tag, mark: mark2, on, key }, onPick) {
-    const cell = make("button", "cell", null, () => onPick(key));
-    cell.setAttribute("aria-pressed", String(!!on));
-    cell.title = name;
-    cell.append(node, make("b", "", name), make("small", "", small2 || ""));
-    if (tag) {
-      tag.classList.add("tag");
-      cell.append(tag);
-    }
-    if (mark2) cell.append(make("span", "mark", mark2));
-    return cell;
-  }
-  function picker(cells, onPick, hint = "Procurar") {
-    const box = make("div", "picker");
-    const row = make("div", "find");
-    const find2 = make("input");
-    Object.assign(find2, { type: "search", placeholder: hint });
-    find2.setAttribute("aria-label", hint);
-    const grid = make("div", "grid");
-    const draw = () => {
-      const words2 = find2.value.trim().toLowerCase();
-      const list2 = cells.filter((c) => (c.name + " " + (c.words ?? "")).toLowerCase().includes(words2));
-      grid.replaceChildren(...list2.length ? list2.map((c) => cellOf(c, onPick)) : [make("p", "off", cells.length ? "Nada com esse nome." : "Nada para escolher agora.")]);
-    };
-    find2.addEventListener("input", draw);
-    row.append(find2);
-    box.append(row, grid);
-    draw();
-    return box;
-  }
-  var init_escolher = __esm({
-    "mod/src/janelas/escolher.js"() {
-      init_base();
-    }
-  });
-
   // mod/src/janelas/cacar.js
   function goHunt(force = false) {
     const x = pickOf();
@@ -5554,7 +5758,8 @@ function ligar() {
   function setHunt({ room = "", species = 0, creature = "" }) {
     const [spot] = species ? dropSpots(species).filter((x) => x.open) : [];
     cfg.huntRoom = room || spot?.room.id || cfg.huntRoom;
-    who = creature;
+    cfg.huntWho = String(creature);
+    cfg.huntOnly = 0;
     if (creature) cfg.huntTeam = "xp";
     saveConfig();
     picking = "";
@@ -5574,23 +5779,30 @@ function ligar() {
     box.classList.add("rooms");
     return box;
   }
-  function fixedPicker() {
-    const all = plans({ shinies: true }).filter((x) => x.expLeft).sort((a, b) => Number(!!b.m.shiny) - Number(!!a.m.shiny) || genesOf(b.m) - genesOf(a.m));
-    return picker(all.map((x) => ({ key: x.m.id, node: face(x.m.gameId, genesOf(x.m), x.m.shiny), name: speciesName(x.m), small: "nv " + x.level + " · " + genesOf(x.m) + "%", on: who === x.m.id })), (id) => {
-      who = id;
-      picking = "";
-      notify("mudou");
+  function teamPicker(room) {
+    const team = chosen();
+    const level2 = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
+    const all = player().monsters.filter((m) => genesOf(m) !== null).sort((a, b) => Number(!!b.shiny) - Number(!!a.shiny) || level2(b) - level2(a) || genesOf(b) - genesOf(a));
+    return picker(all.map((m) => ({ key: m.id, node: face(m.gameId, genesOf(m), m.shiny), name: speciesName(m), small: "nv " + level2(m) + " · " + genesOf(m) + "%" + (inDaycareNow(m.id) ? " · creche" : ""), on: team.some((x) => x.id === m.id) })), (id) => {
+      const m = all.find((x) => x.id === id);
+      const rest = team.filter((x) => x.gameId !== m.gameId);
+      const next = team.some((x) => x.id === id) ? rest : [...rest, m].slice(-roomSize(room));
+      if (next.length >= roomSize(room)) picking = "";
+      setChosen(next);
     }, "Procurar criatura");
   }
   function drops(room) {
     const box = make("div", "falls");
     const wanted = new Map(plans({ shinies: true }).map((x) => [x.m.gameId, x]));
+    const task2 = safe(taskState, null);
     for (const gameId of speciesIn(room.id)) {
       const x = wanted.get(gameId);
       const own = player().monsters.some((m) => m.gameId === gameId);
       const need = !own ? "você não tem" : !x ? "tier 4 ✓" : x.missing ? "faltam " + x.missing + " " + RARITY_MANY[x.rarity] : x.expLeft ? "nv " + x.level + "/" + x.cap : x.ready ? "pode subir" : "em dia";
       const cell = make("span", x?.missing || !own ? "need" : "");
-      cell.append(face(gameId, x ? genesOf(x.m) : 0), make("b", "", speciesName({ gameId })), make("small", "", need));
+      const hunted = task2?.gameId === gameId && !task2.done;
+      if (hunted) cell.classList.add("need");
+      cell.append(face(gameId, x ? genesOf(x.m) : 0), make("b", "", speciesName({ gameId })), make("small", "", need + (hunted ? " · task " + task2.kills + "/" + task2.need : "")));
       box.append(cell);
     }
     return box;
@@ -5646,18 +5858,38 @@ function ligar() {
     const mapa = roomNow()?.id === x.room && boardSetup().length;
     const nodes = [chips("Time", [["xp", "Mais XP"], ["rapido", "Mais rápido"], ["mapa", "O que pus no mapa", mapa ? mapa + " criatura(s)" : ""]], x.team, (team) => change({ huntTeam: team }))];
     if (x.team !== "mapa") {
-      const m = who && player().monsters.find((y) => y.id === who);
-      const row = make("div", "fixed");
-      if (m) row.append(face(m.gameId, genesOf(m), m.shiny), make("span", "", speciesName(m) + " vai sempre"), make("button", "link", "Tirar", () => {
-        who = "";
-        notify("mudou");
-      }));
-      row.append(make("button", "link", m ? "Trocar" : "+ Levar sempre uma criatura", () => {
-        picking = picking === "fixa" ? "" : "fixa";
-        notify("mudou");
-      }));
+      const room = huntRoom();
+      const team = chosen();
+      const size2 = roomSize(room);
+      const row = make("div", "seats");
+      for (const m of team) {
+        const seat2 = make("button", "seat", null, () => setChosen(team.filter((y) => y.id !== m.id)));
+        seat2.ariaLabel = "Tirar " + speciesName(m);
+        seat2.append(face(m.gameId, genesOf(m), m.shiny), make("small", "", speciesName(m)), make("i", "", "×"));
+        row.append(seat2);
+      }
+      if (team.length < size2) {
+        const add = make("button", "seat plus", null, () => {
+          picking = picking === "time" ? "" : "time";
+          notify("mudou");
+          if (picking) setTimeout(() => page.querySelector(".picker")?.scrollIntoView({ block: "nearest" }));
+        });
+        add.setAttribute("aria-expanded", String(picking === "time"));
+        add.append(make("b", "", picking === "time" ? "✓" : "+"), make("small", "", picking === "time" ? "Pronto" : team.length ? "Pôr outra" : "Pôr criatura"));
+        row.append(add);
+      }
       nodes.push(row);
-      if (picking === "fixa") nodes.push(fixedPicker());
+      if (picking === "time") nodes.push(teamPicker(room));
+      if (team.length) {
+        const label = make("label", "ban");
+        const box = make("input");
+        Object.assign(box, { type: "checkbox", name: "huntOnly", checked: !!cfg.huntOnly });
+        box.addEventListener("change", () => change({ huntOnly: Number(box.checked) }));
+        label.append(box, make("span", "", "Só estas, sem completar o time"));
+        nodes.push(label);
+        if (team.length > size2) nodes.push(make("p", "hint bad", "Neste mapa cabem " + size2 + ". Tire " + (team.length - size2) + "."));
+      }
+      nodes.push(make("p", "hint", team.length ? "O bot acha a posição e os itens" + (cfg.huntOnly ? "." : " e completa as vagas que sobram.") : "Ponha quem você quiser, até as fracas. Sem escolher, o bot monta sozinho."));
     }
     return block("Time", ...nodes);
   }
@@ -5689,7 +5921,8 @@ function ligar() {
     const x = pickOf();
     const sign = JSON.stringify([x, picking, test, estado.busy, room && [reached(room.id), hasFloors(), boostedId()], safe(() => learnersNow(true).length, 0), player().monsters.length, x?.team === "mapa" && boardSetup().length]);
     if (sign === drawn) return;
-    const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.tagName === "INPUT";
+    const sought = picking === "time" ? page.querySelector(".picker input")?.value : "";
+    const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.matches("input:not([type=checkbox])");
     if (typing && drawn && !estado.busy) return;
     drawn = sign;
     const at = page.scrollTop;
@@ -5715,12 +5948,20 @@ function ligar() {
       if (now) nodes.push(make("p", "hint tested" + (now.busy ? "" : now.low || !now.tries.length ? " bad" : " good"), now.text));
     }
     page.replaceChildren(...nodes);
+    if (sought) {
+      const find2 = page.querySelector(".picker input");
+      if (find2) {
+        find2.value = sought;
+        find2.dispatchEvent(new Event("input"));
+      }
+    }
     page.scrollTop = at;
   }
-  var page, drawn, picking, who, test, safe, plans, boostedId, percent, huntRoom, pickOf, signOf, huntLabel, canHunt, change, block;
+  var page, drawn, picking, test, safe, plans, boostedId, percent, chosen, setChosen, roomSize, huntRoom, pickOf, signOf, huntLabel, canHunt, change, block;
   var init_cacar = __esm({
     "mod/src/janelas/cacar.js"() {
       init_base();
+      init_caca();
       init_escolher();
       init_cacada();
       init_formacoes();
@@ -5740,7 +5981,6 @@ function ligar() {
       page = null;
       drawn = "";
       picking = "";
-      who = "";
       test = null;
       safe = (read2, or) => {
         try {
@@ -5752,13 +5992,21 @@ function ligar() {
       plans = (opts) => safe(() => masteryList(opts), []);
       boostedId = () => contextOf("daily")?.boostedMap?.roomId;
       percent = (floor) => 100 + 20 * floor + "%";
+      chosen = () => cfg.huntWho.split(",").map((id) => id && player()?.monsters.find((m) => String(m.id) === id)).filter(Boolean);
+      setChosen = (list2) => {
+        cfg.huntWho = list2.map((m) => m.id).join(",");
+        if (!list2.length) cfg.huntOnly = 0;
+        saveConfig();
+        notify("mudou");
+      };
+      roomSize = (room) => room?.maxTeamSize || 5;
       huntRoom = () => !player() ? null : roomOf(cfg.huntRoom) ?? roomOf(roomNow()?.id) ?? null;
       pickOf = () => {
         const room = huntRoom();
         const at = room && floorsOf(room).includes(cfg.huntAt) ? cfg.huntAt : BEST;
-        return room && { room: room.id, at, team: cfg.huntTeam, who: cfg.huntTeam === "mapa" ? "" : who, amount: cfg.huntAmount };
+        return room && { room: room.id, at, team: cfg.huntTeam, who: cfg.huntTeam === "mapa" ? [] : chosen().map((m) => m.id), only: cfg.huntTeam !== "mapa" && !!cfg.huntOnly && chosen().length > 0, amount: cfg.huntAmount };
       };
-      signOf = (x) => JSON.stringify([x.room, x.at, x.team, x.who]);
+      signOf = (x) => JSON.stringify([x.room, x.at, x.team, x.who, x.only]);
       huntLabel = () => {
         const x = pickOf();
         return !x ? "Escolha um mapa" : "Caçar em " + roomName(x.room) + (x.at >= 0 ? " " + percent(x.at) : "");
@@ -6106,7 +6354,7 @@ function ligar() {
       return { text: "", wait: "não consegui ler agora" };
     }
   }
-  var find, levelOf, names, real, where, join, gone, goalOf, growing, kept, farm, battles, TYPES, knownLevel;
+  var find, levelOf, names2, real, where, join, gone, goalOf, growing, kept, farm, battles, TYPES, knownLevel;
   var init_tipos = __esm({
     "mod/src/plano/tipos.js"() {
       init_andares();
@@ -6133,7 +6381,7 @@ function ligar() {
       init_plano();
       find = (id) => player().monsters.find((m) => m.id === id);
       levelOf = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
-      names = (step) => {
+      names2 = (step) => {
         const list2 = step.who.map(find).filter(Boolean).map((m) => speciesName(m) + (m.shiny ? " shiny" : ""));
         return list2.length > 3 ? list2.slice(0, 2).join(", ") + " e mais " + (list2.length - 2) : list2.join(list2.length === 2 ? " e " : ", ").replace(/, ([^,]*)$/, " e $1");
       };
@@ -6153,7 +6401,7 @@ function ligar() {
           why: "Caça, sobe o tier e upa, em ciclo, até o tier 4 nível 50.",
           fields: ["who", "room", "at", "tier", "dice"],
           one: true,
-          title: (s) => "Masterizar " + (names(s) || "criatura"),
+          title: (s) => "Masterizar " + (names2(s) || "criatura"),
           view(s) {
             const x = planOf(s.who[0]);
             if (!x) return gone;
@@ -6186,7 +6434,7 @@ function ligar() {
           name: "Upar",
           why: "Só XP: não consome cópias. Leva o máximo de criaturas juntas.",
           fields: ["who", "room", "at", "level"],
-          title: (s) => "Upar " + (names(s) || "criaturas"),
+          title: (s) => "Upar " + (names2(s) || "criaturas"),
           view(s) {
             const list2 = s.who.map(planOf).filter(Boolean);
             if (!s.who.some(find)) return { ...gone, wait: "escolha uma criatura" };
@@ -6210,9 +6458,9 @@ function ligar() {
           fields: ["room", "at", "team", "amount"],
           amount: 50,
           unit: "batalhas",
-          title: (s) => "Caçar em " + (s.room ? roomName(s.room) : "...") + (s.at > 0 ? " " + (100 + 20 * s.at) + "%" : ""),
+          title: (s) => "Caçar em " + (s.room ? roomName(s.room) : "...") + (s.at > 0 ? " " + (100 + 20 * s.at) + "%" : "") + (s.who.length ? " com " + names2(s) : ""),
           view: (s) => !s.room ? { wait: "escolha o mapa" } : !roomOf(s.room) ? { wait: "este mapa não está aberto" } : battles(s),
-          run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who[0] ?? "" }, status, mine, done))
+          run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who }, status, mine, done))
         },
         cacar: {
           icon: "creature",
@@ -6837,6 +7085,14 @@ function ligar() {
   });
 
   // mod/src/janelas/plano.js
+  function swapMain(from, to) {
+    const steps = plan2.steps.filter((s) => s.who.includes(from));
+    const was = steps.map((s) => [s.id, s.who]);
+    for (const s of steps) editStep(s.id, { who: [...new Set(s.who.map((id) => id === from ? to : id))] });
+    return () => {
+      for (const [id, who] of was) editStep(id, { who });
+    };
+  }
   function sendToPlan(steps) {
     const fresh = steps.filter((s) => !plan2.steps.some((x) => kindKey(x) === kindKey({ who: [], ...s }) && s.do !== "upar"));
     const added = addSteps(fresh.map((s) => ({ ...TYPES[s.do].amount && { amount: TYPES[s.do].amount }, ...s.do === "masterizar" && { dice: cfg.planDice }, ...s, mine: 1 })));
@@ -6849,10 +7105,10 @@ function ligar() {
   }
   function faces(step) {
     const box = make("div", "faces");
-    const who2 = step.who.map(mon).filter(Boolean);
-    if (who2.length) {
-      box.append(...who2.slice(0, FACES).map((m) => face(m.gameId, genesOf(m), m.shiny)));
-      if (who2.length > FACES) box.append(make("span", "more2", "+" + (who2.length - FACES)));
+    const who = step.who.map(mon).filter(Boolean);
+    if (who.length) {
+      box.append(...who.slice(0, FACES).map((m) => face(m.gameId, genesOf(m), m.shiny)));
+      if (who.length > FACES) box.append(make("span", "more2", "+" + (who.length - FACES)));
     } else if (step.game && step.do !== "item") box.append(face(step.game, 0));
     else {
       const kind = make("span", "kind");
@@ -6861,7 +7117,7 @@ function ligar() {
     }
     return box;
   }
-  function gripOf(step, card3) {
+  function gripOf(step, card2) {
     const grip = make("button", "grip", "⋮⋮");
     grip.setAttribute("aria-label", "Mover " + TYPES[step.do].title(step));
     grip.title = "Arraste para mudar a ordem";
@@ -6873,24 +7129,24 @@ function ligar() {
     });
     grip.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      const list2 = card3.parentElement;
+      const list2 = card2.parentElement;
       grip.setPointerCapture(e.pointerId);
-      card3.classList.add("drag");
+      card2.classList.add("drag");
       dragging = true;
       const move = (ev) => {
         const half = (c) => {
           const r = c.getBoundingClientRect();
           return r.top + r.height / 2;
         };
-        for (let c; (c = card3.previousElementSibling) && ev.clientY < half(c); ) card3.after(c);
-        for (let c; (c = card3.nextElementSibling) && ev.clientY > half(c); ) card3.before(c);
+        for (let c; (c = card2.previousElementSibling) && ev.clientY < half(c); ) card2.after(c);
+        for (let c; (c = card2.nextElementSibling) && ev.clientY > half(c); ) card2.before(c);
       };
       grip.addEventListener("pointermove", move);
       grip.addEventListener("lostpointercapture", () => {
         grip.removeEventListener("pointermove", move);
-        card3.classList.remove("drag");
+        card2.classList.remove("drag");
         dragging = false;
-        moveStep(step.id, [...list2.querySelectorAll(".pc")].indexOf(card3));
+        moveStep(step.id, [...list2.querySelectorAll(".pc")].indexOf(card2));
         notify("plano");
       }, { once: true });
     });
@@ -7022,8 +7278,8 @@ function ligar() {
   }
   function cardOf(step) {
     const type = TYPES[step.do];
-    const card3 = make("div", "pc" + (open === step.id ? " open" : ""));
-    card3.dataset.id = step.id;
+    const card2 = make("div", "pc" + (open === step.id ? " open" : ""));
+    card2.dataset.id = step.id;
     const row = make("div", "row1");
     const toggle = () => {
       open = open === step.id ? null : step.id;
@@ -7041,30 +7297,30 @@ function ligar() {
       say("Tirei: " + type.title(step) + ".", () => putBack(was));
     });
     out.setAttribute("aria-label", "Tirar " + type.title(step));
-    row.append(gripOf(step, card3), faces(step), text, more2, out);
+    row.append(gripOf(step, card2), faces(step), text, more2, out);
     const track = make("div", "track");
     track.append(make("i"));
-    card3.append(row, make("div", "cyclebox"), track);
-    if (open === step.id) card3.append(editor(step, type));
-    return card3;
+    card2.append(row, make("div", "cyclebox"), track);
+    if (open === step.id) card2.append(editor(step, type));
+    return card2;
   }
-  function freshen(card3, first) {
-    const step = findStep(card3.dataset.id);
+  function freshen(card2, first) {
+    const step = findStep(card2.dataset.id);
     if (!step) return;
     const v = viewOf(step);
     const why = estado.step === step.id ? "" : estado.focus && stuckWhy(step) || v.wait || "";
     const joined = estado.step !== step.id && !!estado.combo?.steps.has(step.id);
-    card3.classList.toggle("on", estado.step === step.id);
-    card3.classList.toggle("joined", joined);
-    card3.querySelector(".main2 b").textContent = TYPES[step.do].title(step);
-    const sub = card3.querySelector(".sub");
+    card2.classList.toggle("on", estado.step === step.id);
+    card2.classList.toggle("joined", joined);
+    card2.querySelector(".main2 b").textContent = TYPES[step.do].title(step);
+    const sub = card2.querySelector(".sub");
     sub.textContent = why ? (why.startsWith("Volto") ? "" : "Por enquanto não dá: ") + why : (joined ? "Junto nesta caçada · " : "") + v.text;
     sub.classList.toggle("bad", !!why);
-    const bar = card3.querySelector(".track");
+    const bar = card2.querySelector(".track");
     bar.hidden = !Number.isFinite(v.part);
     bar.firstChild.style.width = Math.round(100 * Math.min(1, Math.max(0, v.part || 0))) + "%";
     const text = v.cycle && (first || open === step.id || estado.step === step.id) ? JSON.stringify(v.cycle) : "";
-    const box = card3.querySelector(".cyclebox");
+    const box = card2.querySelector(".cyclebox");
     if (box.dataset.now !== text) {
       box.dataset.now = text;
       box.replaceChildren(...text ? [cycleOf(v.cycle)] : []);
@@ -7142,7 +7398,7 @@ function ligar() {
     }
     const master = page2.querySelectorAll(".pc");
     const first = plan2.steps.find((s) => s.do === "masterizar")?.id;
-    for (const card3 of master) freshen(card3, card3.dataset.id === first);
+    for (const card2 of master) freshen(card2, card2.dataset.id === first);
     if (estado.step !== running) {
       running = estado.step;
       if (running && !open && !adding) reveal(".pc.on");
@@ -7477,7 +7733,7 @@ function ligar() {
       stopping = true;
     });
     let tier = 5;
-    let chosen = [];
+    let chosen2 = [];
     let manual = false;
     let delta = null;
     let rolling = false;
@@ -7503,7 +7759,7 @@ function ligar() {
         hero.replaceChildren(make("p", "", "Nenhuma criatura para rolar agora. Travadas, shinies, despertadas, na creche ou já em 100% ficam de fora."));
         return;
       }
-      if (!manual) chosen = weakest(m);
+      if (!manual) chosen2 = weakest(m);
       const total = genesOf(m);
       const text = make("div");
       text.append(make("b", "", speciesName(m)), make("p", "", "Genes: " + total + "%"));
@@ -7520,7 +7776,7 @@ function ligar() {
         return b;
       }));
       genes.replaceChildren(...GENES.map((g) => {
-        const on = chosen.includes(g);
+        const on = chosen2.includes(g);
         const row = make("button", "gene", null, () => toggle(g));
         row.setAttribute("aria-pressed", String(on));
         row.disabled = rolling;
@@ -7533,10 +7789,10 @@ function ligar() {
         row.append(ico(GENE_ICONS[g]), GENE_NAMES[g], meter, make("b", "", m[g]), make("span", tone(change2), change2 === null ? "" : signed(change2)), make("em", "", on ? "vai rodar" : ""));
         return row;
       }));
-      const missing2 = dicePower(tier) - chosen.length;
-      const step = missing2 ? null : bestRoll(m, total + 1, 100, [tier], chosen);
+      const missing2 = dicePower(tier) - chosen2.length;
+      const step = missing2 ? null : bestRoll(m, total + 1, 100, [tier], chosen2);
       const want = Number(goal.value);
-      const reach = missing2 ? null : bestRoll(m, want, 100, [tier], chosen);
+      const reach = missing2 ? null : bestRoll(m, want, 100, [tier], chosen2);
       info.textContent = missing2 ? "O dado " + DICE_NAMES[tier] + " roda " + dicePower(tier) + " gene(s). " + (missing2 > 0 ? "Marque mais " + missing2 + "." : "Desmarque " + -missing2 + ".") : !have(tier) ? "Acabaram os dados " + DICE_NAMES[tier] + ". Escolha outro." : "Neste dado: " + pct(step?.better ?? 0) + " de melhorar" + (total >= want ? ". A meta de " + want + "% já foi alcançada." : reach ? ", " + pct(reach.chance) + " de chegar em " + want + "%." : ". Com estes genes não dá para chegar em " + want + "%.") + " O resultado novo sempre fica, mesmo pior.";
       pick.disabled = goal.disabled = rolling;
       one.disabled = rolling || !!missing2 || !have(tier);
@@ -7548,10 +7804,10 @@ function ligar() {
       const m = current();
       if (!m) return restart();
       manual = true;
-      if (chosen.includes(g)) chosen = chosen.filter((x) => x !== g);
+      if (chosen2.includes(g)) chosen2 = chosen2.filter((x) => x !== g);
       else {
-        if (chosen.length >= dicePower(tier)) chosen = [...chosen].sort((a, b) => m[a] - m[b]).slice(0, dicePower(tier) - 1);
-        chosen = [...chosen, g];
+        if (chosen2.length >= dicePower(tier)) chosen2 = [...chosen2].sort((a, b) => m[a] - m[b]).slice(0, dicePower(tier) - 1);
+        chosen2 = [...chosen2, g];
       }
       draw();
     }
@@ -7577,7 +7833,7 @@ function ligar() {
       const want = Number(goal.value);
       if (until && (!Number.isInteger(want) || want > 100)) return log("Escolha uma meta de genes de 1 a 100.", "warn");
       if (!until && agreed) return roll(m.id, false);
-      const which = chosen.map((g) => GENE_NAMES[g]).join(", ");
+      const which = chosen2.map((g) => GENE_NAMES[g]).join(", ");
       confirmAction(
         "Rodar stats",
         until ? speciesName(m) + " tem " + genesOf(m) + "%. Vou rodar " + (manual ? which : dicePower(tier) < 5 ? "sempre os genes mais baixos" : "todos os genes") + " até " + want + "% ou mais, só com dados " + DICE_NAMES[tier] + ", no máximo " + Math.min(cfg.diceMax, have(tier)) + ". ATENÇÃO: cada dado troca os genes na hora, e não dá para voltar. Se os dados acabarem antes, ela pode ficar pior do que está." : "Vou rodar " + which + " de " + speciesName(m) + " com 1 dado " + DICE_NAMES[tier] + ". ATENÇÃO: o resultado novo sempre fica, mesmo pior, e não dá para voltar. Não pergunto de novo enquanto você estiver nesta criatura.",
@@ -7615,10 +7871,10 @@ function ligar() {
       };
       const ok = await runQuick("Dados", async (mine) => {
         if (!until) {
-          got(await rollSingle(id, dado, [...chosen], mine));
+          got(await rollSingle(id, dado, [...chosen2], mine));
           return log(speciesName(current()) + ": " + result.textContent + " com 1 dado " + DICE_NAMES[dado] + ".", genesOf(current()) > from ? "good" : "warn");
         }
-        const r = await rollUntil(id, Number(goal.value), 100, [dado], cfg.diceMax, mine, { chosen: manual ? [...chosen] : void 0, allowed: () => !stopping && stop.isConnected, onRoll: got });
+        const r = await rollUntil(id, Number(goal.value), 100, [dado], cfg.diceMax, mine, { chosen: manual ? [...chosen2] : void 0, allowed: () => !stopping && stop.isConnected, onRoll: got });
         const why = r.done ? "Meta alcançada" : r.kept ? "Parado por você" : r.why.replace(/\.$/, "");
         log(speciesName(current()) + " foi de " + from + "% para " + r.genes + "% com " + r.used + " dado(s)." + (r.done ? "" : " " + why + "."), r.done ? "good" : "warn");
         result.className = "result " + (r.genes > from ? "good" : r.genes < from ? "bad" : "");
@@ -7644,14 +7900,14 @@ function ligar() {
     goal.addEventListener("input", draw);
     if ([1, 2, 3, 4, 5].includes(last4.tier)) tier = last4.tier;
     fillPick(selected ?? last4.id);
-    const who2 = make("label", "row", "Criatura");
-    who2.append(pick);
+    const who = make("label", "row", "Criatura");
+    who.append(pick);
     const aim = make("label", "row", "Meta de genes (%)");
     aim.append(goal);
     const end = make("div", "end");
     end.append(stop, many, one);
     restart();
-    return [who2, hero, dice, genes, result, info, aim, end, make("p"), rolls];
+    return [who, hero, dice, genes, result, info, aim, end, make("p"), rolls];
   }
   var have, signed, tone, last4;
   var init_dados_criatura = __esm({
@@ -7778,9 +8034,15 @@ function ligar() {
 
   // mod/src/janelas/criaturas.js
   function rows() {
-    const find2 = (m) => (speciesName(m) + (m.shiny ? " shiny" : "")).toLowerCase().includes(words.trim().toLowerCase());
+    const find2 = (m) => (speciesName(m) + (m.shiny ? " shiny" : "")).toLowerCase().includes(words2.trim().toLowerCase());
     const plans2 = masteryList({ shinies: true });
     const seen = new Set(plans2.map((x) => x.m.id));
+    try {
+      task = taskState();
+    } catch (_) {
+      task = null;
+    }
+    if (task && (!task.gameId || task.done)) task = null;
     const list2 = cfg.herdShow === "prontas" ? player().monsters.filter((m) => !seen.has(m.id) && (m.tier ?? 0) >= 4 && genesOf(m) !== null).map((m) => ({ m, x: null })) : plans2.map((x) => ({ m: x.m, x }));
     return list2.filter(({ m }) => find2(m)).sort(order);
   }
@@ -7805,11 +8067,65 @@ function ligar() {
     box.append(button("btn", "mini-dicemanipulator", "Stats", () => openDice(m.id)));
     const where2 = make("p", "hint", spots.length ? "Cai em " + spots.slice(0, 3).map((s) => roomName(s.room.id)).join(", ") + "." : "Nenhum mapa aberto dá mais dela." + closedText(m.gameId));
     const more2 = make("div", "more3");
-    more2.append(where2, box);
+    more2.append(where2, box, ...siblings(m, x));
     return more2;
   }
+  function pickMain(m) {
+    const was = mainsNow();
+    const old = masteryList().find((x) => x.m.gameId === m.gameId)?.m ?? player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id).sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0) || b.exp - a.exp)[0];
+    setMain(m);
+    const undoQueue = old ? swapMain(old.id, m.id) : () => {
+    };
+    open2 = m.id;
+    cfg.herdShow = "evoluindo";
+    saveConfig();
+    say(speciesName(m) + " de " + genesOf(m) + "% agora é a principal. O bot evolui ela.", () => {
+      backTo(was);
+      undoQueue();
+      notify("mudou");
+    });
+    notify("mudou");
+  }
+  function siblings(m, x) {
+    const others = player().monsters.filter((y) => y.gameId === m.gameId && y.id !== m.id && !((y.tier ?? 0) > 4) && genesOf(y) !== null).sort((a, b) => genesOf(b) - genesOf(a) || b.exp - a.exp);
+    if (!others.length) return [];
+    const box = make("div", "twins");
+    box.append(make("h4", "", "Outras " + others.length + " desta espécie"));
+    const better = betterOf(m);
+    if (better) {
+      const y = planOf(better.id);
+      box.append(make("p", "hint good", "A de " + genesOf(better) + "% é melhor para o longo prazo: faltam " + (100 - genesOf(better)) + " ponto(s) de gene para despertar, contra " + (100 - genesOf(m)) + " desta. Em troca, " + (y ? "faltam " + shortExp(Math.max(0, globalThis.state.utils.expAtLevel(50) - better.exp)) + " de XP e " + copiesToTop(y) + " cópia(s) até o tier 4 nível 50." : "ela recomeça de trás.")));
+    }
+    const fits = (y) => x && x.tier <= rarityOf(genesOf(y)) - 2;
+    for (const y of others.slice(0, MOST3)) {
+      const row = make("div", "twin");
+      const text = make("span", "grow", genesOf(y) + "% · nível " + levelOf2(y) + " · tier " + (y.tier ?? 0) + (y.shiny ? " · shiny" : "") + (y.locked ? " · trancada" : ""));
+      row.append(face(y.gameId, genesOf(y), y.shiny), text, button("btn" + (better?.id === y.id ? " go" : ""), null, "Tornar principal", () => pickMain(y)));
+      const free = copiesOf(m, rarityOf(genesOf(y))).some((c) => c.id === y.id);
+      if (fits(y) && !y.shiny && !y.locked && !y.equipId && (isSpare(y) || !free)) {
+        const label = make("label", "ban");
+        const check = make("input");
+        Object.assign(check, { type: "checkbox", checked: isSpare(y), name: "gastar" });
+        check.addEventListener("change", () => {
+          setSpare(y.id, check.checked);
+          notify("mudou");
+        });
+        const at = rarityOf(genesOf(y)) - 2;
+        label.append(check, make("span", "", "Pode gastar como cópia na subida do tier " + at + " para o " + (at + 1) + ". Ela some, com nível e tudo."));
+        row.append(label);
+      }
+      box.append(row);
+    }
+    if (others.length > MOST3) box.append(make("p", "hint", "Mais " + (others.length - MOST3) + " com genes menores."));
+    if (chosenMain(m.gameId)) box.append(make("button", "link", "Deixar o bot escolher a principal", () => {
+      const was = mainsNow();
+      backTo({ ...was, mains: was.mains.split(",").filter((z) => z.split("=")[0] !== String(m.gameId)).join(",") });
+      notify("mudou");
+    }));
+    return [box];
+  }
   function rowOf({ m, x }) {
-    const card3 = make("div", "hr" + (open2 === m.id ? " open" : ""));
+    const card2 = make("div", "hr" + (open2 === m.id ? " open" : ""));
     const line = make("button", "hline", null, () => {
       open2 = open2 === m.id ? "" : m.id;
       notify("mudou");
@@ -7820,6 +8136,9 @@ function ligar() {
     const inPlan = plan2.steps.some((s) => s.who.includes(m.id));
     if (inPlan) name.append(make("em", "badge", "na fila"));
     if (inDaycareNow(m.id)) name.append(make("em", "badge", "na creche"));
+    if (betterOf(m)) name.append(make("em", "badge warn", "há uma melhor: " + genesOf(betterOf(m)) + "%"));
+    if (isMain(m)) name.append(make("em", "badge", "você escolheu"));
+    if (task?.gameId === m.gameId) name.append(make("em", "badge", "task " + task.kills + "/" + task.need));
     const chips2 = make("span", "needs");
     const chip = (icon, label, ok) => {
       const c = make("i", ok ? "ok" : "");
@@ -7832,10 +8151,10 @@ function ligar() {
     } else chip("star-tier-4", (m.tier ?? 0) >= 5 ? "despertada" : "completa, nível " + levelOf2(m), true);
     text.append(name, chips2);
     line.append(face(m.gameId, genesOf(m), m.shiny), text, make("small", "", genesOf(m) + "%\ntier " + (m.tier ?? 0)));
-    card3.append(line);
-    if (x?.ready) card3.classList.add("ready");
-    if (open2 === m.id) card3.append(acts({ m, x: x && planOf(m.id) }));
-    return card3;
+    card2.append(line);
+    if (x?.ready) card2.classList.add("ready");
+    if (open2 === m.id) card2.append(acts({ m, x: x && planOf(m.id) }));
+    return card2;
   }
   function herdPage() {
     page3 = make("div", "page");
@@ -7852,9 +8171,9 @@ function ligar() {
       pills.append(b);
     }
     const find2 = make("input");
-    Object.assign(find2, { type: "search", placeholder: "Procurar", value: words, ariaLabel: "Procurar criatura" });
+    Object.assign(find2, { type: "search", placeholder: "Procurar", value: words2, ariaLabel: "Procurar criatura" });
     find2.addEventListener("input", () => {
-      words = find2.value;
+      words2 = find2.value;
       drawHerd();
     });
     row.append(find2);
@@ -7871,13 +8190,13 @@ function ligar() {
     } catch (_) {
       return box.replaceChildren(make("p", "empty", "Não consegui ler as suas criaturas agora."));
     }
-    const sign = JSON.stringify([list2.map(({ m, x }) => [m.id, m.exp, m.tier, x?.missing, inDaycareNow(m.id)]), plan2.steps.flatMap((s) => s.who), open2, cfg.herdShow, words]);
+    const sign = JSON.stringify([list2.map(({ m, x }) => [m.id, m.exp, m.tier, x?.missing, inDaycareNow(m.id)]), plan2.steps.flatMap((s) => s.who), open2, cfg.herdShow, words2, cfg.mains, cfg.spares, task?.kills, player().monsters.length]);
     if (sign === drawn3) return;
     drawn3 = sign;
     for (const b of page3.querySelectorAll(".chips .chip")) b.setAttribute("aria-checked", String(b.dataset.key === cfg.herdShow));
-    box.replaceChildren(...list2.length ? list2.map(rowOf) : [make("p", "empty", words ? "Nada com esse nome." : "Nenhuma aqui ainda.")]);
+    box.replaceChildren(...list2.length ? list2.map(rowOf) : [make("p", "empty", words2 ? "Nada com esse nome." : "Nenhuma aqui ainda.")]);
   }
-  var SHOW, open2, words, page3, drawn3, order, levelOf2;
+  var SHOW, open2, words2, page3, drawn3, task, order, levelOf2, MOST3;
   var init_criaturas = __esm({
     "mod/src/janelas/criaturas.js"() {
       init_base();
@@ -7893,142 +8212,18 @@ function ligar() {
       init_jogo();
       init_plano();
       init_copias();
+      init_caca();
+      init_principais();
       init_maestria();
       SHOW = [["evoluindo", "up", "Evoluindo"], ["prontas", "star-tier-4", "Tier 4 completo"]];
       open2 = "";
-      words = "";
+      words2 = "";
       page3 = null;
       drawn3 = "";
+      task = null;
       order = (a, b) => Number(!!b.m.shiny) - Number(!!a.m.shiny) || rarityOf(genesOf(b.m)) - rarityOf(genesOf(a.m)) || Number(!!b.x?.ready) - Number(!!a.x?.ready) || (a.x?.effort ?? 0) - (b.x?.effort ?? 0) || genesOf(b.m) - genesOf(a.m);
       levelOf2 = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
-    }
-  });
-
-  // mod/src/janelas/regras.js
-  function check(action, [key, text, , color]) {
-    const label = make("label", "ban");
-    const box = make("input");
-    Object.assign(box, { type: "checkbox", checked: banned(action, key), name: action + "-" + key });
-    box.addEventListener("change", () => {
-      setBan(action, key, box.checked);
-      notify("mudou");
-    });
-    label.append(box, ...color ? [make("i", "dye r" + color)] : [], make("span", "", text));
-    return label;
-  }
-  function names2(list2, drop, add, label) {
-    const box = make("div", "names");
-    for (const [key, node, text] of list2) {
-      const b = make("button", "pill", null, () => drop(key));
-      b.ariaLabel = "Tirar " + text;
-      b.append(...node ? [node] : [], text, make("span", "x3", "×"));
-      box.append(b);
-    }
-    box.append(make("button", "link", label, add));
-    return box;
-  }
-  function speciesList() {
-    const names0 = splitNames(cfg.sellNever);
-    const save = (l) => {
-      cfg.sellNever = l.join(", ");
-      saveConfig();
-      notify("mudou");
-    };
-    const own = [...new Map(player().monsters.map((m) => [m.gameId, speciesName(m)])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
-    const nodes = [names2(names0.map((n) => {
-      const x = own.find(([, name]) => name.toLowerCase() === n);
-      return [n, x && face(x[0], 0), x?.[1] ?? n];
-    }), (n) => save(names0.filter((y) => y !== n)), () => {
-      picking3 = picking3 === "sell" ? "" : "sell";
-      notify("mudou");
-    }, "+ Nunca vender uma espécie")];
-    if (picking3 === "sell") nodes.push(picker(own.filter(([, n]) => !names0.includes(n.toLowerCase())).map(([id, name]) => ({ key: name, node: face(id, 0), name })), (name) => {
-      picking3 = "";
-      save([...names0, name.toLowerCase()]);
-    }, "Procurar criatura"));
-    return nodes;
-  }
-  function roomList() {
-    const off = [...offRooms()];
-    const save = (l) => {
-      cfg.noRooms = l.join(",");
-      saveConfig();
-      notify("mudou");
-    };
-    const nodes = [names2(off.map((id) => [id, null, roomName(id)]), (id) => save(off.filter((y) => y !== id)), () => {
-      picking3 = picking3 === "hunt" ? "" : "hunt";
-      notify("mudou");
-    }, "+ Nunca ir a um mapa")];
-    if (picking3 === "hunt") nodes.push(picker(openRooms().filter((r) => !off.includes(r.id)).map((r) => ({ key: r.id, node: ico("map"), name: roomName(r.id), small: r.staminaCost + " stamina" })), (id) => {
-      picking3 = "";
-      save([...off, id]);
-    }, "Procurar mapa"));
-    return nodes;
-  }
-  function card2(action, rule) {
-    const box = make("section", "rule");
-    const head = make("div", "rhead");
-    head.append(ico(rule.icon), make("b", "", rule.name));
-    if (ADJUST[action]) {
-      const b = button("icon", "upgrades", "", () => openSettings(ADJUST[action]));
-      b.ariaLabel = "Ajustes de " + rule.name;
-      b.title = "Limites e quantidades";
-      head.append(b);
-    }
-    const on = !rule.allow || !!cfg[rule.allow];
-    if (rule.allow) {
-      const t = make("button", "toggle", null, () => {
-        cfg[rule.allow] = Number(!cfg[rule.allow]);
-        saveConfig();
-        if (!cfg[rule.allow] && auto[action]) setAuto(action, false, "Você proibiu na aba Regras.");
-        notify("mudou");
-      });
-      t.setAttribute("role", "switch");
-      t.setAttribute("aria-checked", String(on));
-      t.ariaLabel = "Deixar o bot: " + rule.name;
-      head.append(t);
-    }
-    box.append(head);
-    if (!on) {
-      box.append(make("p", "hint", "O bot não faz isto."));
-      return box;
-    }
-    const list2 = make("div", "bans");
-    list2.append(...rule.list.map((x) => check(action, x)));
-    box.append(make("p", "hint", rule.ban + ":"), list2, ...rule.species ? speciesList() : [], ...rule.rooms ? roomList() : []);
-    if (rule.always) box.append(make("p", "hint", rule.always));
-    return box;
-  }
-  function rulesPage() {
-    page4 = make("div", "page rules");
-    drawn4 = "";
-    return page4;
-  }
-  function drawRules() {
-    if (!page4?.isConnected || !player()) return;
-    const sign = JSON.stringify([cfg.bans, cfg.sellNever, cfg.noRooms, picking3, Object.values(BANS).map((r) => r.allow && cfg[r.allow])]);
-    if (sign === drawn4) return;
-    drawn4 = sign;
-    const at = page4.scrollTop;
-    page4.replaceChildren(make("p", "hint lead", "Marque o que o bot nunca pode fazer. Vale na hora, mesmo com o bestiário cheio: nesse caso ele avisa e não vende."), ...Object.entries(BANS).map(([key, rule]) => card2(key, rule)));
-    page4.scrollTop = at;
-  }
-  var ADJUST, page4, drawn4, picking3;
-  var init_regras2 = __esm({
-    "mod/src/janelas/regras.js"() {
-      init_base();
-      init_configuracoes();
-      init_escolher();
-      init_automaticos();
-      init_avisos();
-      init_config();
-      init_estado();
-      init_jogo();
-      init_proibicoes();
-      ADJUST = { sell: "sell", evolve: "master", dice: "dice", potion: "potion", fuse: "fuse", open: "scroll", care: "care" };
-      page4 = null;
-      drawn4 = "";
-      picking3 = "";
+      MOST3 = 8;
     }
   });
 
@@ -8449,7 +8644,7 @@ function ligar() {
     const strong = strongest();
     const lost = [...new Map((Array.isArray(p.soldMonsters) ? p.soldMonsters : []).filter((m) => m?.gameId && genesOf(m) !== null && (strong.has(m.gameId) || open3.size && !open3.has(m.gameId)) && !p.monsters.some((x) => x.gameId === m.gameId)).sort((a, b) => genesOf(a) - genesOf(b)).map((m) => [m.gameId, m])).values()].slice(0, 3);
     if (lost.length) add(81, { id: "recomprar", icon: "creature", title: "Dá para recuperar " + lost.map((m) => speciesName(m) + " " + genesOf(m) + "%").join(", "), why: "Foi vendida e você não tem outra. No jogo, o Caldeirão Monstruoso devolve por 5 vezes o que ela rendeu" + (hasFlag("monsterSoup") ? "." : ", e custa 15 mil de gold na loja.") + " Ele guarda só as últimas 100." });
-    const task = taskState();
+    const task2 = taskState();
     const story2 = quests().tutorial;
     if (story2 && !story2.ready && STORY[story2.step]) {
       const runes = story2.step === 19 && stock("runeAvarice");
@@ -8483,10 +8678,10 @@ function ligar() {
       add(can2 ? 78 : 55, { id: "loja", icon: "goldpile", title: (can2 ? "Comprar " : "Juntar gold para ") + u.name + " (" + big(u.price) + ")", why: "Serve para " + u.why + "." + (can2 ? "" : " Faltam " + big(u.price - gold) + ".") + " Faltam " + shop.length + " melhorias na loja.", open: "shop" });
     }
     const teamItems = new Set([...p.monsters.map((m) => m.equipId), ...Object.values(loadTeams()).flat(2).map((x) => x.equipId)].filter(Boolean).map(String));
-    const pairs = p.equips.filter((e) => teamItems.has(String(e.id)) && e.tier < 5 && forgePair(e)).sort((a, b) => a.tier - b.tier);
+    const pairs2 = p.equips.filter((e) => teamItems.has(String(e.id)) && e.tier < 5 && forgePair(e)).sort((a, b) => a.tier - b.tier);
     const spare = spareEquips();
     const gain = spare.reduce((sum, e) => sum + dustOf(e.tier), 0);
-    const [pair] = pairs;
+    const [pair] = pairs2;
     if (pair && hasFlag("forge") && (p.dust || 0) >= forgeCost(pair.tier)) {
       const other = forgePair(pair);
       add(77, { id: "forja", icon: "equips", title: "Melhorar " + itemName(pair), why: "Você tem o par e a poeira (" + forgeCost(pair.tier) + ").", action: { label: "Melhorar", text: "Os dois viram um T" + (pair.tier + 1) + ". Não dá para desfazer." + (other.stat !== pair.stat ? " ATENÇÃO: os atributos são diferentes, e o jogo sorteia qual fica." : ""), lines: [itemName(pair), itemName(other)], run: (mine) => forge(pair.id, other.id, mine) } });
@@ -8498,7 +8693,7 @@ function ligar() {
       action: { label: "Desencantar", text: "Os itens somem e viram poeira. Não dá para desfazer.", lines: spare.map((e) => itemName(e) + ": +" + dustOf(e.tier)), run: (mine) => disenchant(spare.map((e) => e.id), mine) }
     });
     if (stock("runeBlank") && gold >= BLANK_GOLD) add(50, { id: "branco", icon: "rune-blank", title: "Transformar runa em branco (" + stock("runeBlank") + ")", why: "Vira uma runa sorteada por 3.000 de gold. Pouco mais da metade das vezes sai uma runa de gene.", action: { label: "Transformar 1", text: "Gasta a runa e 3.000 de gold. O resultado é sorteado.", lines: [], run: useBlank } });
-    if (task && task.points >= 2) add(48, { id: "marcas", icon: "quest", title: "Você tem " + task.points + " marcas de caça para gastar", why: "No jogo, a runa em branco custa 2 marcas e o pergaminho Special custa 1. A partir de 29 tasks abre o baú de equipamento, por 3." });
+    if (task2 && task2.points >= 2) add(48, { id: "marcas", icon: "quest", title: "Você tem " + task2.points + " marcas de caça para gastar", why: "No jogo, a runa em branco custa 2 marcas e o pergaminho Special custa 1. A partir de 29 tasks abre o baú de equipamento, por 3." });
     const { xmas } = quests();
     if (xmas && Date.now() < Date.parse("2027-01-04T02:59:59Z")) {
       const left = [!xmas.gotB && "matar goblins do Grynch (" + xmas.kills + " de 2500), que dá 10 vagas no bestiário", !xmas.gotI && "vencer reis (" + (xmas.defeatedReigns?.count || 0) + " de 10)"].filter(Boolean);
@@ -8512,7 +8707,7 @@ function ligar() {
       add(63, { id: "travou", icon: "map", title: roomName(stuck2[0].id) + " travou em " + info.v + "%", why: info.falta?.length ? "Falta: " + info.falta.join("; ") + "." : info.falta === null ? "Nem com tudo no máximo e as criaturas despertadas o bot achou um time. A posição decide; vale testar à mão." : "Em Meus mapas, o botão O que falta mostra o que melhorar.", open: "maps" });
     }
     const { boostedMap } = contextOf("daily") || {};
-    if (boostedMap?.equipId && pairs.length === 0) {
+    if (boostedMap?.equipId && pairs2.length === 0) {
       const wanted = p.equips.find((e) => teamItems.has(String(e.id)) && e.gameId === boostedMap.equipId && e.tier < 5);
       const [spot] = wanted ? itemSpots(wanted.gameId) : [];
       if (spot?.boosted) add(68, { id: "boosted", icon: "boosted-map", title: "Boosted de hoje dá " + itemName(wanted), why: "Seu time usa esse item, e a chance hoje é maior em " + roomName(spot.room.id) + ".", open: "items" });
@@ -8674,7 +8869,7 @@ function ligar() {
     const roll = bar.lastElementChild;
     const tabs2 = make("div", "tabrow");
     tabs2.setAttribute("role", "tablist");
-    for (const [key, icon, name] of [["cacar", "fight", "Caçar"], ["criaturas", "creature", "Criaturas"], ["plano", "quest", "Fila"], ["regras", "yes", "Regras"]]) {
+    for (const [key, icon, name] of [["cacar", "fight", "Caçar"], ["criaturas", "creature", "Criaturas"], ["plano", "quest", "Fila"]]) {
       const tab = button("tab", icon, name, () => {
         closeMenu();
         showTab(key);
@@ -8683,6 +8878,13 @@ function ligar() {
       tab.setAttribute("role", "tab");
       tabs2.append(tab);
     }
+    const set = make("button", "gear", "⚙", () => {
+      closeMenu();
+      openSettings();
+    });
+    set.setAttribute("aria-label", "Configurações");
+    set.title = "Configurações e o que o bot nunca faz";
+    bar.insertBefore(set, roll);
     const more2 = make("button", "dots", "⋯", () => toggleMenu(more2));
     more2.setAttribute("aria-label", "Menu");
     bar.insertBefore(more2, roll);
@@ -8739,24 +8941,24 @@ function ligar() {
   function drawNow() {
     const win = windows.main;
     const s = readState();
-    const task = estado.task;
-    const planning = estado.busy && !!task?.goal;
+    const task2 = estado.task;
+    const planning = estado.busy && !!task2?.goal;
     const active = [...Object.keys(auto).filter((key) => auto[key]).map((key) => SHORT[key])];
     const busy = estado.busy || !!estado.quick || run.phase !== "idle" || !!worker || !!(s && sessionActive(s));
     const go = win.querySelector(".now .go");
-    go.hidden = busy || cfg.tab === "criaturas" || cfg.tab === "regras";
+    go.hidden = busy || cfg.tab === "criaturas";
     go.textContent = cfg.tab === "plano" ? "Começar" : huntLabel();
     go.disabled = cfg.tab === "plano" ? !plan2.steps.length && !cfg.queueRefill : !canHunt();
     win.querySelector(".now .stop").hidden = !busy && !active.length;
-    const doing = estado.testing ? "Testando no sandbox" : estado.busy ? estado.doing && estado.doing !== task?.name ? estado.doing[0].toUpperCase() + estado.doing.slice(1) : task?.say || task?.name || "" : run.phase !== "idle" ? "Batalha em " + (s?.map ?? "andamento") : worker ? "Calculando times" : "";
-    const ended = !busy && task?.goal && task.ended && !task.ended.ok && task.ended.why !== "Você parou.";
+    const doing = estado.testing ? "Testando no sandbox" : estado.busy ? estado.doing && estado.doing !== task2?.name ? estado.doing[0].toUpperCase() + estado.doing.slice(1) : task2?.say || task2?.name || "" : run.phase !== "idle" ? "Batalha em " + (s?.map ?? "andamento") : worker ? "Calculando times" : "";
+    const ended = !busy && task2?.goal && task2.ended && !task2.ended.ok && task2.ended.why !== "Você parou.";
     const say2 = win.querySelector(".now .say");
-    say2.textContent = doing || (ended ? "Parei: " + task.ended.why : active.length ? "Ligados: " + active.join(", ") : cfg.tab === "plano" ? "Parado. Faço a fila de cima para baixo." : "Parado.");
+    say2.textContent = doing || (ended ? "Parei: " + task2.ended.why : active.length ? "Ligados: " + active.join(", ") : cfg.tab === "plano" ? "Parado. Faço a fila de cima para baixo." : "Parado.");
     say2.classList.toggle("bad", !!ended && !doing);
     const sum = win.querySelector(".now .sum");
-    sum.hidden = !task?.goal || !(planning || task.ended);
+    sum.hidden = !task2?.goal || !(planning || task2.ended);
     if (sum.hidden) return;
-    const x = spent(task);
+    const x = spent(task2);
     sum.replaceChildren(...[[x.wins + "/" + x.fights, "vitórias"], [big(x.stamina), "stamina"], [x.xp ? shortExp(x.xp) : "0", "XP cada"], [String(x.drops), "criaturas"]].map(([value, name]) => {
       const cell = make("div", "", name);
       cell.prepend(make("b", "", value));
@@ -8803,7 +9005,6 @@ function ligar() {
       init_confirmacoes();
       init_cacar();
       init_criaturas();
-      init_regras2();
       init_tamanho();
       init_dados_stats2();
       init_despertar2();
@@ -8848,7 +9049,7 @@ function ligar() {
         resize(by);
         fit();
       };
-      PAGES = { cacar: [huntPage, drawHunt], criaturas: [herdPage, drawHerd], plano: [planPage, drawPlan], regras: [rulesPage, drawRules] };
+      PAGES = { cacar: [huntPage, drawHunt], criaturas: [herdPage, drawHerd], plano: [planPage, drawPlan] };
       shownTab = "";
       tuck = () => {
         if (small()) windows.main.setRolled(true);

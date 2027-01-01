@@ -33,7 +33,7 @@ export function setAuto(key, on, reason) {
     if (key === 'open') autoStart.open = count.scrolls;
   }
   auto[key] = on;
-  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas você não deixou o bot ' + ACTIONS[key] + ', na aba Regras.';
+  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas você não deixou o bot ' + ACTIONS[key] + ', nas Configurações.';
   log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn');
   notify('mudou');
 }

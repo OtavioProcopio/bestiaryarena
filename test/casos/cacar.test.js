@@ -55,4 +55,12 @@ test('task: de criatura já masterizada, as batalhas sobem a porcentagem do mapa
   await useEngine(h); await setup(h, [['rato', 1, 15, { exp: 5 }], ['urso', 2, 19, { exp: 50, tier: 4 }]], { rooms: { r: { floor: 0 } }, top: 2 }); await plano(h, [{ do: 'task' }]);
   await h.says('Você já masterizou Bear', 20000); await h.says('venci o andar 2 (140%)', 40000); await h.says('Task de Bear em Sewers', 20000); await h.click('STOP');
 }, { teamSeconds: 1 });
+test('caçar: você põe quem quiser no time, e o bot completa ou deixa só elas', {}, async (h) => {
+  await useEngine(h); await setup(h, [['rato', 1, 15, { exp: 5 }], ['urso', 2, 15, { exp: 5 }], ['fraca', 7, 3, { exp: 1 }], ['outroRato', 1, 9, { exp: 2 }]], { key: 1 }); await h.tab('Caçar');
+  const put = async (name, n = 0) => { await h.page.locator('.seat.plus').click(); await h.page.locator('.picker input').fill(name); await h.page.locator('.picker .cell').nth(n).click(); if (await h.page.locator('.picker').count()) await h.page.locator('.seat.plus').click(); };
+  await put('#7'); await h.page.locator('.seat', { hasText: '#7' }).waitFor(); await h.hunt('rapido', 1); await h.says('Autoplay iniciado', 20000); assert.deepEqual(await allies(h), ['fraca', 'rato']); await h.says('Caçada terminada', 20000);
+  await h.page.locator('input[name=huntOnly]').check(); await h.click('Ver a chance antes'); await h.page.locator('.tested.bad', { hasText: 'vence 0%' }).waitFor({ timeout: 20000 }); const n = (await board(h)).starts;
+  await h.click('Caçar mesmo assim'); await h.page.waitForFunction((x) => game.starts > x, n, { timeout: 20000 }); assert.deepEqual(await allies(h), ['fraca']); await h.click('STOP'); await h.page.getByLabel('Tirar #7').click();
+  await put('Rat', 1); await put('Rat', 0); assert.equal(await h.page.locator('.seat:not(.plus)').count(), 1); // a mesma espécie troca, não soma
+}, { teamSeconds: 1 });
 };

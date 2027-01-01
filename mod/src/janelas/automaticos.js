@@ -1,6 +1,6 @@
 // Janela Automáticos: o que o bot faz sozinho, com ou sem objetivo rodando.
 import { setAuto } from '../automaticos.js';
-import { button, goTab, ico, make, openPanel, windows } from './base.js';
+import { button, ico, make, openPanel, windows } from './base.js';
 import { openSettings } from './configuracoes.js';
 import { cfg } from '../nucleo/config.js';
 import { AUTO_NAMES, SCROLL_NAMES } from '../nucleo/constantes.js';
@@ -34,7 +34,7 @@ export function openAutos() {
       row.append(ico(icon), text, adjust, toggle);
       box.append(row);
     }
-    body.append(make('p', 'off', 'Caçando ou com a fila, o bot liga sozinho o que precisa. Aqui você deixa ligado por conta própria.'), box, button('btn', 'yes', 'Regras', () => goTab('regras')));
+    body.append(make('p', 'off', 'Caçando ou com a fila, o bot liga sozinho o que precisa. Aqui você deixa ligado por conta própria.'), box, button('btn', 'yes', 'O que o bot nunca faz', () => openSettings()));
   });
   showAutos();
 }

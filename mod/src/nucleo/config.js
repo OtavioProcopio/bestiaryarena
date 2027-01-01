@@ -71,7 +71,7 @@ export const FIELDS = {
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
 export const CHOICES = { scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
-export const defaults = { sellNever: '', bans: '', noRooms: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), tab: 'cacar', huntRoom: '', huntAt: -1, huntTeam: 'xp', huntAmount: 0, textSize: 0, planDice: 0, logOpen: 0, herdShow: 'evoluindo' };
+export const defaults = { sellNever: '', bans: '', mains: '', spares: '', noRooms: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), tab: 'cacar', huntRoom: '', huntAt: -1, huntTeam: 'xp', huntWho: '', huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, logOpen: 0, herdShow: 'evoluindo' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
 function loadConfig() {
@@ -85,7 +85,7 @@ function loadConfig() {
       const everywhere = (action) => ['livre', 'upar', 'masterizar', 'farmar', 'zerar', 'conta'].every((mode) => off.includes(mode + ':' + action));
       for (const [action, key] of [['sell', 'allowSell'], ['evolve', 'allowEvolve'], ['squeeze', 'squeezeAuto'], ['potion', 'allowPotion'], ['fuse', 'allowFuse'], ['open', 'allowOpen'], ['care', 'allowCare']]) if (typeof saved[key] !== 'number' && everywhere(action)) cfg[key] = 0;
     }
-    // Até a 0.31 os tipos de poção e de pergaminho eram um limite. Viram as caixinhas da aba Regras.
+    // Até a 0.31 os tipos de poção e de pergaminho eram um limite. Viram as caixinhas das Configurações.
     if (typeof saved.bans !== 'string') {
       const bans = [];
       const limit = (key, action, allowed) => { if (Number.isInteger(saved[key])) for (let t = 1; t <= 5; t++) if (action !== 'fuse' && action !== 'potion' || t < 5) bans.push(action + ':tipo' + t + '=' + Number(!allowed(t, saved[key]))); };
@@ -94,7 +94,7 @@ function loadConfig() {
       limit('openTier', 'open', (t, n) => t >= n);
       if (saved.sellRare === 1) bans.push('sell:fechado=0');
       cfg.bans = bans.join(',');
-      cfg.squeezeAuto = defaults.squeezeAuto; // espremer volta desligado: quem quiser liga de novo na aba Regras
+      cfg.squeezeAuto = defaults.squeezeAuto; // espremer volta desligado: quem quiser liga de novo nas Configurações
     }
     for (const [key, , value, min, max] of Object.values(FIELDS).flat()) {
       if (!Number.isInteger(cfg[key]) || cfg[key] < min || cfg[key] > max) cfg[key] = value;

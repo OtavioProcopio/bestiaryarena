@@ -3,9 +3,9 @@ const assert = require('assert');
 const { useEngine } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
-test('começa desligado, com quatro abas e com o resto num menu só', {}, async (h) => {
+test('começa desligado, com três abas e com o resto num menu só', {}, async (h) => {
   await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
-  assert.deepEqual(await h.page.locator('.tab').allInnerTexts(), ['Caçar', 'Criaturas', 'Fila', 'Regras']);
+  assert.deepEqual(await h.page.locator('.tab').allInnerTexts(), ['Caçar', 'Criaturas', 'Fila']);
   await h.page.locator('.dots').click(); assert.deepEqual(await h.page.locator('.drop .head').allInnerTexts(), ['Batalha', 'Criaturas', 'Itens', 'Bot'].map((x) => x));
 }, { potionBelow: 360 });
 test('sem estado do jogo, nada acontece', { noState: true }, async (h) => {

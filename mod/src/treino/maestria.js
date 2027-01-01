@@ -8,6 +8,7 @@ import { MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js
 import { shortExp } from '../nucleo/formato.js';
 import { banned, colorBanned, trained } from '../nucleo/proibicoes.js';
 import { openSpecies } from '../historico/chances.js';
+import { chosenMain, isMain, isSpare, spareFree } from '../nucleo/principais.js';
 import { creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
 
@@ -18,10 +19,12 @@ export const complete = (m) => genesOf(m) === 100;
 // Vale investir: shiny, genes a partir da cor escolhida ou uma que você colocou no plano.
 export const invest = (m) => !!m.shiny || genesOf(m) >= RARITY_FROM[cfg.accountRarity] || !!estado.focus?.has(m.id);
 
-// Repetidas desta cor que podem ser consumidas, das piores para as melhores.
-export const copiesOf = (m, rarity, inUse = inUseIds(player())) => (banned('evolve', 'fechado') && openSpecies().size && !openSpecies().has(m.gameId) ? [] : player().monsters).filter((x) => !colorBanned('evolve', x) && !(banned('evolve', 'treinada') && trained(x)) && x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
+// Repetidas desta cor que podem ser consumidas, das piores para as melhores. A treinada que você liberou fica por último.
+export const copiesOf = (m, rarity, inUse = inUseIds(player())) => (banned('evolve', 'fechado') && openSpecies().size && !openSpecies().has(m.gameId) ? [] : player().monsters).filter((x) => x.gameId === m.gameId && x.id !== m.id && !isMain(x) && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
   !(m.shiny && ((x.tier ?? 0) > (m.tier ?? 0) || x.exp > m.exp)) && // a shiny nunca consome a que está mais avançada que ela
-  genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !isGazer(x) && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
+  !x.locked && !x.shiny && !isGazer(x) && !x.equipId &&
+  (spareFree(x) || (!isSpare(x) && !colorBanned('evolve', x) && !(banned('evolve', 'treinada') && trained(x)) && genesOf(x) < cfg.protectGenes && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id)))))
+  .sort((a, b) => Number(isSpare(a)) - Number(isSpare(b)) || genesOf(a) - genesOf(b));
 
 function mastery(m, inUse = inUseIds(player())) {
   const sim = engine();
@@ -43,7 +46,7 @@ function mastery(m, inUse = inUseIds(player())) {
   return plan;
 }
 
-// A melhor criatura de cada espécie, da mais perto de evoluir para a mais longe.
+// A principal de cada espécie, da mais perto de evoluir para a mais longe: a que você escolheu ou, sem escolha, a mais avançada.
 // shinies: junta as shiny que não são a melhor da espécie. Elas evoluem por conta própria e ficam no fim.
 export function masteryList({ shinies = false } = {}) {
   const p = player();
@@ -51,8 +54,16 @@ export function masteryList({ shinies = false } = {}) {
   const main = new Map();
   const rank = (m) => (m.tier ?? 0) * 1e10 + (complete(m) ? 1e9 : 0) + m.exp + genesOf(m);
   for (const m of p.monsters) if (genesOf(m) !== null && !((m.tier ?? 0) > 4) && !(main.has(m.gameId) && rank(main.get(m.gameId)) >= rank(m))) main.set(m.gameId, m);
+  for (const gameId of main.keys()) { const mine = chosenMain(gameId); if (mine) main.set(gameId, mine); }
   const plans = (list) => list.map((m) => mastery(m, inUse)).filter((x) => x && !x.done).sort((a, b) => a.effort - b.effort || genesOf(b.m) - genesOf(a.m));
   return [...plans([...main.values()]), ...(shinies ? plans(p.monsters.filter((m) => m.shiny && main.get(m.gameId) !== m)) : [])];
+}
+// Outra da mesma espécie com genes bem melhores que a principal de hoje. Para despertar são 100%, e runa é difícil.
+const BETTER = 8;
+export function betterOf(m) {
+  if (m.shiny || complete(m) || chosenMain(m.gameId)) return null;
+  const [best] = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) >= RARITY_FROM[5] && genesOf(x) >= genesOf(m) + BETTER).sort((a, b) => genesOf(b) - genesOf(a) || b.exp - a.exp);
+  return best ?? null;
 }
 // Quantas cópias ainda serão pedidas até o tier 4, sem contar as que já servem para o próximo.
 export function copiesToTop(plan) { let sum = -plan.copies.length; for (let t = plan.tier; t < 4; t++) sum += 5 - t; return sum; }

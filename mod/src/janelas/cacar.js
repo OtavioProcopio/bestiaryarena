@@ -1,5 +1,6 @@
 // Aba Caçar: o mapa, a porcentagem, o time e quantas batalhas. É a tela de todo dia.
 import { face, ico, button, make } from './base.js';
+import { taskState } from '../roteiro/caca.js';
 import { picker } from './escolher.js';
 import { BEST, floorsOf, roomOf, startHunt, tryFloors } from '../batalha/cacada.js';
 import { boardSetup } from '../batalha/formacoes.js';
@@ -11,7 +12,7 @@ import { RARITY_MANY } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
 import { estado } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
-import { contextOf, genesOf, openRooms, player, roomName, roomNow, speciesName } from '../nucleo/jogo.js';
+import { contextOf, genesOf, inDaycareNow, openRooms, player, roomName, roomNow, speciesName } from '../nucleo/jogo.js';
 import { runTask } from '../nucleo/tarefas.js';
 import { learnersNow } from '../treino/grupo.js';
 import { masteryList } from '../treino/maestria.js';
@@ -19,8 +20,7 @@ import { xpOf } from '../treino/xp.js';
 
 let page = null;
 let drawn = '';
-let picking = ''; // 'mapa' | 'fixa'
-let who = ''; // criatura que tem de ir no time
+let picking = ''; // 'mapa' | 'time'
 let test = null; // { sign, text, tries, best, busy }
 // Sem o motor do jogo carregado não dá para calcular XP e cópias, mas dá para escolher o mapa.
 const safe = (read, or) => { try { return read(); } catch (_) { return or; } };
@@ -28,10 +28,14 @@ const plans = (opts) => safe(() => masteryList(opts), []);
 const boostedId = () => contextOf('daily')?.boostedMap?.roomId;
 const percent = (floor) => (100 + 20 * floor) + '%';
 
+// As criaturas que você pôs no time. Quem saiu do bestiário sai daqui também.
+const chosen = () => cfg.huntWho.split(',').map((id) => id && player()?.monsters.find((m) => String(m.id) === id)).filter(Boolean);
+const setChosen = (list) => { cfg.huntWho = list.map((m) => m.id).join(','); if (!list.length) cfg.huntOnly = 0; saveConfig(); notify('mudou'); };
+const roomSize = (room) => room?.maxTeamSize || 5;
 // O mapa escolhido aqui; sem escolha, o que está aberto no jogo.
 export const huntRoom = () => !player() ? null : roomOf(cfg.huntRoom) ?? roomOf(roomNow()?.id) ?? null;
-const pickOf = () => { const room = huntRoom(); const at = room && floorsOf(room).includes(cfg.huntAt) ? cfg.huntAt : BEST; return room && { room: room.id, at, team: cfg.huntTeam, who: cfg.huntTeam === 'mapa' ? '' : who, amount: cfg.huntAmount }; };
-const signOf = (x) => JSON.stringify([x.room, x.at, x.team, x.who]);
+const pickOf = () => { const room = huntRoom(); const at = room && floorsOf(room).includes(cfg.huntAt) ? cfg.huntAt : BEST; return room && { room: room.id, at, team: cfg.huntTeam, who: cfg.huntTeam === 'mapa' ? [] : chosen().map((m) => m.id), only: cfg.huntTeam !== 'mapa' && !!cfg.huntOnly && chosen().length > 0, amount: cfg.huntAmount }; };
+const signOf = (x) => JSON.stringify([x.room, x.at, x.team, x.who, x.only]);
 
 export const huntLabel = () => { const x = pickOf(); return !x ? 'Escolha um mapa' : 'Caçar em ' + roomName(x.room) + (x.at >= 0 ? ' ' + percent(x.at) : ''); };
 export const canHunt = () => !!pickOf();
@@ -40,7 +44,8 @@ export function goHunt(force = false) { const x = pickOf(); picking = ''; drawn 
 export function setHunt({ room = '', species = 0, creature = '' }) {
   const [spot] = species ? dropSpots(species).filter((x) => x.open) : [];
   cfg.huntRoom = room || spot?.room.id || cfg.huntRoom;
-  who = creature;
+  cfg.huntWho = String(creature);
+  cfg.huntOnly = 0;
   if (creature) cfg.huntTeam = 'xp';
   saveConfig();
   picking = '';
@@ -59,21 +64,33 @@ function mapPicker() {
   box.classList.add('rooms');
   return box;
 }
-function fixedPicker() {
-  const all = plans({ shinies: true }).filter((x) => x.expLeft).sort((a, b) => Number(!!b.m.shiny) - Number(!!a.m.shiny) || genesOf(b.m) - genesOf(a.m));
-  return picker(all.map((x) => ({ key: x.m.id, node: face(x.m.gameId, genesOf(x.m), x.m.shiny), name: speciesName(x.m), small: 'nv ' + x.level + ' · ' + genesOf(x.m) + '%', on: who === x.m.id })), (id) => { who = id; picking = ''; notify('mudou'); }, 'Procurar criatura');
+// Qualquer criatura sua, até as fracas: é para você poder testar.
+function teamPicker(room) {
+  const team = chosen();
+  const level = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
+  const all = player().monsters.filter((m) => genesOf(m) !== null).sort((a, b) => Number(!!b.shiny) - Number(!!a.shiny) || level(b) - level(a) || genesOf(b) - genesOf(a));
+  return picker(all.map((m) => ({ key: m.id, node: face(m.gameId, genesOf(m), m.shiny), name: speciesName(m), small: 'nv ' + level(m) + ' · ' + genesOf(m) + '%' + (inDaycareNow(m.id) ? ' · creche' : ''), on: team.some((x) => x.id === m.id) })), (id) => {
+    const m = all.find((x) => x.id === id);
+    const rest = team.filter((x) => x.gameId !== m.gameId); // a mesma espécie não entra duas vezes
+    const next = team.some((x) => x.id === id) ? rest : [...rest, m].slice(-roomSize(room));
+    if (next.length >= roomSize(room)) picking = '';
+    setChosen(next);
+  }, 'Procurar criatura');
 }
 
 // O que cai aqui e para que serve na sua conta.
 function drops(room) {
   const box = make('div', 'falls');
   const wanted = new Map(plans({ shinies: true }).map((x) => [x.m.gameId, x]));
+  const task = safe(taskState, null);
   for (const gameId of speciesIn(room.id)) {
     const x = wanted.get(gameId);
     const own = player().monsters.some((m) => m.gameId === gameId);
     const need = !own ? 'você não tem' : !x ? 'tier 4 ✓' : x.missing ? 'faltam ' + x.missing + ' ' + RARITY_MANY[x.rarity] : x.expLeft ? 'nv ' + x.level + '/' + x.cap : x.ready ? 'pode subir' : 'em dia';
     const cell = make('span', x?.missing || !own ? 'need' : '');
-    cell.append(face(gameId, x ? genesOf(x.m) : 0), make('b', '', speciesName({ gameId })), make('small', '', need));
+    const hunted = task?.gameId === gameId && !task.done;
+    if (hunted) cell.classList.add('need');
+    cell.append(face(gameId, x ? genesOf(x.m) : 0), make('b', '', speciesName({ gameId })), make('small', '', need + (hunted ? ' · task ' + task.kills + '/' + task.need : '')));
     box.append(cell);
   }
   return box;
@@ -125,12 +142,34 @@ function teamBlock(x) {
   const mapa = roomNow()?.id === x.room && boardSetup().length;
   const nodes = [chips('Time', [['xp', 'Mais XP'], ['rapido', 'Mais rápido'], ['mapa', 'O que pus no mapa', mapa ? mapa + ' criatura(s)' : '']], x.team, (team) => change({ huntTeam: team }))];
   if (x.team !== 'mapa') {
-    const m = who && player().monsters.find((y) => y.id === who);
-    const row = make('div', 'fixed');
-    if (m) row.append(face(m.gameId, genesOf(m), m.shiny), make('span', '', speciesName(m) + ' vai sempre'), make('button', 'link', 'Tirar', () => { who = ''; notify('mudou'); }));
-    row.append(make('button', 'link', m ? 'Trocar' : '+ Levar sempre uma criatura', () => { picking = picking === 'fixa' ? '' : 'fixa'; notify('mudou'); }));
+    const room = huntRoom();
+    const team = chosen();
+    const size = roomSize(room);
+    const row = make('div', 'seats');
+    for (const m of team) {
+      const seat = make('button', 'seat', null, () => setChosen(team.filter((y) => y.id !== m.id)));
+      seat.ariaLabel = 'Tirar ' + speciesName(m);
+      seat.append(face(m.gameId, genesOf(m), m.shiny), make('small', '', speciesName(m)), make('i', '', '×'));
+      row.append(seat);
+    }
+    if (team.length < size) {
+      const add = make('button', 'seat plus', null, () => { picking = picking === 'time' ? '' : 'time'; notify('mudou'); if (picking) setTimeout(() => page.querySelector('.picker')?.scrollIntoView({ block: 'nearest' })); });
+      add.setAttribute('aria-expanded', String(picking === 'time'));
+      add.append(make('b', '', picking === 'time' ? '✓' : '+'), make('small', '', picking === 'time' ? 'Pronto' : team.length ? 'Pôr outra' : 'Pôr criatura'));
+      row.append(add);
+    }
     nodes.push(row);
-    if (picking === 'fixa') nodes.push(fixedPicker());
+    if (picking === 'time') nodes.push(teamPicker(room));
+    if (team.length) {
+      const label = make('label', 'ban');
+      const box = make('input');
+      Object.assign(box, { type: 'checkbox', name: 'huntOnly', checked: !!cfg.huntOnly });
+      box.addEventListener('change', () => change({ huntOnly: Number(box.checked) }));
+      label.append(box, make('span', '', 'Só estas, sem completar o time'));
+      nodes.push(label);
+      if (team.length > size) nodes.push(make('p', 'hint bad', 'Neste mapa cabem ' + size + '. Tire ' + (team.length - size) + '.'));
+    }
+    nodes.push(make('p', 'hint', team.length ? 'O bot acha a posição e os itens' + (cfg.huntOnly ? '.' : ' e completa as vagas que sobram.') : 'Ponha quem você quiser, até as fracas. Sem escolher, o bot monta sozinho.'));
   }
   return block('Time', ...nodes);
 }
@@ -155,7 +194,8 @@ export function drawHunt() {
   const x = pickOf();
   const sign = JSON.stringify([x, picking, test, estado.busy, room && [reached(room.id), hasFloors(), boostedId()], safe(() => learnersNow(true).length, 0), player().monsters.length, x?.team === 'mapa' && boardSetup().length]);
   if (sign === drawn) return;
-  const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.tagName === 'INPUT';
+  const sought = picking === 'time' ? page.querySelector('.picker input')?.value : '';
+  const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.matches('input:not([type=checkbox])');
   if (typing && drawn && !estado.busy) return; // não refaz a tela enquanto você digita
   drawn = sign;
   const at = page.scrollTop;
@@ -178,5 +218,6 @@ export function drawHunt() {
     if (now) nodes.push(make('p', 'hint tested' + (now.busy ? '' : now.low || !now.tries.length ? ' bad' : ' good'), now.text));
   }
   page.replaceChildren(...nodes);
+  if (sought) { const find = page.querySelector('.picker input'); if (find) { find.value = sought; find.dispatchEvent(new Event('input')); } }
   page.scrollTop = at;
 }
