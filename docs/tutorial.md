@@ -46,7 +46,7 @@ Clique no passo para ajustar:
 
 - **Upar** aceita várias criaturas no mesmo passo e um nível para parar. Não consome cópias.
 - **Caçar criatura** serve também para as que você ainda não tem. Você diz quantas.
-- **Caçar selada** é para despertar. Só cai do andar 11 (320%) para cima e precisa da melhoria **Andares**, da loja.
+- **Caçar selada** é para despertar. Só cai do andar 11 (320%) para cima e precisa da melhoria **Andares**, da loja. Se o time só vence o 11 de vez em quando, o bot abre esse andar uma vez e para. Se não vence, **Testar o time** mostra até onde ele chega e o que melhorar.
 - **Task de caça** fica no plano: quando há task ele faz, entrega e pega a próxima; quando não há, os outros passos andam.
 - **Subir a porcentagem** sobe um andar por vez, de sala em sala.
 - **Farmar poções** alterna task e treino, que é o que mais devolve stamina.

@@ -1,5 +1,11 @@
 # Versões
 
+## 0.31.0
+- **Times melhores no mesmo tempo:** a procura sorteia mais quem tem nível alto e larga cedo quem vai mal. Vale para todos os mapas e ajuda mais nos andares altos.
+- **Selada:** o andar 11 ganhou mais tempo de procura, e o melhor time achado fica guardado. Na próxima vez, a conta continua dele em vez de começar do zero.
+- **Abrir o andar 11:** se o time vence às vezes (30% ou mais), mas não o bastante para repetir, o bot sobe até vencer esse andar uma vez e para.
+- **O que falta:** quando o time não passa, ele diz até que andar chega e um conjunto de níveis, tiers e itens que bastaria na simulação.
+
 ## 0.30.0
 - **Uma caçada que serve para tudo:** antes de lutar, o plano procura o mapa em que a mesma stamina adianta mais passos de uma vez (task, cópias, XP, item, subir a porcentagem) com um time que ainda vence. O passo da vez continua mandando. Se não houver combinação boa, ele roda sozinho, como antes.
 - Na tela, os passos que vão juntos ficam com a borda verde tracejada e **Junto nesta caçada**.

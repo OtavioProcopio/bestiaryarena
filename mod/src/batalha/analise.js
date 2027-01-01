@@ -1,7 +1,7 @@
 // O que falta para vencer um mapa: imagina criaturas e itens melhores, luta em memória e
 // desfaz cada melhora que não faz diferença. O que sobra é o que você precisa conseguir.
 import { engine } from './motor.js';
-import { noteMap, percentOf, rateTeam, searchTeams } from './times.js';
+import { noteMap, percentOf, rateTeam, searchTeams, setupOf } from './times.js';
 import { dropSpots } from '../historico/chances.js';
 import { cfg } from '../nucleo/config.js';
 import { GENES } from '../nucleo/constantes.js';
@@ -9,6 +9,7 @@ import { shortExp } from '../nucleo/formato.js';
 import { itemName, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 
 const SECONDS = 12;
+const FLOOR_SECONDS = 30; // nos andares altos o time certo é mais raro
 const NEW_GENES = 16; // 80%, o que sai do pergaminho Exceptional
 const PROOF = 30;
 const AWAKEN = 6; // o tier 5 é o das seladas
@@ -49,7 +50,7 @@ const STAGES = [
   { name: 'subindo um tier e melhorando itens', creature: (s) => s[Math.min(2, s.length - 1)], item: (s) => s[Math.min(1, s.length - 1)] },
   { name: 'com tudo no máximo', creature: last, item: last },
   { name: 'com criaturas novas', creature: last, item: last, extra: newCreatures },
-  { name: 'despertando suas criaturas', creature: (s) => awakened(s[0]), item: last }
+  { name: 'despertando suas criaturas', awaken: true, creature: (s) => awakened(s[0]), item: last }
 ];
 
 function describe(x, base) {
@@ -68,17 +69,20 @@ function describe(x, base) {
 }
 
 // Devolve { agora, chance, falta, time }. falta vazio = já dá para vencer; null = nem com tudo no máximo e despertado.
-export async function whatIsMissing(roomId, status, mine) {
-  const goal = cfg.clearChance;
-  const search = (label, deck) => searchTeams(roomId, 'seguranca', (percent) => status(label + ': ' + percent + '%', percent), mine, { seconds: Math.min(SECONDS, cfg.teamSeconds), deck });
-  const { teams: [now] } = await search('Com o que você tem', null);
+// floor e goal: outro andar e outra chance mínima. known: o melhor time de hoje, se já foi procurado.
+export async function whatIsMissing(roomId, status, mine, { floor = 0, goal = cfg.clearChance, known = null } = {}) {
+  const note = (info) => { if (!floor) noteMap(roomId, info); };
+  const starts = known ? [setupOf(known)] : [];
+  const search = (label, deck) => searchTeams(roomId, 'seguranca', (percent) => status(label + ': ' + percent + '%', percent), mine, { seconds: Math.min(floor ? FLOOR_SECONDS : SECONDS, cfg.teamSeconds), deck, floor, starts, quick: !!floor });
+  const now = known ?? (await search('Com o que você tem', null)).teams[0];
   const agora = percentOf(now);
   if (agora >= goal) return { agora, chance: agora, falta: [], time: now };
 
   const p = player();
   const creatures = new Map(p.monsters.filter((m) => Number.isFinite(m.exp) && !((m.tier ?? 0) > 4)).map((m) => [m.id, creatureSteps(m)]));
   const items = new Map(p.equips.map((e) => [e.id, itemSteps(e)]));
-  for (const stage of STAGES) {
+  // Quem procura a selada ainda não tem como despertar: nos andares altos essa saída não ajuda.
+  for (const stage of floor ? STAGES.filter((s) => !s.awaken) : STAGES) {
     const deck = {
       monsters: [...p.monsters.map((m) => (creatures.has(m.id) ? stage.creature(creatures.get(m.id)) : m)), ...(stage.extra?.() ?? [])],
       equips: p.equips.map((e) => stage.item(items.get(e.id)))
@@ -95,15 +99,15 @@ export async function whatIsMissing(roomId, status, mine) {
         const wanted = team[i][part];
         if (step.tier === wanted.tier && step.exp === wanted.exp) break;
         const trial = team.map((x, k) => (k === i ? { ...x, [part]: step } : x));
-        const rated = await rateTeam(roomId, trial, mine, PROOF);
+        const rated = await rateTeam(roomId, trial, mine, PROOF, floor);
         if (percentOf(rated) >= goal) { team = trial; best = rated; break; }
       }
     }
     const falta = team.flatMap((x) => describe(x, { m: creatures.get(x.m.id)?.[0], e: x.e && items.get(x.e.id)[0] }));
     const result = { agora, chance: percentOf(best), falta, time: best };
-    noteMap(roomId, { v: agora, falta, com: result.chance, time: best.criaturas.map((c) => c.nome) });
+    note({ v: agora, falta, com: result.chance, time: best.criaturas.map((c) => c.nome) });
     return result;
   }
-  noteMap(roomId, { v: agora, falta: null });
+  note({ v: agora, falta: null });
   return { agora, chance: agora, falta: null, time: now };
 }

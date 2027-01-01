@@ -34,7 +34,7 @@ export async function farmBest({ spots, done, what, status, mine, max, picker = 
   throw new Halt(closest ? 'O melhor time vence só ' + closest.chance + '% em ' + closest.name + ' e o mínimo é ' + cfg.copyChance + '%. Não vou gastar stamina.' : 'Nenhum mapa aberto dá isto hoje.');
 }
 
-export async function fightUntil({ room, team, done, what, status, mine, max = Infinity, min = cfg.copyChance, floor = 0, picker = null }) {
+export async function fightUntil({ room, team, done, what, status, mine, max = Infinity, min = cfg.copyChance, floor = 0, picker = null, losses = 5 }) {
   if (!team) {
     await ensureRoom(mine);
     status('Procurando um time para ' + roomName(room.id) + '...');
@@ -68,7 +68,7 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
     const fought = tally.fights - before.fights || run.runs;
     battles += Math.max(1, fought);
     failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
-    if (failed >= 5) throw new Halt('Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.');
+    if (failed >= losses) throw new Halt('Foram ' + failed + ' batalhas sem vencer. Parei para não gastar mais stamina.');
   }
   return battles;
 }

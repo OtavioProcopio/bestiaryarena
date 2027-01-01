@@ -20,6 +20,15 @@ test('selada: sobe um andar por vez até onde o time aguenta, repete lá e para 
   await h.page.waitForFunction(() => game.andares.includes(12), null, { timeout: 20000 }); await h.page.evaluate(() => { game.cair = true; }); await h.says('Passo pronto: Selada de Bear', 20000);
   const floors = await h.page.evaluate(() => game.andares); assert.deepEqual([...new Set(floors)], [10, 11, 12]); assert.equal((await h.calls()).length, 0);
 }, { teamSeconds: 1 });
+test('selada: se só dá para vencer o andar 11 de vez em quando, abre ele uma vez e para', { player: { flagsB: FLOORS } }, async (h) => {
+  await useEngine(h); await ready(h, 9, 10); await h.page.evaluate(() => { let n = 0; game.vence = (t, f) => f < 11 || (f === 11 && n++ % 20 < 9); }); await open(h);
+  await h.click('Começar'); await h.says('venci o andar 11 (320%)', 40000); await h.says('Abri o andar 11 (320%) de Sewers', 20000);
+  const floors = await h.page.evaluate(() => game.andares); assert.deepEqual([...new Set(floors)], [10, 11]); assert.equal((await h.calls()).length, 0);
+}, { teamSeconds: 1 });
+test('selada: quando o time não passa do 10, diz até onde chega e o que falta, sem lutar', { player: { flagsB: FLOORS } }, async (h) => {
+  await useEngine(h); await ready(h, 9, 10); await h.page.evaluate(() => { game.ctx.player.monsters[0] = mon('rato', 1, 20, { exp: 30, tier: 0 }); game.vence = (t, f) => f < 11 || t.some((m) => m.gameId === 1 && m.level >= 50); }); await open(h);
+  await h.click('Começar'); await h.says('segura até o andar 10 (300%)', 40000); await h.says('Rat: do nível 30 ao', 5000); assert.equal((await board(h)).starts, 0);
+}, { teamSeconds: 1 });
 test('selada: sem a melhoria Andares, diz o que comprar e não começa', { player: { flagsB: 0 } }, async (h) => {
   await useEngine(h); await ready(h, 0, 15); await open(h); assert.equal(await sub(h), 'Por enquanto não dá: falta comprar a melhoria Andares'); await h.click('Começar'); await h.says('Nada do plano dá para fazer agora'); assert.equal((await board(h)).starts, 0);
 });

@@ -13,6 +13,7 @@ const SEARCH_GOALS = {
   seguranca: (f, a) => 100 * f.alive / a.maxTeam + 10 * (1 - f.ticks / a.maxTicks)
 };
 const SCREEN_SEEDS = 3;
+const CLOSE = 25; // quem fica mais longe que isto na primeira luta nem faz as outras
 const STALE = 0.2; // parte do tempo sem melhorar que já basta para parar
 const RACE_SEEDS = 12; // quem vence todas as primeiras é posto à prova em mais batalhas, para não ser só sorte
 // O que o bot já sabe de cada mapa: { v: % de vitória, t: ticks, em: quando, falta: [linhas da análise] }
@@ -129,7 +130,11 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   const any = (list) => list[Math.floor(Math.random() * list.length)];
   const legal = (t) => t.length > 0 && (!must || t.some((x) => x.m === must)) && t.length <= place.maxTeam && new Set(t.map((x) => x.m)).size === t.length &&
     new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
-  const anyone = () => any(students.length && Math.random() < 0.7 ? students : creatures);
+  const anyone = () => (students.length && Math.random() < 0.7 ? any(students) : likely());
+  // Quem tem mais nível entra mais vezes no sorteio; as outras ainda têm vez.
+  const weights = creatures.map((m) => globalThis.state.utils.expToCurrentLevel(m.exp) ** 3);
+  const weight = weights.reduce((a, b) => a + b, 0);
+  function likely() { let x = Math.random() * weight; return creatures.find((_, i) => (x -= weights[i]) <= 0) ?? creatures[0]; }
   const fresh = () => ({ m: anyone(), e: any(items), tile: any(place.tiles) });
   // Casas perto da atual, para ajustar a posição aos poucos.
   const near = (tile) => {
@@ -178,9 +183,9 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
     tried.add(keyOf(team));
     const first = await score(team, seeds.slice(0, 1));
     const bar = best.find((x) => x.group === group(team))?.points ?? (best.length < KEEP ? -1 : best[best.length - 1].points);
-    if (first.points < bar - 60) return;
+    if (first.points < bar - CLOSE) return;
     let { points, all } = await score(team, seeds.slice(0, SCREEN_SEEDS));
-    if (points <= bar - 60) return;
+    if (points <= bar) return;
     if (all.every((f) => f.won)) ({ points } = await score(team, seeds));
     if (points <= bar) return;
     if (!(points <= best[0]?.points)) improved = Date.now();
@@ -188,9 +193,10 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   }
   // Começa também pelos times que já existem: o que está no mapa, o que você salvou e os que o bot já achou aqui.
   const byId = (list, id) => list.find((x) => String(x.id) === String(id));
+  const given = []; // os recebidos em starts vão sempre à prova final: azar na triagem não pode apagar o melhor de ontem
   for (const setup of [roomNow()?.id === roomId ? boardSetup() : [], ...knownSetups(roomId, floor).map((x) => x.setup), ...starts]) {
     const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
-    if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place.tiles.includes(x.tile))) await consider(team);
+    if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place.tiles.includes(x.tile))) { await consider(team); if (starts.includes(setup) && legal(team)) given.push({ team }); }
   }
 
   const begin = Date.now();
@@ -209,7 +215,7 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
   // Sementes novas: a nota final não pode vir das mesmas batalhas que escolheram o time.
   const finalSeeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
   const checked = [];
-  for (const { team } of best.slice(0, 6)) checked.push({ team, ...(await score(team, finalSeeds)) });
+  for (const { team } of [...best.slice(0, floor ? 12 : 6), ...given.filter((x) => !best.some((y) => keyOf(y.team) === keyOf(x.team)))]) checked.push({ team, ...(await score(team, finalSeeds)) });
   checked.sort((a, b) => b.points - a.points);
   if (!must && !learners && !deck && !floor) try {
     const teams = checked.slice(0, 3).map(({ team }) => team.map((x) => ({ monsterId: x.m.id, equipId: x.e?.id ?? null, tileIndex: x.tile })));
@@ -235,4 +241,5 @@ export function engineAgrees(roomId, team, result) {
   } catch (_) { return null; }
 }
 
+export const setupOf = (team) => team.pecas.map(({ m, e, tile }) => ({ monsterId: m.id, equipId: e?.id ?? null, tileIndex: tile }));
 export const percentOf = (team) => Math.round(team.vitoria * 100);
