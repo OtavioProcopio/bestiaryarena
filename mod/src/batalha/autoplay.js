@@ -1,6 +1,7 @@
 // Aperta o Start e a pausa do próprio jogo e acompanha as batalhas.
 import { cfg } from '../nucleo/config.js';
 import { OWNER, WAIT_MS } from '../nucleo/constantes.js';
+import { tally } from '../historico/batalhas.js';
 import { estado, run } from '../nucleo/estado.js';
 import { findPause, findStart, humanCheckVisible, readState, sessionActive } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
@@ -79,6 +80,12 @@ export async function stopBattle(reason) {
 
 function countRuns(s) {
   if (s.mode === 'autoplay' && s.runs > run.runs) { estado.battles += s.runs - run.runs; run.runs = s.runs; }
+}
+
+// Quantas batalhas saíram desde before (cópia de tally). Depois do pedido de pausa ainda termina uma, que o contador da rodada não vê.
+export function foughtSince(before) {
+  const s = readState();
+  return Math.max(tally.fights - before.fights, run.runs, run.mode !== 'manual' && s?.mode === 'autoplay' ? s.runs || 0 : 0);
 }
 
 export function watchBattle(s) {

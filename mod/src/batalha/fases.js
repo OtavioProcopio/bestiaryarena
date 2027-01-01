@@ -6,9 +6,10 @@ import { TEST_TIMEOUT_MS } from './sandbox.js';
 import { percentOf, readyTeam, searchTeams, settled } from './times.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
-import { gotoRoom, openRooms, player, roomName } from '../nucleo/jogo.js';
+import { gotoRoom, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch, sleep, waitFor } from '../nucleo/tarefas.js';
+import { huntRooms } from '../nucleo/proibicoes.js';
 
 export const tooHard = new Set(); // fases sem time bom o bastante nesta sessão: ficam para o fim da fila
 // Diz se a conta cresceu desde a última vez: cada nível vale 1 e cada tier 100. Aí vale tentar de novo o que não dava.
@@ -22,7 +23,7 @@ export function growthWatch() {
     return grew;
   };
 }
-export const pendingRooms = () => openRooms().filter((room) => !player().rooms?.[room.id]).sort((a, b) => Number(tooHard.has(a.id)) - Number(tooHard.has(b.id)));
+export const pendingRooms = () => huntRooms().filter((room) => !player().rooms?.[room.id]).sort((a, b) => Number(tooHard.has(a.id)) - Number(tooHard.has(b.id)));
 
 // Uma batalha de verdade no modo manual. Devolve true se venceu.
 async function fightOnce(roomId, team, mine) {

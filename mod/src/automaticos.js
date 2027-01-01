@@ -12,6 +12,7 @@ import { AUTO_NAMES, SCROLL_NAMES } from './nucleo/constantes.js';
 import { auto, autoStart, count, estado, run } from './nucleo/estado.js';
 import { bestiary, daycareKnown, player, readState, sessionActive, stock } from './nucleo/jogo.js';
 import { ACTIONS, can } from './nucleo/regras.js';
+import { banned } from './nucleo/proibicoes.js';
 import { log } from './nucleo/registro.js';
 import { herdFree, runQuick } from './nucleo/tarefas.js';
 import { claimAll, readyRewards } from './roteiro/recompensas.js';
@@ -32,7 +33,7 @@ export function setAuto(key, on, reason) {
     if (key === 'open') autoStart.open = count.scrolls;
   }
   auto[key] = on;
-  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas você não deixou o bot ' + ACTIONS[key] + ', em Configurações, O bot pode.';
+  if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas você não deixou o bot ' + ACTIONS[key] + ', na aba Regras.';
   log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn');
   notify('mudou');
 }
@@ -62,7 +63,7 @@ export function runAutos(s) {
     if (next) return autoTask('evolve', (mine) => evolveOne(next, mine));
   }
   if (auto.open && can('open')) {
-    const tier = [5, 4, 3, 2, 1].find((t) => t >= cfg.openTier && stock('summonScroll' + t));
+    const tier = [5, 4, 3, 2, 1].find((t) => !banned('open', 'tipo' + t) && stock('summonScroll' + t));
     if (tier && count.scrolls - autoStart.open >= cfg.openMax) return setAuto('open', false, 'Limite de pergaminhos atingido.');
     // Com o bestiário quase cheio, só espera abrir vaga: com batalha rodando, o jogo recusa antes da última (visto com 119 de 120).
     const room = bestiary();

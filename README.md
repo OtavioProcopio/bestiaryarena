@@ -1,8 +1,8 @@
 # BestiaryBot NG
 
-Bot para o [Bestiary Arena](https://bestiaryarena.com/) inspirado no antigo TibiaBot NG. Ele evolui a conta seguindo um plano que você pode mudar. Ele roda dentro da página do jogo, no computador ou no celular Android, usando a sua conta já aberta. Nunca pede senha.
+Bot para o [Bestiary Arena](https://bestiaryarena.com/) inspirado no antigo TibiaBot NG. Você escolhe onde caçar e ele monta o time, luta, upa e cuida do inventário dentro das suas regras. Ele roda dentro da página do jogo, no computador ou no celular Android, usando a sua conta já aberta. Nunca pede senha.
 
-![Tela inicial do BestiaryBot NG](docs/tutorial/plano.jpg)
+![Tela inicial do BestiaryBot NG](docs/tutorial/cacar.jpg)
 
 - **[Instalar](#instalar)** no computador e no Android
 - **[Tutorial com prints](docs/tutorial.md)**: cada tela, passo a passo
@@ -12,22 +12,28 @@ Bot para o [Bestiary Arena](https://bestiaryarena.com/) inspirado no antigo Tibi
 
 ## O que faz
 
-O bot segue um **plano**: uma lista de passos que ele monta para a sua conta e que você muda como quiser. Arraste para trocar a ordem, tire, inclua, troque a criatura, o mapa ou onde parar.
+- **Caçar:** escolha o mapa, a porcentagem, o tipo de time e quantas batalhas. Ou deixe a porcentagem que mais rende.
+- **Criaturas:** as que ainda evoluem, shiny primeiro, com o que falta para cada uma.
+- **Fila:** várias coisas em ordem. Só tem o que você põe.
+- **Regras:** caixinhas do que o bot nunca faz, como vender amarela, mesmo com o bestiário cheio.
+
+O que dá para pôr na fila:
 
 | Passo | O que o bot faz |
 | --- | --- |
 | **Masterizar** | Caça as cópias, upa e sobe o tier, em ciclo, até o tier 4 no nível 50 |
 | **Upar** | Só XP, com várias criaturas no mesmo time, até o nível que você pedir |
+| **Caçar num mapa** | O mapa, a porcentagem e quantas batalhas |
 | **Caçar** | Uma espécie sua ou que falta, uma selada ou um item, na quantidade que você disser |
 | **Task de caça** | Faz, entrega e pega a próxima |
 | **Mapas** | Zera os que faltam ou sobe a porcentagem dos já vencidos |
 | **Farmar** | Gold, poeira, poções de stamina ou o mapa boosted |
 
-A aba **Criaturas** mostra a sua coleção e manda para o plano quem você escolher. O resto fica no menu **⋯**.
+O resto fica no menu **⋯**.
 
-Ao começar, o plano liga os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. O que ele pode fazer sozinho você decide em **Configurações > O bot pode**.
+Ao começar, o bot liga os automáticos de que precisa (poção, venda, subir tier, juntar pergaminhos, creche) e, no fim, devolve tudo ao que estava. O que ele pode e o que nunca pode fazer você decide na aba **Regras**.
 
-**STOP** interrompe o plano e pausa o autoplay. Ficam ligados só os automáticos que você já tinha ligado; outro STOP desliga tudo. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
+**STOP** interrompe a caçada e pausa o autoplay. Ficam ligados só os automáticos que você já tinha ligado; outro STOP desliga tudo. Um pedido que já saiu e uma batalha já iniciada terminam sozinhos.
 
 ## Instalar
 
@@ -56,14 +62,15 @@ Com o jogo aberto no computador, aperte F12, abra a aba **Console** e cole o con
 ## Primeiro uso
 
 1. Trave no jogo as criaturas que você não quer perder.
-2. Olhe o plano que ele montou, mude o que quiser e clique em **Começar**.
-3. **STOP** para tudo quando você quiser.
+2. Olhe a aba **Regras** e marque o que ele nunca pode fazer.
+3. Na aba **Caçar**, escolha o mapa e clique no botão verde.
+4. **STOP** para tudo quando você quiser.
 
 ## Limites
 
 - O jogo só tem **autoplay** para quem é Premium. Quase todos os passos usam o autoplay; vencer as fases que faltam luta uma batalha por vez.
 - Use o bot em **um aparelho por vez**. Configurações, histórico e times guardados são de cada aparelho.
-- Raids, King of the Hill automático e mapas de vários andares ficam de fora do plano.
+- Raids, King of the Hill automático e mapas de vários andares ficam de fora.
 - O bot não gasta Beast Coins, não desperta criaturas e não responde à verificação humana.
 - Uma atualização do jogo pode quebrar alguma função. Nesse caso ele para e mostra o erro.
 - Não ligue a mesma função em dois mods, como a venda aqui e no Autoseller.
@@ -74,7 +81,7 @@ Com o jogo aberto no computador, aperte F12, abra a aba **Console** e cole o con
 | --- | --- |
 | Funcionou no jogo, em 30/12/2026 | Upar em grupo, treinar uma criatura, subir tier, dados nas cópias, zerar fases, poções, venda, creche e pergaminhos |
 | Começou no jogo, sem ver até o fim | Farmar poções: caçou a task, mas ainda não vi a entrega |
-| Só em página e servidor falsos | O plano (a tela, a ordem, a troca de passo), a aba Criaturas, subir a porcentagem, caçar com quem cai no mapa, mapa escolhido, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
+| Só em página e servidor falsos | As telas Caçar, Criaturas, Fila e Regras, a escolha da porcentagem que mais rende, a venda nova por cor, subir a porcentagem, caçar com quem cai no mapa, mapa escolhido, item, gold, poeira e boosted, caça a shiny, compra de stamina máxima, uso em celular de verdade e em dois aparelhos |
 
 ## Proteções
 

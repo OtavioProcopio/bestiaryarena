@@ -3,6 +3,8 @@ import { Halt } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember, setupsOf, world } from '../batalha/memoria.js';
+import { reached } from '../batalha/andares.js';
+import { floorFor, lower } from '../batalha/melhor-andar.js';
 import { FINAL_SEEDS, percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
 import { roomStats, seenIn, tally } from '../historico/batalhas.js';
 import { ensureRoom } from '../inventario/espaco.js';
@@ -10,12 +12,13 @@ import { takeOut } from '../inventario/vaga-creche.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { big, shortExp } from '../nucleo/formato.js';
-import { contextOf, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { contextOf, gotoRoom, inDaycareNow, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { battleCap } from '../nucleo/tarefas.js';
 import { invest, masteryList, missingText, planOf } from './maestria.js';
 import { sequence } from './ranking.js';
 import { xpOf } from './xp.js';
+import { huntRooms, mayHunt } from '../nucleo/proibicoes.js';
 
 // Cada criatura do time ganha a XP cheia da batalha, e quem já está no nível máximo do tier não ganha nada.
 // Então rende mais o time que ainda vence levando o máximo de criaturas que precisam de XP.
@@ -77,7 +80,7 @@ export async function fillGaps(room, team, needy, mine, first = null, floor = 0)
 // O último treino, se o time ainda vence. fresh: a conta ainda vale, então nem precisa refazer.
 async function lastGroup(mine, pick) {
   const old = await recall(keyOf(pick), cfg.masterChance, mine);
-  if (!old) return null;
+  if (!old || !(pick.room || mayHunt(old.room.id))) return null;
   const needy = needyOf(pick);
   const team = await fillGaps(old.room, old.team, needy, mine, pick.only);
   const { since = 0, boosted } = old.info;
@@ -112,7 +115,7 @@ async function searchGroup(list, status, mine, before, only, last) {
   const ids = new Set(list.map((x) => x.m.id));
   const ready = new Set(list.filter((x) => x.need && !x.missing).map((x) => x.m.id));
   const stats = roomStats();
-  const rooms = openRooms().filter((r) => !only || r.id === only.id).map((room) => {
+  const rooms = (only ? [only] : huntRooms()).map((room) => {
     const seen = seenIn(room.id, stats);
     const xp = xpOf(room.id);
     return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
@@ -199,25 +202,29 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
         await ensureStamina(spot.room.staminaCost, mine, true);
         const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
         if (gone) { log('Uma criatura do time saiu do deck. Vou procurar outro time.', 'warn'); break; }
-        gotoRoom(spot.room.id);
-        placeTeam(spot.team, 'autoplay');
+        const at = await floorFor(spot.room, spot.team, mine, { min: cfg.masterChance });
+        if (percentOf(at.team) < cfg.copyChance) throw new Halt('Em ' + (100 + 20 * at.goal) + '% de ' + roomName(spot.room.id) + ' o time vence só ' + percentOf(at.team) + '%. Não gastei stamina.');
+        const where = roomName(spot.room.id) + (at.floor ? ' em ' + (100 + 20 * at.floor) + '%' : '');
+        gotoRoom(spot.room.id, at.floor);
+        placeTeam(at.team, 'autoplay', at.floor);
         const names = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + ' ' + c.nivel).join(', ');
-        log((spot.known ? 'Time guardado, sem recalcular. ' : '') + 'Treino em grupo em ' + roomName(spot.room.id) + ' (vence ' + percentOf(spot.team) + '%): ' + spot.count + ' ganhando ~' + big(spot.xp) + ' de XP cada: ' + names + '.', 'good');
-        status('Treinando ' + spot.count + ' em ' + roomName(spot.room.id) + '. STOP pausa.');
-        estado.doing = 'treino em grupo em ' + roomName(spot.room.id);
-        await readyToFight(spot.room.id, spot.team, mine);
+        log((spot.known ? 'Time guardado, sem recalcular. ' : '') + 'Treino em grupo em ' + where + ' (vence ' + percentOf(at.team) + '%): ' + spot.count + ' ganhando ~' + big(spot.xp) + ' de XP cada: ' + names + '.', 'good');
+        status('Treinando ' + spot.count + ' em ' + where + '. STOP pausa.');
+        estado.doing = 'treino em grupo: ' + where;
+        await readyToFight(spot.room.id, at.team, mine, at.floor);
         const before = { ...tally };
         const exp = levels();
         // Para quando alguma chega ao nível máximo, para outra entrar no lugar, ou se o mapa novo render bem menos que o previsto.
-        const worse = () => { const s = seenIn(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
+        const worse = () => { const s = at.floor ? null : seenIn(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
         if (!spot.fresh && !later?.busy) { later = refine(spot, mine, training, pick); spot.fresh = true; }
-        await startBattle(() => missing() < spot.ids.length || worse() || enough() || !!later?.next, battleCap() - battles);
+        await startBattle(() => missing() < spot.ids.length || (at.floor < at.goal && reached(spot.room.id) >= at.floor) || worse() || enough() || !!later?.next, battleCap() - battles);
         if (run.phase === 'idle') throw new Halt('O treino não começou.');
         await sessionEnd(spot.room.staminaCost, mine);
         const fought = tally.fights - before.fights || run.runs;
         battles += Math.max(1, fought);
         failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
         for (const m of player().monsters) if (exp.has(m.id)) total += Math.max(0, m.exp - exp.get(m.id));
+        if (at.floor && estado.floorPick === null && failed >= 3) { lower(spot.room.id, at.floor); log('Perdi ' + failed + ' seguidas em ' + where + '. Desço um andar.', 'warn'); failed = 0; }
         if (failed >= 5) throw new Halt('Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.');
         if (worse()) { log(roomName(spot.room.id) + ' rende menos XP do que o previsto. Vou recalcular.', 'warn'); again = true; break; }
         if (later?.next) break;

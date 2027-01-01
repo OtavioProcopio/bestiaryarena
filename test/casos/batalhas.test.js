@@ -4,16 +4,16 @@ const { useEngine, board, plano } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 test('batalha manual: uma só', {}, async (h) => {
-  await h.fight(); await h.says('vitória'); await h.page.waitForTimeout(1500); assert.deepEqual(await h.game(), { starts: 1, pauses: 0, battles: 1, session: 'initial' });
+  await useEngine(h); await h.fight(); await h.says('vitória'); await h.page.waitForTimeout(1500); assert.deepEqual(await h.game(), { starts: 1, pauses: 0, battles: 1, session: 'initial' });
 });
 test('autoplay respeita o limite de batalhas', { board: { mode: 'autoplay' } }, async (h) => {
-  await h.fight(); await h.says('Limite de 2', 12000); await h.page.waitForTimeout(2500); assert.deepEqual(await h.game(), { starts: 1, pauses: 1, battles: 2, session: 'stopped' });
+  await useEngine(h); await h.fight(); await h.says('Limite de 2', 12000); await h.page.waitForTimeout(2500); assert.deepEqual(await h.game(), { starts: 1, pauses: 1, battles: 2, session: 'stopped' });
 }, { battleMax: 2 });
 test('STOP pausa o autoplay', { board: { mode: 'autoplay' } }, async (h) => {
-  await h.fight(); await h.says('Autoplay iniciado'); await h.click('STOP'); await h.says('Autoplay pausado'); assert.equal((await h.game()).session, 'stopped');
+  await useEngine(h); await h.fight(); await h.says('Autoplay iniciado'); await h.click('STOP'); await h.says('Autoplay pausado'); assert.equal((await h.game()).session, 'stopped');
 });
 test('sair remove a janela e pausa o autoplay do bot', { board: { mode: 'autoplay' } }, async (h) => {
-  await h.fight(); await h.says('Autoplay iniciado'); await h.menu('Sair');
+  await useEngine(h); await h.fight(); await h.says('Autoplay iniciado'); await h.menu('Sair');
   assert.equal(await h.page.locator('#bestiarybot-ng').count(), 0); assert.equal((await h.game()).session, 'stopped');
 });
 test('boosted: não gasta stamina se nenhum time vence', {}, async (h) => {
@@ -47,20 +47,21 @@ test('proteção: para sem gastar stamina se o time mudar antes da batalha', {},
   await useEngine(h); await h.page.evaluate(() => { const send = state.board.send; state.board.send = (e) => { send(e); if (e.type === 'autoSetupBoard') { go.disabled = true; setTimeout(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'ruim' }]; go.disabled = false; }, 600); } }; });
   await plano(h, [{ do: 'zerar' }]); await h.says('mudou antes da batalha', 15000); const b = await board(h); assert.deepEqual([b.starts, b.stamina], [0, 100]);
 }, { teamSeconds: 1 });
-test('iniciar: melhor time em autoplay, com as escolhas guardadas', { stamina: 100 }, async (h) => {
-  await useEngine(h); await h.menu('Iniciar batalha'); await h.page.getByText('dá para 33 agora').waitFor();
-  assert.deepEqual(await h.page.locator('.cards input:checked').evaluateAll((l) => l.map((x) => x.value)), ['1', '1']);
-  await h.page.locator('input[name=startMax]').fill('2'); await h.click('Começar'); await h.says('Autoplay iniciado'); await h.says('Limite de 2', 15000);
-  const b = await board(h); assert.equal(b.mode, 'autoplay'); assert(b.allies.some((a) => a.tileIndex === 3)); assert.equal((await h.game()).starts, 1);
-  assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).battleMax), 2);
+test('caçar: escolhe o mapa e a porcentagem sem abrir nada no jogo, e luta só ali', { player: { flagsB: 1 << 5 } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: { floor: 0 }, boo: { floor: 3 } }; game.ctx.daily = { boostedMap: { roomId: 'nenhum' } }; });
+  await h.tab('Caçar'); await h.page.locator('.mapbtn').click(); await h.page.locator('.rooms .cell', { hasText: 'Boosted' }).click();
+  assert.deepEqual(await h.page.locator('[aria-label=Dificuldade] .chip').evaluateAll((l) => l.map((x) => x.dataset.key)), ['-1', '0', '1', '2', '3', '4']);
+  await h.page.locator('[aria-label=Dificuldade] .chip[data-key="2"]').click(); assert.equal(await h.page.locator('.now .go').innerText(), 'Caçar em Boosted 140%'); await h.hunt('rapido', 2);
+  await h.says('Autoplay iniciado', 20000); const b = await board(h); assert.deepEqual([b.room, b.mode, await h.page.evaluate(() => game.ctx.board.floor)], ['boo', 'autoplay', 2]); await h.says('Caçada terminada: 2 batalha(s)', 20000); assert.equal((await h.game()).battles, 2);
 }, { teamSeconds: 1 });
-test('iniciar: time que perde não gasta stamina', {}, async (h) => {
-  await useEngine(h, true); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.says('o mínimo é 60%'); assert.equal((await board(h)).starts, 0); assert.equal((await board(h)).allies[0].databaseId, 'mapa');
+test('caçar: sem escolher a porcentagem vai à mais alta que o time vence, não à de 100%', { player: { flagsB: 1 << 5 } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: { floor: 5 } }; game.ctx.daily = { boostedMap: { roomId: 'nenhum' } }; game.vence = (t, f) => f <= 4; }); await h.hunt('rapido', 1);
+  await h.says('o que mais rende é 180%', 20000); await h.says('Autoplay iniciado', 20000); assert.equal(await h.page.evaluate(() => game.ctx.board.floor), 4); await h.click('STOP');
 }, { teamSeconds: 1 });
-test('iniciar: trocar de mapa durante a procura cancela', {}, async (h) => {
-  await useEngine(h); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.page.getByText('Procurando o melhor time').waitFor(); await h.page.evaluate(() => { game.ctx.board.selectedMap.selectedRoom.id = 'boo'; });
-  await h.says('Você trocou de mapa'); assert.equal((await board(h)).starts, 0);
-}, { teamSeconds: 2 });
+test('caçar: ver a chance antes não gasta stamina, e time que perde não luta', {}, async (h) => {
+  await useEngine(h, true); await h.tab('Caçar'); await h.click('Ver a chance antes'); await h.page.locator('.tested.bad').waitFor({ timeout: 20000 }); assert.equal((await board(h)).starts, 0);
+  await h.hunt('rapido', 5); await h.page.locator('.now .say', { hasText: 'Parei' }).waitFor({ timeout: 20000 }); const b = await board(h); assert.deepEqual([b.starts, b.stamina, b.allies[0].databaseId], [0, 100, 'mapa']);
+}, { teamSeconds: 1 });
 test('formação: a que você salvou no jogo e vence entra direto, sem procurar', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { game.ctx.player.boardConfigs = { 'r-0': [{ monsterId: 'boa', equipId: null, tileIndex: 5 }] }; });
   await plano(h, [{ do: 'zerar' }]); await h.says('tentativa 1', 5000);
@@ -70,9 +71,9 @@ test('formação: o time que venceu de verdade é lembrado e volta; quando para 
   await useEngine(h); const reset = () => h.page.evaluate(() => { const c = game.ctx; c.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; c.board.gameStarted = false; c.board.openRewards = false; c.board.serverResults = undefined; c.gameTimer = { state: 'initial' }; c.board.boardConfig = []; });
   await h.page.evaluate(() => { const b = game.ctx.board; b.boardConfig = [{ type: 'player', databaseId: 'boa', equipId: null, tileIndex: 7 }]; b.serverResults = { seed: 9, rewardScreen: { victory: true, roomId: 'r', floor: 0, gameTicks: 90, expReward: 1, loot: {} } }; b.openRewards = true; });
   await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('bestiarybot-ng-vitorias') || '{}').r?.[0]?.s[0].monsterId === 'boa');
-  await reset(); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.says('formação que já venceu aqui', 5000);
+  await reset(); await h.hunt('rapido', 9); await h.says('Autoplay iniciado', 9000);
   assert.deepEqual((await board(h)).allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 7]]);
   await h.click('STOP'); await h.page.waitForTimeout(2500); await reset(); await h.page.evaluate(() => { game.vence = (t) => t.length > 1; });
-  await h.load(); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.says('Melhor time em Sewers', 9000); assert.equal((await board(h)).allies.length, 2);
+  await h.load(); await h.hunt('rapido', 9); await h.page.waitForFunction(() => game.starts >= 2, null, { timeout: 15000 }); assert.equal((await board(h)).allies.length, 2);
 }, { teamSeconds: 2 });
 };

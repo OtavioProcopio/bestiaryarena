@@ -35,7 +35,7 @@ function fakeGame(opts) {
       if (e.type === 'selectRoomById') { ctx[k].selectedMap.selectedRoom.id = e.roomId; ctx[k].floor = 0; } if (e.type === 'setFloor') ctx[k].floor = e.floor; }
   });
   if (!opts.noState) window.state = { GAME_VERSION: 7, board: part('board'), player: part('player'), gameTimer: part('gameTimer'), daily: part('daily'),
-    utils: { ROOMS: [{ id: 'r', type: 'single', maxTeamSize: 4, staminaCost: 3, file: { data: { hitboxes: [true, false] } } }, { id: 'boo', type: 'multi' }],
+    utils: { ROOMS: [{ id: 'r', type: 'single', isUnlocked: () => true, maxTeamSize: 4, staminaCost: 3, file: { data: { hitboxes: [true, false] } } }, { id: 'boo', type: 'multi' }],
     getEquipment: () => ({ metadata: { name: 'Boots' } }), getBoardMonstersFromRoomId: (id) => { if (id === 'boo') throw new Error('x'); return [{ tileIndex: 85, villain: true, gameId: 1, level: 10, tier: 0, equip: null }]; },
     ROOM_NAME: { r: 'Sewers', boo: 'Boosted' }, getMonster: (id) => ({ metadata: { name: { 1: 'Rat', 2: 'Bear' }[id], baseStats: { hp: 10 } } }), Flags: class { static getNextPlayerFlags(f, on, k) { (window.compradas ||= []).push(k); return f; } isSet(k) { if ((window.compradas || []).includes(k)) return true; if (opts.sem?.includes(k)) return false; return k === 'sandbox' ? !opts.noSandbox : !opts.noGenie; } } } };
   const draw = () => { st.textContent = g.stamina; pause.style.display = ctx.board.autoplay.state === 'running' ? '' : 'none'; };

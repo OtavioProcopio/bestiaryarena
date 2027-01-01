@@ -1,5 +1,15 @@
 # Versões
 
+## 0.32.0
+- **Caçar direto num mapa** (aba nova, a primeira): escolha o mapa, a porcentagem, o tipo de time e quantas batalhas. **Ver a chance antes** testa sem gastar stamina.
+- **A porcentagem que mais rende:** caçando, upando ou masterizando, o bot compara os andares em que o time vence e luta no melhor, em vez de ficar sempre em 100%. Não passa de 300% sozinho, porque dali para cima a criatura comum quase não cai. Dá para fixar outra.
+- **Aba Regras:** para cada função, caixinhas do que o bot **nunca** faz. Vale mesmo com o bestiário cheio. De fábrica ele nunca vende roxa, amarela, criatura que nenhum mapa aberto dá, cópia útil nem a que passou do nível 10.
+- **Correção na venda:** roxas e azuis de espécie no tier 4 saíam antes das cinzas das outras. Agora sai sempre a pior cor primeiro. **Espremer amarelas** volta desligado; se quiser, ligue em Regras.
+- **A fila é só sua:** começa vazia e o bot não põe nada sozinho. **Sugerir um passo** põe um por vez, com Desfazer. Os passos que você tinha criado ou mudado ficam.
+- **Criaturas:** uma lista só, com as shiny primeiro e o que falta para cada uma. Dali dá para upar, caçar cópias ou pôr na fila.
+- **Tela:** letra maior, que acompanha o tamanho do monitor, com **Letra maior** e **Letra menor** no menu. No celular o painel ocupa metade da tela e recolhe sozinho quando começa a caçar.
+- A janela Iniciar batalha saiu: é a aba Caçar.
+
 ## 0.31.0
 - **Times melhores no mesmo tempo:** a procura sorteia mais quem tem nível alto e larga cedo quem vai mal. Vale para todos os mapas e ajuda mais nos andares altos.
 - **Selada:** o andar 11 ganhou mais tempo de procura, e o melhor time achado fica guardado. Na próxima vez, a conta continua dele em vez de começar do zero.

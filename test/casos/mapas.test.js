@@ -23,8 +23,8 @@ test('mapas: propõe despertar só quando nada mais resolve, e só a criatura qu
   await maps(h); await h.click('O que falta'); await h.says('Despertar Rat', 60000);
   const r = (await saved(h)).r; assert.equal(r.falta.length, 1); assert.equal((await h.calls()).length, 0); assert.equal(await h.page.evaluate(() => game.ctx.player.monsters[0].tier), 4);
 }, { teamSeconds: 2 });
-test('iniciar: mapa já calculado usa o time guardado sem procurar', {}, async (h) => {
+test('caçar: mapa já calculado usa o time guardado sem procurar', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => localStorage.setItem('bestiarybot-ng-times', JSON.stringify({ r: [[{ monsterId: 'boa', equipId: null, tileIndex: 5 }]] })));
-  await h.menu('Iniciar batalha'); await h.click('Começar'); await h.says('Autoplay iniciado', 6000); const b = await board(h); assert.deepEqual(b.allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 5]]);
+  await h.hunt('rapido', 9); await h.says('Autoplay iniciado', 6000); const b = await board(h); assert.deepEqual(b.allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 5]]);
 }, { teamSeconds: 60 });
 };

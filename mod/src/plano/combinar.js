@@ -18,6 +18,7 @@ import { copiesToTop, planOf } from '../treino/maestria.js';
 import { xpOf } from '../treino/xp.js';
 import { savePlan } from './plano.js';
 import { growing } from './tipos.js';
+import { huntRooms } from '../nucleo/proibicoes.js';
 
 const JOINS = ['task', 'masterizar', 'upar', 'cacar', 'item']; // passos que podem puxar uma caçada combinada
 const ROOMS_TRIED = 8;
@@ -89,7 +90,7 @@ export async function combine(main, others, status, mine) {
   if (!first.length || (main.dice && !planOf(main.who[0])?.expLeft)) return null;
   const only = main.room ? roomFor(main.room) : null;
   const fits = (step, room) => step === main || !step.room || roomFor(step.room)?.id === room.id;
-  const rooms = openRooms().filter((r) => (only ? r.id === only.id : true) && !banned.has(r.id));
+  const rooms = (only ? [only] : huntRooms()).filter((r) => !banned.has(r.id));
   const ids = new Set(wants.flatMap((x) => x.ids ?? []));
   const mine1 = first.find((x) => x.ids);
   const must = main.do === 'masterizar' && mine1 ? planOf(main.who[0]).m : null;
@@ -163,7 +164,7 @@ export async function runCombined(x, status, mine, enough) {
   if (hunted) estado.hunting = hunted;
   for (const c of team.criaturas) estado.chosen.add(c.id);
   try {
-    await fightUntil({ room, team, floor, done, what: 'caçada combinada', status: (say) => status(say.startsWith('Lutando') ? 'Em ' + roomName(room.id) + (floor ? ', ' + floorName(floor) : '') + ', de uma vez: ' + text + '.' : say), mine, min: Math.min(cfg.copyChance, cfg.masterChance) });
+    await fightUntil({ room, team, floor: floor || null, swap: !x.learning, done, what: 'caçada combinada', status: (say) => status(say.startsWith('Lutando') ? 'Em ' + roomName(room.id) + ', de uma vez: ' + text + '.' : say), mine, min: Math.min(cfg.copyChance, cfg.masterChance) });
   } catch (error) { banned.add(room.id); last = null; throw error; } finally {
     count();
     Object.assign(estado, { combo: null, farming: null, hunting: null });

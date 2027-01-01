@@ -35,7 +35,7 @@ export function openTips() {
     if (!steps.length) box.append(make('div', 'off', 'Tudo em dia.'));
     const end = make('div', 'end');
     end.append(button('btn', auto.quest ? 'yes' : 'quest', auto.quest ? 'Quests automáticas ligadas' : 'Ligar quests automáticas', () => { setAuto('quest', !auto.quest); openTips(); }), button('btn', 'goldpile', 'Loja', openShop), button('btn', 'refresh', 'Atualizar', openTips));
-    body.append(make('p', '', 'O que vale fazer na conta e o plano não faz sozinho: gastos que só você confirma e coisas do próprio jogo.'), box, end);
+    body.append(make('p', '', 'O que vale fazer na conta e a fila não faz sozinha: gastos que só você confirma e coisas do próprio jogo.'), box, end);
   });
 }
 

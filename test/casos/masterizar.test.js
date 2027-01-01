@@ -22,10 +22,10 @@ test('upar: várias no mesmo passo vão juntas no time', {}, async (h) => {
   const b = await board(h); assert.deepEqual(b.allies.map((a) => a.databaseId).sort(), ['nova1', 'nova2']); assert.equal((await h.calls()).length, 0); await h.click('STOP');
 }, { teamSeconds: 2 });
 test('evolução: sobe o tier sozinha com o autoplay rodando, e a venda não leva as cópias', { board: { mode: 'autoplay' } }, async (h) => {
-  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; }); await h.fight(); await h.says('Autoplay iniciado'); await h.auto('evolve'); await h.auto('sell'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
+  await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; }); await h.fight(); await h.says('Autoplay iniciado'); await h.page.waitForTimeout(2500); assert.equal((await h.calls()).length, 0);
   await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('am2', 1, 16.6, { exp: 5 })] }; }); await h.says('subiu para o tier 4', 9000);
   assert.deepEqual(await h.calls(), [['inventory.upgradeMonsterTier', { upgradingMonsterId: 'slime', sacrificingMonsterIds: ['am1', 'am2'] }]]); assert.equal((await h.game()).session, 'running');
-}, { battleMax: 50, sellBelow: 85, protectGenes: 90 });
+}, { battleMax: 50, sellBelow: 85, protectGenes: 90, allowFuse: 0, allowPotion: 0, allowCare: 0 });
 test('evolução: a automática nunca usa dados, nem com dados sobrando', { player: { inventory: { stamina1: 0, diceManipulator1: 900 } } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 45, tier: 3 }), mon('a', 1, 16.2, { exp: 5, tier: 0 }), mon('b', 1, 8, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.auto('evolve'); await h.page.waitForTimeout(6500); assert.deepEqual(await h.calls(), []);
@@ -86,9 +86,9 @@ test('grupo: quem chega ao máximo dá a vaga para a próxima, sem procurar de n
   await h.page.evaluate((id) => { game.ctx.player.monsters.find((m) => m.id === id).exp = 30; }, grown);
   await h.says('Time guardado, sem recalcular.', 20000); await h.page.waitForFunction((id) => game.ctx.board.boardConfig.some((b) => b.databaseId === id), other); await h.click('STOP');
 }, { teamSeconds: 2 });
-test('iniciar: o critério de mais XP leva quem ainda ganha', {}, async (h) => {
+test('caçar: o time de mais XP leva quem ainda ganha', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('pronta', 1, 17, { exp: 50, tier: 4 }), mon('nova', 2, 12, { exp: 9, tier: 0 }), mon('cheia', 3, 17, { exp: 50, tier: 4 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = []; });
-  await h.menu('Iniciar batalha'); await h.page.locator('select[name=startGoal]').selectOption('xp'); await h.click('Começar'); await h.says('Autoplay iniciado', 20000);
+  await h.hunt('xp', 9); await h.says('Autoplay iniciado', 20000);
   assert((await board(h)).allies.some((a) => a.databaseId === 'nova')); await h.click('STOP');
 }, { teamSeconds: 2 });
 test('creche: não leva quem está no último treino guardado, e o item que sumiu não descarta o time', {}, async (h) => {
@@ -119,7 +119,7 @@ test('mapa escolhido: testa sem lutar e depois treina ali, com a criatura fixa e
 }, { teamSeconds: 2 });
 test('mapa escolhido: se não vence, diz a chance e não gasta stamina', {}, async (h) => {
   await useEngine(h, true); await herd(h, []); await plano(h, [master('urso', { room: 'r' })]);
-  await h.says('O melhor time vence só 0%', 20000); assert.equal((await board(h)).starts, 0); await h.page.locator('.now .say', { hasText: 'Parei: Nada do plano dá para fazer agora' }).waitFor();
+  await h.says('O melhor time vence só 0%', 20000); assert.equal((await board(h)).starts, 0); await h.page.locator('.now .say', { hasText: 'Parei: Nada da fila dá para fazer agora' }).waitFor();
 }, { teamSeconds: 1 });
 test('mapa escolhido: o boosted de hoje vale para o passo de upar', {}, async (h) => {
   await useEngine(h); await idle(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 29, tier: 0 })]; p.rooms = { r: {} }; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = [];
@@ -130,6 +130,6 @@ test('upar: tira da creche, para no nível pedido, não gasta nada e sai do plan
   await useEngine(h); await idle(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 22, tier: 0 })]; p.daycareSlots = [{ id: 'v1', monsterId: 'urso' }]; p.boardConfigs = {}; game.ctx.board.boardConfig = []; });
   await plano(h, [up('urso', { until: 25 })]); await h.says('Autoplay iniciado', 20000);
   assert((await board(h)).allies.some((a) => a.databaseId === 'urso')); assert.deepEqual(await h.calls(), [['inventory.removeFromDaycare', { slotId: 'v1' }]]);
-  await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 25; }); await h.says('Passo pronto: Upar Bear', 20000); await h.says('Plano terminado'); assert.equal((await h.calls()).length, 1); assert.equal((await steps(h)).length, 0);
+  await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 25; }); await h.says('Passo pronto: Upar Bear', 20000); await h.says('Fila terminada'); assert.equal((await h.calls()).length, 1); assert.equal((await steps(h)).length, 0);
 }, { teamSeconds: 2, allowCare: 1 });
 };

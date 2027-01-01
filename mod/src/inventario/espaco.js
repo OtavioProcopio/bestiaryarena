@@ -4,69 +4,59 @@ import { evolveNext, evolveOne } from './evolucao.js';
 import { sellCreatures, sellable } from './venda.js';
 import { act } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
-import { RARITY_FROM } from '../nucleo/constantes.js';
 import { Halt } from '../nucleo/erros.js';
 import { auto, autoStart, count, estado } from '../nucleo/estado.js';
 import { bestiary, creatureText, genesOf, hasFlag, player, rarityOf, updatePlayer } from '../nucleo/jogo.js';
+import { banned } from '../nucleo/proibicoes.js';
 import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { exclusive } from '../nucleo/tarefas.js';
-import { strongest } from '../treino/ranking.js';
 import { invest, masteryList } from '../treino/maestria.js';
 
 const SQUEEZE = { genes: 80, level: 10, dust: 10 }; // regra do Espremedor, lida do jogo
-const KEEP_FROM = 60; // daqui para cima a criatura vale mais que a vaga: o bot não mexe sozinho
 
 const canSqueeze = (m) => hasFlag('monsterSqueezer') && !(m.tier >= 5) && genesOf(m) >= SQUEEZE.genes && globalThis.state.utils.expToCurrentLevel(m.exp) <= SQUEEZE.level;
 
 export const slotsFree = () => { const b = bestiary(); return b ? b.size - b.have : null; };
 
-// Quanto cada repetida ainda vale para evoluir a principal da espécie. Quanto menor, antes ela sai.
-function worth(m, plan, mastered) {
-  if (mastered.has(m.gameId)) return { done: true, score: genesOf(m) / 100, why: 'a espécie já está no tier 4' };
-  if (!plan) return { score: 99, why: '' };
-  // Espécie em que vale investir: enquanto ela não chega ao tier 4, a cópia que serve para algum tier não sai. Só sai o que sobra.
-  const kept = estado.species.has(m.gameId) || invest(plan.m);
-  if (plan.copies.some((c) => c.id === m.id)) return { score: kept || plan.tier || !plan.expLeft || plan.m.id === estado.farming ? 90 : 45, why: 'cópia para o tier ' + (plan.tier + 1) };
+// Para que cada repetida ainda serve. use: 0 nada, 1 cópia de uma espécie em que não vale investir, 2 cópia que faz falta.
+function useOf(m, plan, mastered) {
+  if (mastered.has(m.gameId)) return { done: true, use: 0, why: 'a espécie já está no tier 4' };
+  if (!plan) return { use: 2, why: '' };
+  const kept = estado.species.has(m.gameId) || estado.hunting === m.gameId || plan.m.id === estado.farming || plan.tier > 0 || invest(plan.m);
+  const copy = (why) => ({ use: kept ? 2 : 1, why });
+  if (plan.copies.some((c) => c.id === m.id)) return copy('cópia para o tier ' + (plan.tier + 1));
   const rarity = rarityOf(genesOf(m));
   const dice = estado.withDice.has(m.gameId);
-  const rolls = dice || copyTiers().length ? rollable(plan, dice).slice(0, plan.missing) : [];
-  if (rolls.some((c) => c.id === m.id)) return { score: dice || !plan.expLeft || plan.m.id === estado.farming ? 70 : 12 + genesOf(m) / 100, why: 'só vira cópia gastando dados' };
+  if ((dice || copyTiers().length) && rollable(plan, dice).slice(0, plan.missing).some((c) => c.id === m.id)) return { use: 2, why: 'vira cópia com dados' };
   // Serve para um tier mais à frente? Conta quantas dessa cor ainda serão pedidas.
   if (rarity >= plan.tier + 2) {
     const better = player().monsters.filter((x) => x.gameId === m.gameId && x.id !== plan.m.id && rarityOf(genesOf(x)) === rarity && (genesOf(x) < genesOf(m) || (genesOf(x) === genesOf(m) && String(x.id) < String(m.id)))).length;
-    if (better < 7 - rarity) return { score: kept ? 80 : 15 + rarity * 4 + plan.tier * 8, why: 'cópia para um tier mais à frente' };
+    if (better < 7 - rarity) return copy('cópia para um tier mais à frente');
   }
-  return { score: 5 + genesOf(m) / 100, why: 'não serve de cópia para nenhum tier' };
+  return { use: 0, why: 'não serve de cópia para nenhum tier' };
 }
 
-// Espécie das mais fortes do ranking que ainda não chegou ao tier 4: as repetidas, menos as cinzas, só saem quando não há mais nada.
-const STRONG = 50;
-const prize = (m, x, strong) => (!x.done && strong.has(m.gameId) && genesOf(m) >= RARITY_FROM[2] && x.score < STRONG ? { ...x, score: STRONG + genesOf(m) / 100, why: 'última opção: é das mais fortes do ranking' } : x);
-
-const USELESS = 15; // abaixo daqui não serve de cópia sem gastar dados
-// Primeiro vende o que não tem uso. Só depois espreme as amarelas e, por último, vende cópia guardada.
-const turn = (x) => (x.score < USELESS ? 0 : 2) + (x.action === 'espremer' ? 1 : 0);
-
-// Sobras, na ordem em que saem, já com o destino que rende mais.
-// Amarela só sai quando a espécie já está no tier máximo. As outras ficam guardadas.
-// A melhor de cada espécie, as de time, equipadas, trancadas, shiny, treinadas e com genes protegidos nunca entram.
-// byHand: você pediu, então a lista do que não pode não vale.
-export function roomPlan(byHand = false) {
+// Sobras, na ordem em que saem: sempre da pior cor para a melhor, seja qual for a espécie. Dentro da mesma cor, primeiro as sem uso.
+// O que as suas regras proíbem (nucleo/proibicoes.js) não entra, nem com o bestiário cheio. Espremer é a última saída.
+// byHand: você pediu, então vale mesmo com a função desligada.
+// squeezing = false: só o que dá para vender, mesmo o que também daria para espremer.
+export function roomPlan(byHand = false, squeezing = true) {
   const mastered = new Set(player().monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
   const plans = new Map();
   const main = new Set();
-  const strong = strongest();
   for (const x of masteryList({ shinies: true })) {
     main.add(x.m.id);
     // As cópias servem à principal da espécie; à shiny, quando é ela que está sendo treinada ou a única que falta.
     if (!plans.has(x.m.gameId) || x.m.id === estado.farming) plans.set(x.m.gameId, x);
     if (x.tier < 4) mastered.delete(x.m.gameId);
   }
-  return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id))
-    .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...prize(m, worth(m, plans.get(m.gameId), mastered), strong) }))
-    .filter((x) => x.score < KEEP_FROM && (x.done || genesOf(x.m) < SQUEEZE.genes) && (cfg.squeezeAuto || x.action !== 'espremer') && (byHand || can(x.action === 'espremer' ? 'squeeze' : 'sell'))).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
+  const look = (list, action) => list.filter((m) => !estado.handRolled.has(String(m.id)) && !main.has(m.id)).map((m) => ({ m, action, color: rarityOf(genesOf(m)), ...useOf(m, plans.get(m.gameId), mastered) }));
+  const sell = byHand || can('sell') ? look(sellable(null, 101), 'vender').filter((x) => !(x.use === 2 && banned('sell', 'copia')) && !(x.use === 1 && banned('sell', 'copiaOutras')) && (x.color < 5 || x.done)) : [];
+  const squeezed = squeezing && (byHand || can('squeeze')) ? look(sellable(null, 101, true).filter(canSqueeze), 'espremer').filter((x) => (x.done || !banned('squeeze', 'tier')) && x.use < 2) : [];
+  const gone = new Set(squeezed.map((x) => x.m.id)); // espremer rende mais que vender
+  return [...sell.filter((x) => !gone.has(x.m.id)).sort((a, b) => a.color - b.color || a.use - b.use || genesOf(a.m) - genesOf(b.m)), ...squeezed.sort((a, b) => genesOf(a.m) - genesOf(b.m))];
 }
 
 async function squeeze(id, mine) {
@@ -99,9 +89,9 @@ const roomLimit = () => (estado.focus ? Infinity : cfg.sellLimit - (count.sold -
 export const roomNeeded = () => auto.sell && slotsFree() !== null && slotsFree() < cfg.freeSlots && roomLimit() > 0 && roomPlan().length > 0;
 export const roomTurn = (mine) => makeRoom(cfg.freeSlots, mine, roomLimit());
 
-// Entre "enchendo" e "quase cheio" saem só as fracas: sem uso como cópia e com genes abaixo do limite, ou de espécie já no tier 4.
+// Entre "enchendo" e "quase cheio" saem só as fracas: sem uso como cópia e com genes abaixo do limite.
 const crowd = () => { const b = bestiary(); return b ? Math.max(0, b.have - Math.floor(b.size * cfg.sellAt / 100)) : 0; };
-const weak = () => roomPlan().filter((x) => x.action === 'vender' && x.score < USELESS && (genesOf(x.m) < cfg.sellBelow || (x.done && cfg.sellMastered)));
+const weak = () => roomPlan().filter((x) => x.action === 'vender' && !x.use && genesOf(x.m) < cfg.sellBelow);
 export const weakNeeded = () => auto.sell && crowd() > 0 && roomLimit() > 0 && weak().length > 0;
 export async function weakTurn(mine) {
   for (const { m, why } of weak().slice(0, Math.min(crowd(), roomLimit()))) if (can('sell')) await sellCreatures([m.id], 1, mine, 101, 'bestiário com mais de ' + cfg.sellAt + '% ocupado, ' + why);
@@ -117,6 +107,6 @@ export async function ensureRoom(mine) {
   if (roomNeeded()) await exclusive(mine, () => roomTurn(mine));
   const free = slotsFree();
   if (free === null || free > 0) { warned = false; return; }
-  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Você não deixou o bot vender ou consumir cópias (Configurações, O bot pode).' : auto.sell && auto.evolve ? 'Não sobrou nada que eu possa consumir ou vender sem perder cópia útil. Subir o tier de alguém libera as vagas das cópias.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
+  if (!warned) log('Bestiário cheio: o que cair agora se perde. ' + (!can('sell') || !can('evolve') ? 'Você não deixou o bot vender ou consumir cópias (aba Regras).' : auto.sell && auto.evolve ? 'As suas regras guardam tudo o que sobrou, então não vendi nada. Para abrir vaga, suba o tier de alguém ou mude a aba Regras.' : 'Ligue a Evolução e a Venda automáticas.'), 'warn');
   warned = true;
 }

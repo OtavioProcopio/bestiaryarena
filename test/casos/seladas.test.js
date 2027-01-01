@@ -30,7 +30,7 @@ test('selada: quando o time não passa do 10, diz até onde chega e o que falta,
   await h.click('Começar'); await h.says('segura até o andar 10 (300%)', 40000); await h.says('Rat: do nível 30 ao', 5000); assert.equal((await board(h)).starts, 0);
 }, { teamSeconds: 1 });
 test('selada: sem a melhoria Andares, diz o que comprar e não começa', { player: { flagsB: 0 } }, async (h) => {
-  await useEngine(h); await ready(h, 0, 15); await open(h); assert.equal(await sub(h), 'Por enquanto não dá: falta comprar a melhoria Andares'); await h.click('Começar'); await h.says('Nada do plano dá para fazer agora'); assert.equal((await board(h)).starts, 0);
+  await useEngine(h); await ready(h, 0, 15); await open(h); assert.equal(await sub(h), 'Por enquanto não dá: falta comprar a melhoria Andares'); await h.click('Começar'); await h.says('Nada da fila dá para fazer agora'); assert.equal((await board(h)).starts, 0);
 });
 test('andar: os outros objetivos voltam ao primeiro andar antes de lutar', { player: { flagsB: FLOORS } }, async (h) => {
   await useEngine(h); await ready(h, 9, 0); await h.page.evaluate(() => { game.ctx.board.floor = 9; game.ctx.player.monsters[0] = mon('rato', 1, 12, { exp: 5, tier: 0 }); });

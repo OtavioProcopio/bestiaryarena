@@ -36,12 +36,14 @@ function fakeAccount(names) {
   const have = names.filter((n) => ids[n]);
   const list = have.map((n, i) => mon('m' + i, n, 14 + i % 6, i % 3, state.utils.expAtLevel(30 + (i % 3) * 5) - (n === 'Wolf' ? 3 : i % 4) * 9000));
   for (let i = 0; i < 18; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
+  Object.assign(list[2], { shiny: true });
   for (const m of list) if (['m0', 'm9', 'm7'].includes(m.id)) Object.assign(m, { tier: 4, exp: state.utils.expAtLevel(50) }); // três fortes, já masterizadas
-  const rooms = Object.fromEntries(state.utils.ROOMS.slice(0, 45).map((r) => [r.id, { count: 1 }]));
+  const rooms = Object.fromEntries(state.utils.ROOMS.slice(0, 45).map((r, i) => [r.id, { count: 1, floor: i % 6 }]));
   state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', flagsB: 1 << 5, gold: 43210, questLog: { ...p.questLog, task: { rank: 17, points: 4, gameId: ids.Wolf, killCount: 18, resetAt: 0 } }, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
   // Nada a juntar, vender ou confirmar: assim nenhum automático precisa do servidor durante os prints.
   // Batalhas inventadas, para o quadro de andamento não aparecer zerado.
   const sewers = state.utils.ROOMS[0].id;
+  localStorage.setItem('bestiarybot-ng', JSON.stringify({ bans: '' }));
   localStorage.setItem('bestiarybot-ng-dados', JSON.stringify({ batalhas: Array.from({ length: 14 }, (_, i) => ({ t: Date.now() + 30000 + i, m: sewers, c: 6, w: 1, x: 31000, o: 45, r: 4, k: 90, d: i % 3 ? { g: ids.Wolf, q: 55 } : null })), eventos: [] }));
 }
 
@@ -65,44 +67,45 @@ async function tour({ page, main }, prefix, shoot) {
   const wait = (ms) => page.waitForTimeout(ms);
   const close = (name) => page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Fechar' }).click();
   const menu = async (item) => { await main.locator('.dots').click(); await page.locator('.drop button', { hasText: item }).click(); await wait(700); };
+  const tab = async (name) => { await main.locator('.tab', { hasText: name }).click(); await wait(600); };
   await wait(1500);
-  await shoot(prefix + 'plano');
-  // Um passo aberto, com o ajuste e a conta.
-  const wolf = main.locator('.pc', { hasText: 'Masterizar Wolf' });
-  await wolf.getByRole('button', { name: /Ajustar/ }).click();
-  await wait(500);
+  // Caçar: um mapa com lobos, com a chance de cada porcentagem.
+  await main.locator('.mapbtn').click();
+  await main.getByRole('searchbox').fill('wolf');
+  await wait(400);
+  await shoot(prefix + 'mapas');
+  await main.locator('.rooms .cell', { hasText: 'Cave Entrance' }).click();
+  await wait(400);
   if (!prefix) {
-    await main.locator('select[name=room]').selectOption({ index: 2 });
-    await main.locator('.btn', { hasText: 'Testar o time' }).click();
-    await main.locator('.tested', { hasText: /vence|Não deu/ }).waitFor({ timeout: 90000 }).catch(() => console.log('teste do mapa não terminou'));
-    await main.locator('.page').evaluate((n) => { const c = n.querySelector('.pc.open'); n.scrollTop += c.getBoundingClientRect().top - n.getBoundingClientRect().top - 6; });
-    await wait(300);
+    await main.locator('.btn', { hasText: 'Ver a chance antes' }).click();
+    await main.locator('.tested.good, .tested.bad').waitFor({ timeout: 90000 }).catch(() => console.log('teste da caçada não terminou'));
   }
-  await shoot(prefix + 'passo');
-  if (!prefix) await main.locator('select[name=room]').selectOption('');
-  await wolf.getByRole('button', { name: /Ajustar/ }).click();
+  await shoot(prefix + 'cacar');
+  await tab('Criaturas');
+  await main.locator('.hline', { hasText: 'Wolf' }).first().click();
+  await wait(300);
+  await shoot(prefix + 'criaturas');
+  await main.locator('.btn', { hasText: 'Masterizar (fila)' }).click();
+  await wait(400);
+  await main.locator('.link', { hasText: 'Sugerir um passo' }).click();
+  await wait(400);
+  await main.locator('.pc', { hasText: 'Masterizar Wolf' }).getByRole('button', { name: /Ajustar/ }).click();
+  await wait(400);
+  await shoot(prefix + 'fila');
+  await main.locator('.pc', { hasText: 'Masterizar Wolf' }).getByRole('button', { name: /Ajustar/ }).click();
   await main.locator('.add').click();
   await wait(400);
   await shoot(prefix + 'adicionar');
   await main.locator('.add').click();
-  await main.locator('.tab', { hasText: 'Criaturas' }).click();
-  await wait(500);
-  await main.locator('.cell', { hasText: 'Wolf' }).click();
-  await wait(300);
-  await shoot(prefix + 'criaturas');
-  await main.locator('.pill', { hasText: 'Que faltam' }).click();
-  await wait(400);
-  await main.locator('.cell').nth(4).click();
-  await wait(300);
-  await shoot(prefix + 'faltam');
-  await main.locator('.pill', { hasText: 'Vale investir' }).click();
-  await main.locator('.tab', { hasText: 'Plano' }).click();
+  await tab('Regras');
+  await shoot(prefix + 'regras');
+  await tab('Caçar');
   if (!prefix) {
     await main.locator('.dots').click();
     await wait(300);
     await shoot('menu');
     await main.locator('.dots').click();
-    for (const [file, item, name] of [['pode', 'Configurações', 'Configurações'], ['automaticos', 'Automáticos', 'Automáticos'], ['dicas', 'Dicas', 'Dicas'], ['despertar', 'Despertar e seladas', 'Despertar e seladas']]) {
+    for (const [file, item, name] of [['automaticos', 'Automáticos', 'Automáticos'], ['dicas', 'Dicas', 'Dicas'], ['despertar', 'Despertar e seladas', 'Despertar e seladas']]) {
       await menu(item);
       await shoot(file, name);
       await close(name);
@@ -114,9 +117,7 @@ async function tour({ page, main }, prefix, shoot) {
     await shoot('melhor-time', 'Melhor time');
     await close('Melhor time');
   }
-  // O primeiro passo que roda é o de masterizar.
-  await main.getByRole('button', { name: /^Tirar Zerar mapas/ }).click().catch(() => {});
-  await main.getByRole('button', { name: 'Começar', exact: true }).click();
+  await main.locator('.now .go').click();
   await wait(9000);
   await shoot(prefix + 'rodando');
 }
@@ -134,8 +135,8 @@ async function desktop() {
 }
 async function phone() {
   const it = await open(browser, devices['Pixel 7']);
-  // Do celular bastam três telas; as outras são iguais às do computador.
-  await tour(it, 'celular-', (file) => /plano|criaturas|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
+  // Do celular bastam quatro telas; as outras são iguais às do computador.
+  await tour(it, 'celular-', (file) => /cacar|criaturas|regras|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
 }
 await Promise.all([desktop(), phone()]);
 await browser.close();

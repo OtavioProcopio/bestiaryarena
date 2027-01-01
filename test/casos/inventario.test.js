@@ -4,15 +4,15 @@ const { useEngine, DICE } = require('../ajuda/cenarios');
 
 module.exports = (test) => {
 test('venda: só o que as regras permitem, após confirmar', {}, async (h) => {
-  await h.menu('Vender criaturas');
+  await useEngine(h); await h.menu('Vender criaturas');
   assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Rat - 10% de genes', 'Rat - 15% de genes', 'Rat - 44% de genes']);
   assert.equal((await h.calls()).length, 0); await h.click('Vender 3'); await h.says('Vendeu 3', 12000);
   assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['boa', 'ruim', 'ruim2']);
   const p = await h.page.evaluate(() => game.ctx.player); assert.equal(p.gold, 280); assert.equal(p.soldMonsters.length, 3); assert.equal(p.monsters.length, 11);
-});
+}, { bans: 'sell:treinada=0' });
 test('venda: respeita o limite de genes e a lista "nunca vender"', {}, async (h) => {
-  await h.menu('Vender criaturas'); await h.says('Nenhuma criatura');
-}, { sellNever: 'bear, RAT' });
+  await useEngine(h); await h.menu('Vender criaturas'); await h.says('suas regras guardam tudo');
+}, { sellNever: 'bear, RAT', bans: 'sell:treinada=0' });
 test('venda automática: com espaço não vende nada; passando de 90%, tira só as piores até voltar', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
   const fill = (n) => h.page.evaluate((n) => { const p = game.ctx.player; const list = [mon('urso', 2, 17, { exp: 32, tier: 1 }), mon('rato', 1, 17, { exp: 20, tier: 0 }), ...['a', 'b', 'c'].map((id, i) => mon(id, 2, 5 + i, { exp: 5, tier: 0 }))];
     while (list.length < n) list.push(mon('t' + list.length, 1, 9, { exp: 5, tier: 0, locked: true })); game.ctx.player = { ...p, monsters: list, boardConfigs: {}, daycareSlots: [] }; game.ctx.board.boardConfig = []; }, n);
@@ -23,10 +23,10 @@ test('venda automática bloqueada sem dados da creche', { player: { daycareSlots
   await h.auto('sell'); await h.says('conferir a creche');
 });
 test('STOP interrompe a venda no meio', {}, async (h) => {
-  await h.menu('Vender criaturas'); await h.click('Vender 3');
+  await useEngine(h); await h.menu('Vender criaturas'); await h.click('Vender 3');
   await h.page.waitForFunction(() => game.calls.length === 1); await h.click('STOP'); await h.page.waitForTimeout(3500);
   assert.equal((await h.calls()).length, 1); assert.equal(await h.page.evaluate(() => game.ctx.player.monsters.length), 13);
-});
+}, { bans: 'sell:treinada=0' });
 test('poção automática: menores primeiro, guarda o estoque e respeita o alvo', { stamina: 5 }, async (h) => {
   await h.auto('potion'); await h.page.waitForFunction(() => game.stamina >= 40, null, { timeout: 15000 }); await h.page.waitForTimeout(2000);
   assert.deepEqual((await h.calls()).map((c) => c[1].rarity), [1, 1, 2]);
@@ -99,7 +99,7 @@ test('vagas: amarela de espécie que ainda não está no tier máximo fica, mesm
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('ratAmarelo', 1, 16.4, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 30, tier: 3 }), ...[1, 2, 3, 4, 5].map((n) => mon('ursoAmarelo' + n, 2, 16.2, { exp: 5, tier: 0 }))];
     while (p.monsters.length < 40) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.auto('sell'); await h.says('por 10 de poeira', 12000); await h.page.waitForTimeout(3000); assert.deepEqual(await h.calls(), [['inventory.monsterSqueezer', ['ratAmarelo']]]);
-}, { freeSlots: 5, protectGenes: 90 });
+}, { freeSlots: 5, protectGenes: 90, squeezeAuto: 1 });
 test('stats: rola só as repetidas até a cor certa, nunca a principal, a trancada ou a que já serve', { player: { inventory: DICE } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('azul', 1, 12, { exp: 5, tier: 0 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 }), mon('presa', 1, 8, { exp: 5, tier: 0, locked: true })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.menu('Rodar stats'); await h.page.locator('.tabs button', { hasText: 'Cópias' }).click(); await h.page.locator('.body .near').first().click(); assert.equal((await h.calls()).length, 0);
@@ -137,7 +137,7 @@ test('venda automática: espécie no tier 4 vende as repetidas; nas outras, guar
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('velha', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 15, { exp: 10, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.auto('sell'); await h.page.evaluate(() => { game.ctx.player = { ...game.ctx.player, monsters: [...game.ctx.player.monsters, mon('ratNovo', 1, 14, { exp: 5, tier: 0 }), mon('ratAlto', 1, 18.4, { exp: 5, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })] }; });
   await h.page.waitForFunction(() => game.calls.length >= 3, null, { timeout: 12000 }); await h.page.waitForTimeout(3000); assert.deepEqual((await h.calls()).map((c) => c[1]).sort(), ['ratNovo', 'ursoCinza', 'velha']);
-}, { sellAt: 0, sellBelow: 60, protectGenes: 90 });
+}, { sellAt: 0, sellBelow: 80, protectGenes: 90, bans: 'sell:roxa=0' });
 test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: { summonScroll4: 1, summonScroll5: 2 } } }, async (h) => {
   await h.page.evaluate(() => { const m = game.ctx.player.monsters; while (m.length < 37) m.push(mon('x' + m.length, 2, 10)); });
   await h.auto('open'); await h.says('Pergaminho Exceptional virou Bear'); await h.page.waitForTimeout(4000); assert.deepEqual(await h.calls(), [['inventory.summonScroll', { rarity: 5 }]]);
@@ -145,17 +145,17 @@ test('pergaminhos: abre sozinho só os amarelos e espera com o bestiário cheio'
 test('venda manual: lista as sobras de espécie no tier 4 e deixa as cópias úteis', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('sobra', 1, 14, { exp: 5, tier: 0 }), mon('presa', 1, 9, { exp: 5, tier: 0, locked: true }), mon('urso', 2, 15, { exp: 10, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('ursoCinza', 2, 5, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.menu('Vender criaturas'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Bear - 25% de genes', 'Rat - 70% de genes']); await h.click('Vender 2'); await h.says('Vendeu 2');
-}, { sellBelow: 60, protectGenes: 90 });
+}, { sellBelow: 60, protectGenes: 90, bans: 'sell:roxa=0' });
 test('venda: espécie no tier 4 vende as amarelas que sobram, mas nunca a selada', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 19, { exp: 45, tier: 4 }), mon('amarela', 1, 16.4, { exp: 5, tier: 0 }), mon('selada', 1, 17, { exp: 5, tier: 5 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.menu('Vender criaturas'); assert.deepEqual(await h.page.locator('.body .list div').allTextContents(), ['Rat - 82% de genes']);
-}, { protectGenes: 90 });
+}, { protectGenes: 90, bans: 'sell:amarela=0' });
 test('vagas: com o bestiário cheio, espreme a amarela sobrando, vende o que menos vale e para ao abrir espaço', { player: { dust: 0, monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('ratCinza', 1, 9, { exp: 5, tier: 0 }), mon('ratAmarelo', 1, 16.4, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 30, tier: 0 }), mon('ursoVerde', 2, 10.4, { exp: 5, tier: 0 }), mon('presa', 2, 3, { exp: 5, tier: 0, locked: true })];
     while (p.monsters.length < 40) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.auto('sell'); await h.says('por 10 de poeira', 12000); await h.page.waitForTimeout(3000);
   assert.deepEqual(await h.calls(), [['game.sellMonster', 'ratCinza'], ['inventory.monsterSqueezer', ['ratAmarelo']]]);
-}, { freeSlots: 5, protectGenes: 90 });
+}, { freeSlots: 5, protectGenes: 90, squeezeAuto: 1 });
 test('vagas: vende as piores de outras espécies antes de espremer, e com o ajuste desligado nunca espreme', { player: { dust: 0, monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('ratAmarelo', 1, 16.4, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 32, tier: 1 }), mon('ursoCinza', 2, 6, { exp: 5, tier: 0 }), mon('ursoCinza2', 2, 5, { exp: 5, tier: 0 })];
     while (p.monsters.length < 38) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
@@ -167,7 +167,7 @@ test('vagas: a amarela sem uso só é espremida depois que as piores saíram', {
     while (p.monsters.length < 38) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.auto('sell'); await h.says('por 10 de poeira', 15000);
   assert.deepEqual(await h.calls(), [['game.sellMonster', 'ursoCinza2'], ['game.sellMonster', 'ursoCinza'], ['inventory.monsterSqueezer', ['ratAmarelo']]]);
-}, { freeSlots: 5, protectGenes: 90 });
+}, { freeSlots: 5, protectGenes: 90, squeezeAuto: 1 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
   await h.menu('Melhorar itens'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);

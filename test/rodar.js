@@ -26,11 +26,11 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
       await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<body></body>' }));
       await page.goto('https://jogo.exemplo/');
       await page.evaluate(fakeGame, opts);
-      // Registro aberto, para os testes lerem, e plano vazio: quem testa o plano monta o seu (ajuda/cenarios.js, plano).
+      // Registro aberto, para os testes lerem, e fila vazia: quem testa a fila monta a sua (ajuda/cenarios.js, plano).
       await page.evaluate((c) => {
         localStorage.setItem('bestiarybot-ng', JSON.stringify(c));
-        localStorage.setItem('bestiarybot-ng-plano', JSON.stringify({ steps: [], gone: [], made: true }));
-      }, { logOpen: 1, planRefill: 0, ...cfg });
+        localStorage.setItem('bestiarybot-ng-plano', JSON.stringify({ steps: [], gone: [], made: true, own: 1 }));
+      }, { logOpen: 1, tab: 'plano', bans: '', ...cfg });
       // Mesma forma de execução usada pelo SuperMod Loader: new Function + with(context).
       const load = () => page.evaluate((src) => { new Function('context', 'with (context) {\n' + src + '\n}\nreturn context.exports;')({ exports: {} }); }, source);
       await load();
@@ -44,13 +44,16 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
         },
         tab: (name) => page.locator('.tab', { hasText: name }).click(),
         auto: async (key) => { await h.menu('Automáticos'); await page.locator('.toggle[data-auto=' + key + ']').click(); await page.getByRole('dialog', { name: 'Automáticos' }).getByRole('button', { name: 'Fechar' }).click(); },
-        // Como era o Iniciar antigo: o time que está no mapa, no modo em que o jogo já está.
-        fight: async () => {
-          await h.menu('Iniciar batalha');
-          if (!(await page.locator('.cards').count())) return;
-          await page.locator('input[name=startTeam][value="0"]').check({ force: true });
-          await page.locator('input[name=startMode][value="' + Number(await page.evaluate(() => game.ctx.board.mode === 'autoplay')) + '"]').check({ force: true });
-          await h.click('Começar');
+        // Aba Caçar com o time que está no mapa: uma batalha se o jogo está no manual, várias se está no autoplay.
+        fight: async () => h.hunt('mapa', await page.evaluate(() => game.ctx.board.mode === 'autoplay') ? h.cfg.battleMax ?? 50 : 1),
+        // Aba Caçar no mapa aberto. team: mapa | xp | rapido.
+        hunt: async (team, amount) => {
+          await h.tab('Caçar');
+          await page.locator('.chip[data-key=' + team + ']').click();
+          await page.locator('.chip[data-key="1"]', { hasText: 'Depois' }).click();
+          await page.locator('input[name=huntAmount]').fill(String(amount));
+          await page.locator('input[name=huntAmount]').press('Tab');
+          await page.locator('button.go:visible').click();
         },
         says: (t, timeout = 9000) => page.locator('.log', { hasText: t }).waitFor({ timeout }),
         calls: () => page.evaluate(() => game.calls),

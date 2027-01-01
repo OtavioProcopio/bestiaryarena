@@ -4,9 +4,10 @@ import './nucleo/instancia-anterior.js'; // tem de vir primeiro
 import { runAutos, runCare, setAuto, stopAll } from './automaticos.js';
 import { watchBattle } from './batalha/autoplay.js';
 import { recordBattle } from './historico/batalhas.js';
-import { closeMenu, closeWindow, host, make, place, root, windows } from './janelas/base.js';
-import { CSS } from './janelas/estilo.js';
+import { closeMenu, closeWindow, host, place, windows } from './janelas/base.js';
+import { startHunt } from './batalha/cacada.js';
 import { stopOptimizer } from './janelas/melhor-time.js';
+import { applySize } from './janelas/tamanho.js';
 import { buildMain, refresh, renderLog } from './janelas/principal.js';
 import { listen } from './nucleo/avisos.js';
 import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
@@ -18,7 +19,7 @@ import { startPlan } from './plano/rodar.js';
 
 const onOutside = (e) => { if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('dots'))) closeMenu(); };
 // Se a janela do navegador encolher, nenhuma janela do bot pode ficar fora da tela.
-const onResize = () => { for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
+const onResize = () => { applySize(); for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
 let timer = null;
 
 function tick() {
@@ -57,11 +58,9 @@ listen('parou', () => { stopOptimizer(); closeWindow('confirm'); });
 
 // Para trocar de versão sem perder o que estava rodando: a nova recebe o que a antiga devolveu em atual().
 const now = () => { const goal = estado.busy ? estado.task?.goal ?? null : null; return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
-const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal) startPlan(); };
+const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal?.hunt) startHunt(goal.hunt); else if (goal) startPlan(); };
 const handle = { cleanup, testes: testResults, atual: now, retomar: resume };
 window.__bestiaryBotNG = handle;
-const style = make('style', '', CSS);
-root.append(style);
 document.body.append(host);
 document.addEventListener('pointerdown', onOutside, true);
 addEventListener('resize', onResize);

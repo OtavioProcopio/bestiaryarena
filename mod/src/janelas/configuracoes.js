@@ -9,12 +9,11 @@ import { log } from '../nucleo/registro.js';
 
 // Uma janela só para tudo: cada parte do bot é uma aba. Nada muda antes de Salvar.
 const SECTIONS = [
-  ['allow', 'yes', 'O bot pode', 'O que ele pode fazer sozinho com as suas coisas. Dados não entram aqui: só saem no passo de masterizar em que você escolher usar.'],
-  ['account', 'quest', 'Plano', 'Vale para o plano inteiro.'],
+  ['account', 'quest', 'Fila', 'O que ele pode e o que nunca pode fazer fica na aba Regras.'],
   ['potion', 'stamina3', 'Poções', 'Usa primeiro as menores.', null, 'potion'],
   ['fuse', 'summonscroll3', 'Juntar pergaminhos', 'Vale a pena para tudo: o Exceptional dá criatura amarela e é o único com chance de shiny (1%).', null, 'fuse'],
-  ['scroll', 'summonscroll1', 'Usar pergaminhos', 'Abrir sozinho começa pelos melhores e espera se o bestiário encher. Não abre abaixo do tipo escolhido.', ['scrollWanted', 'Parar se sair'], 'open'],
-  ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e guarda as cópias úteis.', ['sellNever', 'Nunca vender'], 'sell'],
+  ['scroll', 'summonscroll1', 'Usar pergaminhos', 'Abrir sozinho começa pelos melhores e espera se o bestiário encher. Os tipos que ele nunca abre ficam na aba Regras.', ['scrollWanted', 'Parar se sair'], 'open'],
+  ['sell', 'goldpile', 'Venda', 'Nunca vende: travada, shiny, selada, despertada, equipada, treinada, em time salvo ou na creche. A automática não vende com espaço sobrando: começa pelas piores quando o bestiário passa da ocupação escolhida, e sai primeiro a pior cor. O que nunca sai você marca na aba Regras.', null, 'sell'],
   ['battle', 'autoplay', 'Batalha', null],
   ['clear', 'map', 'Zerar e subir mapas', null],
   ['master', 'star-tier-4', 'Masterizar', 'A evolução automática sobe o tier de quem já está no nível máximo, mesmo com batalha rodando. Nunca usa dados sozinha. Consome as cópias sem perguntar. Nunca usa travada, shiny, equipada, treinada, em time salvo ou com genes protegidos.', null, 'evolve'],
@@ -24,7 +23,7 @@ const SECTIONS = [
   ['team', 'autosetup', 'Melhor time', 'Mais tempo acha times melhores.']
 ];
 
-export function openSettings(first = 'allow') {
+export function openSettings(first = 'account') {
   closeWindow('settings');
   const win = openWindow('settings', 'Configurações');
   const area = make('div', 'opts');

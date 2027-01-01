@@ -10,6 +10,7 @@ import { contextOf, openRooms, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch } from '../nucleo/tarefas.js';
 import { fillGaps, learnersNow } from '../treino/grupo.js';
+import { mayHunt } from '../nucleo/proibicoes.js';
 
 const limit = () => Math.min(TOP, cfg.climbTo);
 // No boosted do dia o jogo não guarda o andar novo.
@@ -22,7 +23,7 @@ const grew = growthWatch();
 export function climbable({ room: only = '', top = limit() } = {}) {
   if (!hasFloors()) return [];
   if (grew()) hard.clear();
-  return openRooms().filter((room) => (!only || room.id === only) && reached(room.id) >= 0 && reached(room.id) < top && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1))
+  return openRooms().filter((room) => (only ? room.id === only : mayHunt(room.id)) && reached(room.id) >= 0 && reached(room.id) < top && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1))
     .sort((a, b) => reached(a.id) - reached(b.id) || a.staminaCost - b.staminaCost);
 }
 

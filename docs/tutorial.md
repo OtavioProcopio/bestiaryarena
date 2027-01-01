@@ -2,82 +2,71 @@
 
 As criaturas e os números dos prints são inventados. Para instalar, veja o [README](../README.md#instalar).
 
-## 1. O plano
+## 1. Caçar
 
-![Plano](tutorial/plano.jpg)
+![Caçar](tutorial/cacar.jpg)
 
-O bot faz uma lista de passos, **de cima para baixo**. Na primeira vez ela já vem montada com o que faz a sua conta evoluir mais rápido. Nada roda antes de você clicar em **Começar**.
+É a tela de todo dia. Escolha e clique no botão verde:
 
-A lista é sua:
+- **Mapa:** toque no nome para trocar. Dá para procurar pelo mapa ou pela criatura que cai nele. Embaixo aparece o que cai ali e o que falta de cada uma na sua conta.
+- **Dificuldade:** **A que mais rende** compara os andares em que o seu time vence. Ou fixe uma porcentagem. A próxima abre quando você vence a anterior.
+- **Time:** **Mais XP** leva quem ainda precisa upar, **Mais rápido** só quer vencer logo e **O que pus no mapa** usa o time que você montou no jogo. Dá para levar sempre uma criatura.
+- **Parar:** sem parar ou depois de tantas batalhas.
 
-| Para | Faça |
-| --- | --- |
-| Mudar a ordem | Arraste pelos pontinhos da esquerda |
-| Tirar um passo | **✕**. Se errou, **Desfazer** aparece embaixo |
-| Ajustar um passo | Clique nele |
-| Incluir outro | **+ Adicionar ao plano** |
-| Refazer as sugestões | **Montar de novo**. O que você criou ou mudou fica |
+**Ver a chance antes** testa tudo isso sem gastar stamina.
 
-Quando uma caçada serve a mais de um passo, os outros aparecem com a borda verde tracejada e **Junto nesta caçada**. O bot procura sozinho o mapa que junta mais coisas, para gastar menos stamina.
+![Escolher o mapa](tutorial/mapas.jpg)
 
-Dá para mexer com o bot rodando: ele termina a batalha e segue a lista nova. O plano fica guardado no navegador.
-
-Passo pronto sai da lista. Passo que não dá agora é pulado, com o motivo em amarelo, e tentado de novo mais tarde.
-
-## 2. Masterizar é um ciclo
-
-Masterizar é um passo só, e a linha embaixo dele mostra onde está: **Caçar** as cópias, **Upar** até o nível máximo do tier, **Subir** o tier e começar de novo, até o tier 4 no nível 50. As cópias que caem enquanto ela upa já contam.
-
-Clique no passo para ajustar:
-
-![Ajustar um passo](tutorial/passo.jpg)
-
-- **Criatura:** troque por outra.
-- **Mapa:** deixe com o bot, escolha um ou use o boosted do dia. **Testar o time** diz antes, sem gastar stamina, se dá para vencer.
-- **Parar no:** até o fim ou só até um tier.
-- **Dados:** de fábrica não usa. Se você ligar, só saem neste passo, no fim de cada tier e quando as repetidas guardadas bastam.
-- A conta embaixo diz quanto falta até o fim, com e sem dados.
-
-> As cópias são consumidas sem perguntar de novo. Trave no jogo as que você não quer perder.
-
-## 3. O que dá para colocar no plano
-
-![Adicionar ao plano](tutorial/adicionar.jpg)
-
-- **Upar** aceita várias criaturas no mesmo passo e um nível para parar. Não consome cópias.
-- **Caçar criatura** serve também para as que você ainda não tem. Você diz quantas.
-- **Caçar selada** é para despertar. Só cai do andar 11 (320%) para cima e precisa da melhoria **Andares**, da loja. Se o time só vence o 11 de vez em quando, o bot abre esse andar uma vez e para. Se não vence, **Testar o time** mostra até onde ele chega e o que melhorar.
-- **Task de caça** fica no plano: quando há task ele faz, entrega e pega a próxima; quando não há, os outros passos andam.
-- **Subir a porcentagem** sobe um andar por vez, de sala em sala.
-- **Farmar poções** alterna task e treino, que é o que mais devolve stamina.
-
-## 4. Suas criaturas
+## 2. Criaturas
 
 ![Criaturas](tutorial/criaturas.jpg)
 
-**Vale investir** mostra as amarelas, as shiny e as que estão no plano. Toque em uma ou mais e escolha **Upar**, **Masterizar** ou **Caçar mais**: elas entram no fim do plano. O ✓ verde marca quem já está nele, e o ▲ quem já pode subir de tier.
+As que ainda evoluem, com as **shiny primeiro** e depois pela cor. Cada linha diz quanto falta de nível e de cópias; borda verde é quem já pode subir de tier. Toque numa para **Upar agora**, **Caçar cópias** ou pôr na fila.
 
-**Que faltam** traz as que você ainda não tem, da mais forte para a mais fraca, e onde cada uma cai:
+## 3. Regras: o que o bot nunca faz
 
-![As que faltam](tutorial/faltam.jpg)
+![Regras](tutorial/regras.jpg)
+
+Cada função tem uma chave para ligar ou desligar e caixinhas do que ela **nunca** pode tocar. Marcou, já vale, **mesmo com o bestiário cheio**: nesse caso ele avisa e não vende.
+
+De fábrica, ele nunca vende roxa, amarela, criatura que nenhum mapa aberto dá, cópia que serve para as suas melhores nem a que passou do nível 10. O que sobra sai sempre da pior cor para a melhor. Você também pode proibir uma espécie pelo nome ou um mapa.
+
+O que você manda clicando passa pelas chaves. As caixinhas valem também para **⋯ > Vender criaturas**.
+
+> Trave no jogo as criaturas que você não quer perder de jeito nenhum.
+
+## 4. Fila
+
+![Fila](tutorial/fila.jpg)
+
+Serve para deixar várias coisas em ordem. Ela é só sua: começa vazia e o bot não põe nada sozinho.
+
+| Para | Faça |
+| --- | --- |
+| Incluir um passo | **+ Pôr na fila** |
+| Ver uma ideia do bot | **Sugerir um passo**. Não gostou, **Desfazer** |
+| Mudar a ordem | Arraste pelos pontinhos da esquerda |
+| Ajustar ou tirar | Toque no passo, ou no **✕** |
+
+![Pôr na fila](tutorial/adicionar.jpg)
+
+**Masterizar** é um ciclo: **Caçar** as cópias, **Upar** até o máximo do tier, **Subir** o tier e começar de novo, até o tier 4 no nível 50. A linha do passo mostra em que ponto está. Os **dados** só saem se você ligar naquele passo.
+
+Quando uma caçada serve a mais de um passo, os outros aparecem com a borda verde tracejada e **Junto nesta caçada**. Com uma porcentagem fixa no passo, ele roda sozinho.
+
+Passo pronto sai da lista. Passo que não dá agora é pulado, com o motivo em amarelo, e tentado de novo mais tarde. Em **Mais tipos** ficam caçar uma criatura, selada, item, gold, poeira, poções e boosted.
 
 ## 5. Enquanto roda
 
 ![Rodando](tutorial/rodando.jpg)
 
-O passo atual fica verde. Em cima aparecem o que ele está fazendo e o que já rendeu. A linha de baixo mostra o último registro; clique nela para ver tudo.
+Em cima aparecem o que ele está fazendo e o que já rendeu. A linha de baixo mostra o último registro; clique nela para ver tudo.
 
-**STOP** para o plano e mantém os automáticos que você já tinha ligado. Outro **STOP** desliga tudo. Ao começar de novo, ele continua de onde parou.
+**STOP** para e mantém os automáticos que você já tinha ligado. Outro **STOP** desliga tudo.
 
-## 6. O que ele pode fazer sozinho
+## 6. Automáticos
 
-![O bot pode](tutorial/pode.jpg)
-
-Em **⋯ > Configurações > O bot pode**, diga **Sim** ou **Não** para vender, consumir cópias, beber poção e o resto. Vale para tudo. O que você manda clicando funciona sempre.
-
-**Venda:** cópia que ainda serve para subir uma criatura que vale investir não é vendida. Saem só as que não servem, e só quando o bestiário enche.
-
-O plano liga sozinho o que precisa e, no fim, devolve ao que estava. Para usar jogando por conta própria, ligue em **⋯ > Automáticos**:
+Caçando ou com a fila, o bot liga sozinho o que precisa e, no fim, devolve ao que estava. Para usar jogando por conta própria, ligue em **⋯ > Automáticos**:
 
 ![Automáticos](tutorial/automaticos.jpg)
 
@@ -85,11 +74,13 @@ O plano liga sozinho o que precisa e, no fim, devolve ao que estava. Para usar j
 
 ![Menu](tutorial/menu.jpg)
 
-**Dicas** mostra o que vale fazer e o plano não faz sozinho, como compras e runas:
+Letra pequena ou grande demais? **Letra maior** e **Letra menor**.
+
+**Dicas** mostra o que vale fazer e a fila não faz sozinha, como compras e runas:
 
 ![Dicas](tutorial/dicas.jpg)
 
-**Melhor time** calcula para o mapa aberto. **Usar este time** só coloca no mapa; **Lutar com este** abre a tela para começar:
+**Melhor time** calcula para o mapa aberto. **Usar este time** só coloca no mapa; **Lutar com este** leva à aba Caçar:
 
 ![Melhor time](tutorial/melhor-time.jpg)
 
@@ -99,8 +90,8 @@ O plano liga sozinho o que precisa e, no fim, devolve ao que estava. Para usar j
 
 ## No celular
 
-| Plano | Criaturas | Rodando |
-| --- | --- | --- |
-| ![Plano no celular](tutorial/celular-plano.jpg) | ![Criaturas no celular](tutorial/celular-criaturas.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) |
+| Caçar | Criaturas | Regras | Rodando |
+| --- | --- | --- | --- |
+| ![Caçar no celular](tutorial/celular-cacar.jpg) | ![Criaturas no celular](tutorial/celular-criaturas.jpg) | ![Regras no celular](tutorial/celular-regras.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) |
 
-O bot começa recolhido embaixo: o **+** abre e o **–** recolhe, sempre com o botão de começar ou parar à mão. O jogo precisa ficar aberto na tela.
+O painel aberto ocupa a metade de baixo, e o jogo continua à vista em cima. Quando começa a caçar ele recolhe sozinho, com o STOP à mão: o **+** abre e o **–** recolhe. O registro fica em **⋯ > Registro**. O jogo precisa ficar aberto na tela.

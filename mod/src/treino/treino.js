@@ -3,6 +3,8 @@ import { Halt, Stuck } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember } from '../batalha/memoria.js';
+import { reached } from '../batalha/andares.js';
+import { floorFor, lower } from '../batalha/melhor-andar.js';
 import { hopeless, percentOf, readyTeam, searchTeams } from '../batalha/times.js';
 import { tally } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
@@ -11,7 +13,7 @@ import { takeOut } from '../inventario/vaga-creche.js';
 import { cfg } from '../nucleo/config.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
-import { bestiary, gotoRoom, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { bestiary, gotoRoom, inDaycareNow, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { can } from '../nucleo/regras.js';
 import { log } from '../nucleo/registro.js';
 import { battleCap, checkEpoch, exclusive } from '../nucleo/tarefas.js';
@@ -21,13 +23,14 @@ import { fillGaps, seat } from './grupo.js';
 import { learnerWorth, pickedTeam, roomFor, tooWeak } from './escolhido.js';
 import { sequence } from './ranking.js';
 import { xpOf } from './xp.js';
+import { huntRooms, mayHunt } from '../nucleo/proibicoes.js';
 
 // Mapas abertos onde vale treinar. Com XP faltando, soma a stamina para chegar ao nível e a que ainda faltaria para
 // caçar as cópias que não caírem no caminho; o total menor vem antes. A XP é a que você já teve em cada mapa ou uma estimativa. Só com cópias faltando, vale a chance por stamina de cair a raridade certa.
 function trainingRooms(plan) {
   const forExp = plan.expLeft > 0;
   const drops = new Map(plan.missing ? dropSpots(plan.m.gameId, copyTiers().length ? null : plan.rarity).map((x) => [x.room.id, x.perStamina]) : []);
-  const rooms = openRooms().map((room) => ({ room, same: drops.get(room.id) || 0 }));
+  const rooms = huntRooms().map((room) => ({ room, same: drops.get(room.id) || 0 }));
   if (!forExp) return rooms.filter((x) => x.same > 0).sort((a, b) => b.same - a.same).slice(0, 15);
   const need = copyTiers().length ? bodiesMissing(plan) : plan.missing;
   const best = Math.max(...rooms.map((x) => x.same));
@@ -46,7 +49,7 @@ async function lastTraining(plan, mine) {
   const forExp = plan.expLeft > 0;
   if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
   const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
-  if (!old || old.sign !== signOf(plan) || Date.now() - (old.info.since ?? 0) > DAY || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
+  if (!old || !mayHunt(old.room.id) || old.sign !== signOf(plan) || Date.now() - (old.info.since ?? 0) > DAY || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
   const needy = new Set(masteryList({ shinies: true }).filter((x) => x.expLeft).map((x) => x.m.id));
   log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(old.room.id) + ', sem recalcular.');
   return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
@@ -119,26 +122,30 @@ async function findTraining(plan, status, mine) {
     (closest ? '. O mais perto foi ' + closest.name + ', com ' + percentOf(closest) + '%.' : '.'));
 }
 
-async function beginTraining(id, { room, team, forExp, same, along, alongIds = [] }, status, mine, max, enough = () => false) {
+async function beginTraining(id, { room, team: base, forExp, same, along, alongIds = [] }, status, mine, max, enough = () => false) {
   // Uma batalha que ainda estava rodando pode ter completado a meta durante a procura.
   const latest = planOf(id);
   if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
   const name = speciesName(latest.m);
-  gotoRoom(room.id);
-  placeTeam(team, 'autoplay');
+  const at = await floorFor(room, base, mine, { min: forExp ? cfg.masterChance : cfg.copyChance, swap: !forExp });
+  const { team } = at;
+  if (percentOf(team) < Math.min(cfg.masterChance, cfg.copyChance)) throw new Stuck('Em ' + (100 + 20 * at.goal) + '% de ' + roomName(room.id) + ' o time vence só ' + percentOf(team) + '%. Não gastei stamina.');
+  gotoRoom(room.id, at.floor);
+  placeTeam(team, 'autoplay', at.floor);
+  const where = roomName(room.id) + (at.floor ? ' em ' + (100 + 20 * at.floor) + '%' : '');
   const others = along.length ? ' As outras vagas treinam ' + along.join(', ') + '.' : '';
-  log((forExp ? 'Treinando ' + name : 'Caçando cópias de ' + name) + ' em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%)' + (forExp && same ? ', onde ela também cai' : '') + '.' + (forExp && latest.missing && copyTiers().length ? ' Dados só depois do nível ' + latest.cap + ', para fechar as ' + latest.missing + ' cópia(s) ' + RARITY_NAMES[latest.rarity] + ' que faltarem.' : '') +
+  log((forExp ? 'Treinando ' + name : 'Caçando cópias de ' + name) + ' em ' + where + ' (vence ' + percentOf(team) + '%)' + (forExp && same ? ', onde ela também cai' : '') + '.' + (forExp && latest.missing && copyTiers().length ? ' Dados só depois do nível ' + latest.cap + ', para fechar as ' + latest.missing + ' cópia(s) ' + RARITY_NAMES[latest.rarity] + ' que faltarem.' : '') +
     (forExp ? '' : ' Ela já está no nível ' + latest.cap + ', o máximo do tier, e não ganharia XP agora.') + others, 'good');
-  status('Treinando em ' + roomName(room.id) + '. STOP pausa.');
-  estado.doing = 'treino de ' + name + ' em ' + roomName(room.id);
-  await readyToFight(room.id, team, mine);
+  status('Treinando em ' + where + '. STOP pausa.');
+  estado.doing = 'treino de ' + name + ': ' + where;
+  await readyToFight(room.id, team, mine, at.floor);
   await startBattle(() => {
-    if (enough()) return true;
+    if (enough() || (at.floor < at.goal && reached(room.id) >= at.floor)) return true;
     const now = planOf(id);
     if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true; // outra entra no lugar de quem chegou ao máximo
     return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);
   }, max);
-  return true;
+  return at;
 }
 
 // Treina, junta as cópias e sobe o tier em sequência, até o tier 4 no nível 50.
@@ -200,7 +207,8 @@ async function masterLoop(id, status, mine, where, enough, max) {
     // Abrir vaga ou evoluir pode ter consumido alguém do time.
     if (spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id))) { spot = null; continue; }
     const before = { ...tally };
-    if (!(await beginTraining(plan.m.id, spot, status, mine, max - battles, enough))) continue;
+    const at = await beginTraining(plan.m.id, spot, status, mine, max - battles, enough);
+    if (!at) continue;
     if (run.phase === 'idle') throw new Halt('O treino não começou.');
     await sessionEnd(spot.room.staminaCost, mine);
     const fought = tally.fights - before.fights || run.runs;
@@ -208,6 +216,7 @@ async function masterLoop(id, status, mine, where, enough, max) {
     battles += Math.max(1, fought);
     // Várias seguidas sem vencer é sinal de azar grande ou de time recusado.
     failed = won ? 0 : failed + Math.max(1, fought);
+    if (at.floor && estado.floorPick === null && failed >= 3) { lower(spot.room.id, at.floor); log('Perdi ' + failed + ' seguidas em ' + (100 + 20 * at.floor) + '%. Desço um andar.', 'warn'); failed = 0; }
     if (failed >= 5) throw new Halt('Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.');
   }
 }

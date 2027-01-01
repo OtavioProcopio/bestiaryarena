@@ -1,129 +1,101 @@
-// Aba Criaturas: a sua coleção em grade. Escolher mostra o que falta e manda para o plano; nada começa daqui.
-import { button, face, ico, make } from './base.js';
+// Aba Criaturas: uma linha por criatura, com o que falta para ela evoluir e o que dá para fazer agora.
+import { button, face, goTab, ico, make } from './base.js';
+import { setHunt } from './cacar.js';
+import { openAwaken } from './despertar.js';
 import { openDice } from './dados-stats.js';
-import { cellOf } from './escolher.js';
 import { sendToPlan } from './plano.js';
 import { dropSpots } from '../historico/chances.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
-import { pct } from '../nucleo/formato.js';
+import { RARITY_NAMES } from '../nucleo/constantes.js';
+import { shortExp } from '../nucleo/formato.js';
 import { notify } from '../nucleo/avisos.js';
-import { genesOf, inDaycareNow, player, roomName, speciesName } from '../nucleo/jogo.js';
+import { genesOf, inDaycareNow, player, rarityOf, roomName, speciesName } from '../nucleo/jogo.js';
 import { plan } from '../plano/plano.js';
 import { closedText } from '../treino/copias.js';
-import { invest, masteryList, missingText, planOf } from '../treino/maestria.js';
-import { ranking } from '../treino/ranking.js';
+import { masteryList, planOf } from '../treino/maestria.js';
 
-const SHOW = [['vale', 'star-tier-4', 'Vale investir'], ['todas', 'monster-list', 'Todas'], ['faltam', 'creature', 'Que faltam']];
-const SORT = [['forca', 'Mais fortes'], ['perto', 'Mais perto de subir'], ['nivel', 'Maior nível'], ['genes', 'Melhores genes'], ['nome', 'Nome']];
-let chosen = new Set(); // ids das suas, ou espécies em "Que faltam"
+const SHOW = [['evoluindo', 'up', 'Evoluindo'], ['prontas', 'star-tier-4', 'Tier 4 completo']];
+let open = ''; // criatura aberta
 let words = '';
 let page = null;
-let sheet = null;
 let drawn = '';
 
-const levelOf = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
-// A principal de cada espécie, as shiny e as que já estão completas.
-function mine() {
+// Shiny primeiro, depois a cor, depois quem falta menos.
+const order = (a, b) => Number(!!b.m.shiny) - Number(!!a.m.shiny) || rarityOf(genesOf(b.m)) - rarityOf(genesOf(a.m)) || Number(!!b.x?.ready) - Number(!!a.x?.ready) || (a.x?.effort ?? 0) - (b.x?.effort ?? 0) || genesOf(b.m) - genesOf(a.m);
+function rows() {
+  const find = (m) => (speciesName(m) + (m.shiny ? ' shiny' : '')).toLowerCase().includes(words.trim().toLowerCase());
   const plans = masteryList({ shinies: true });
   const seen = new Set(plans.map((x) => x.m.id));
-  const done = player().monsters.filter((m) => !seen.has(m.id) && (m.tier ?? 0) >= 4 && m.tier !== 5 && genesOf(m) !== null);
-  return [...plans.map((x) => ({ m: x.m, x })), ...done.map((m) => ({ m, x: null }))];
+  const list = cfg.herdShow === 'prontas'
+    ? player().monsters.filter((m) => !seen.has(m.id) && (m.tier ?? 0) >= 4 && genesOf(m) !== null).map((m) => ({ m, x: null }))
+    : plans.map((x) => ({ m: x.m, x }));
+  return list.filter(({ m }) => find(m)).sort(order);
 }
-const text = (m) => 'nv ' + levelOf(m) + ' · T' + (m.tier ?? 0);
+const levelOf = (m) => globalThis.state.utils.expToCurrentLevel(m.exp);
 
-function rows() {
-  const strong = new Map(ranking().map((x) => [x.gameId, x]));
-  const find = (name) => name.toLowerCase().includes(words.trim().toLowerCase());
-  if (cfg.herdShow === 'faltam') {
-    const have = new Set(player().monsters.map((m) => m.gameId));
-    return [...strong.values()].filter((x) => !have.has(x.gameId) && find(x.name)).map((x) => ({ key: x.gameId, node: face(x.gameId, 0), name: x.name, small: 'nº ' + x.place }));
-  }
-  const inPlan = new Set(plan.steps.flatMap((s) => s.who));
-  const power = (m) => strong.get(m.gameId)?.place ?? 999;
-  const by = {
-    forca: (a, b) => power(a.m) - power(b.m) || b.m.exp - a.m.exp, perto: (a, b) => Number(!a.x) - Number(!b.x) || (a.x?.effort ?? 0) - (b.x?.effort ?? 0),
-    nivel: (a, b) => b.m.exp - a.m.exp, genes: (a, b) => genesOf(b.m) - genesOf(a.m), nome: (a, b) => speciesName(a.m).localeCompare(speciesName(b.m))
-  }[cfg.herdSort] ?? (() => 0);
-  return mine().filter(({ m }) => (cfg.herdShow === 'todas' || invest(m)) && find(speciesName(m))).sort(by)
-    .map(({ m, x }) => ({ key: m.id, node: face(m.gameId, genesOf(m), m.shiny), name: speciesName(m), small: text(m), tag: inPlan.has(m.id) ? Object.assign(ico('yes'), { title: 'Está no plano' }) : null, mark: x?.ready ? '▲' : '' }));
+function acts({ m, x }) {
+  const box = make('div', 'acts2');
+  const spots = dropSpots(m.gameId).filter((s) => s.open);
+  const queue = (icon, label, step) => button('btn', icon, label, () => { open = ''; sendToPlan([step]); });
+  if (x?.expLeft) box.append(button('btn go', 'fight', 'Upar agora', () => { setHunt({ room: x.missing ? spots[0]?.room.id : '', creature: m.id }); goTab('cacar'); }));
+  if (spots.length && (!x || x.missing)) box.append(button('btn' + (x?.expLeft ? '' : ' go'), 'fight', 'Caçar cópias', () => { setHunt({ species: m.gameId }); goTab('cacar'); }));
+  if (x) box.append(queue('star-tier-4', 'Masterizar (fila)', { do: 'masterizar', who: [m.id] }));
+  if (x?.expLeft) box.append(queue('up', 'Upar (fila)', { do: 'upar', who: [m.id] }));
+  if (!x && (m.tier ?? 0) === 4) box.append(button('btn', 'star-tier-awaken', 'Despertar', openAwaken));
+  box.append(button('btn', 'mini-dicemanipulator', 'Stats', () => openDice(m.id)));
+  const where = make('p', 'hint', spots.length ? 'Cai em ' + spots.slice(0, 3).map((s) => roomName(s.room.id)).join(', ') + '.' : 'Nenhum mapa aberto dá mais dela.' + closedText(m.gameId));
+  const more = make('div', 'more3');
+  more.append(where, box);
+  return more;
 }
-
-const clear = () => { chosen = new Set(); };
-const act = (icon, label, steps) => button('btn', icon, label, () => { clear(); sendToPlan(steps); });
-
-function drawSheet() {
-  const acts = make('div', 'acts2');
-  if (cfg.herdShow === 'faltam') {
-    const ids = [...chosen];
-    if (!ids.length) return [make('p', '', 'As que você ainda não tem, da mais forte para a mais fraca. Toque numa para ver onde cai.')];
-    const [id] = ids.slice(-1);
-    const spots = dropSpots(id).filter((x) => x.open).slice(0, 3);
-    const line = make('div', 'line');
-    const about = make('div');
-    about.append(make('b', '', speciesName({ gameId: id })), make('p', '', spots.length ? 'Cai em ' + spots.map((x) => roomName(x.room.id) + ' (' + pct(x.chance) + ')').join(', ') + '.' : 'Nenhum mapa aberto dá.' + (closedText(id) || ' Só vem de pergaminho, invasão ou evento.')));
-    line.append(face(id, 0), about);
-    const hunt = ids.filter((x) => dropSpots(x).some((y) => y.open));
-    if (hunt.length) acts.append(act('fight', hunt.length > 1 ? 'Caçar as ' + hunt.length : 'Caçar', hunt.map((game) => ({ do: 'cacar', game, amount: 1 }))));
-    return [line, acts];
-  }
-  const list = [...chosen].map((id) => player().monsters.find((m) => m.id === id)).filter(Boolean);
-  if (!list.length) return [make('p', '', 'Toque em uma ou mais. ▲ já pode subir de tier.')];
-  const plans = list.map((m) => planOf(m.id)).filter(Boolean);
-  const line = make('div', 'line');
-  const about = make('div');
-  if (list.length === 1) {
-    const [m] = list;
-    const place = ranking().find((x) => x.gameId === m.gameId)?.place;
-    const spots = dropSpots(m.gameId).filter((x) => x.open);
-    about.append(make('b', '', speciesName(m) + (m.shiny ? ' shiny' : '') + ' · ' + genesOf(m) + '% de genes'),
-      make('p', '', [plans[0] ? missingText(plans[0])[0].toUpperCase() + missingText(plans[0]).slice(1) + '.' : (m.tier ?? 0) >= 5 ? 'Já despertou.' : 'Completa: tier 4, nível 50.', place && 'Nº ' + place + ' do ranking.', spots.length ? 'Cai em ' + spots.length + (spots.length > 1 ? ' mapas seus.' : ' mapa seu.') : 'Nenhum mapa aberto dá mais dela.', inDaycareNow(m.id) && 'Está na creche.'].filter(Boolean).join(' ')));
-    line.append(face(m.gameId, genesOf(m), m.shiny), about);
-  } else {
-    about.append(make('b', '', list.length + ' escolhidas'), make('p', '', 'Upar leva todas num passo só. Masterizar e caçar viram um passo para cada.'));
-    line.append(about, make('button', 'link', 'Limpar', () => { clear(); notify('plano'); }));
-  }
-  const grow = plans.filter((x) => x.expLeft);
-  if (grow.length) acts.append(act('up', 'Upar', [{ do: 'upar', who: grow.map((x) => x.m.id) }]));
-  if (plans.length) acts.append(act('star-tier-4', 'Masterizar', plans.map((x) => ({ do: 'masterizar', who: [x.m.id] }))));
-  const hunt = [...new Set(list.map((m) => m.gameId))].filter((id) => dropSpots(id).some((x) => x.open));
-  if (hunt.length) acts.append(act('fight', 'Caçar mais', hunt.map((game) => ({ do: 'cacar', game }))));
-  if (list.length === 1) acts.append(button('btn', 'mini-dicemanipulator', 'Stats', () => openDice(list[0].id)));
-  return [line, acts];
+function rowOf({ m, x }) {
+  const card = make('div', 'hr' + (open === m.id ? ' open' : ''));
+  const line = make('button', 'hline', null, () => { open = open === m.id ? '' : m.id; notify('mudou'); });
+  line.setAttribute('aria-expanded', String(open === m.id));
+  const text = make('span', 'grow');
+  const name = make('b', '', speciesName(m) + (m.shiny ? ' shiny' : ''));
+  const inPlan = plan.steps.some((s) => s.who.includes(m.id));
+  if (inPlan) name.append(make('em', 'badge', 'na fila'));
+  if (inDaycareNow(m.id)) name.append(make('em', 'badge', 'na creche'));
+  const chips = make('span', 'needs');
+  const chip = (icon, label, ok) => { const c = make('i', ok ? 'ok' : ''); c.append(ico(icon), (ok ? '✓ ' : '') + label); chips.append(c); };
+  if (x) {
+    chip('up', x.expLeft ? 'nível ' + x.level + ' de ' + x.cap + ' (' + shortExp(x.expLeft) + ' XP)' : 'nível ' + x.cap, !x.expLeft);
+    if (x.need) chip('creature', x.need - x.missing + ' de ' + x.need + ' ' + RARITY_NAMES[x.rarity] + (x.need > 1 ? 's' : ''), !x.missing);
+  } else chip('star-tier-4', (m.tier ?? 0) >= 5 ? 'despertada' : 'completa, nível ' + levelOf(m), true);
+  text.append(name, chips);
+  line.append(face(m.gameId, genesOf(m), m.shiny), text, make('small', '', genesOf(m) + '%\ntier ' + (m.tier ?? 0)));
+  card.append(line);
+  if (x?.ready) card.classList.add('ready');
+  if (open === m.id) card.append(acts({ m, x: x && planOf(m.id) }));
+  return card;
 }
 
 export function herdPage() {
   page = make('div', 'page');
-  sheet = make('div', 'sheet');
-  const pills = make('div', 'pills');
+  const row = make('div', 'find');
+  const pills = make('div', 'chips');
   for (const [key, icon, name] of SHOW) {
-    const b = button('pill', icon, name, () => { cfg.herdShow = key; saveConfig(); clear(); notify('plano'); });
+    const b = button('chip', icon, name, () => { cfg.herdShow = key; saveConfig(); open = ''; notify('mudou'); });
     b.dataset.key = key;
     pills.append(b);
   }
-  const row = make('div', 'find');
   const find = make('input');
   Object.assign(find, { type: 'search', placeholder: 'Procurar', value: words, ariaLabel: 'Procurar criatura' });
   find.addEventListener('input', () => { words = find.value; drawHerd(); });
-  const sort = make('select');
-  sort.name = 'sort';
-  for (const [key, name] of SORT) { const o = make('option', '', name); o.value = key; sort.append(o); }
-  sort.value = cfg.herdSort;
-  sort.addEventListener('change', () => { cfg.herdSort = sort.value; saveConfig(); drawHerd(); });
-  row.append(find, sort);
-  page.append(pills, row, make('div', 'grid'));
+  row.append(find);
+  page.append(pills, row, make('div', 'herd'));
   drawn = '';
-  return [page, sheet];
+  return page;
 }
 export function drawHerd() {
   if (!page?.isConnected || !player()) return;
+  const box = page.querySelector('.herd');
   let list;
-  try { list = rows(); } catch (_) { return page.querySelector('.grid').replaceChildren(make('p', 'off', 'Não consegui ler as suas criaturas agora.')); }
-  const sign = JSON.stringify([list.map((c) => [c.key, c.small, !!c.tag, c.mark]), [...chosen], cfg.herdShow, words]);
+  try { list = rows(); } catch (_) { return box.replaceChildren(make('p', 'empty', 'Não consegui ler as suas criaturas agora.')); }
+  const sign = JSON.stringify([list.map(({ m, x }) => [m.id, m.exp, m.tier, x?.missing, inDaycareNow(m.id)]), plan.steps.flatMap((s) => s.who), open, cfg.herdShow, words]);
   if (sign === drawn) return;
   drawn = sign;
-  for (const b of page.querySelectorAll('.pill')) b.setAttribute('aria-pressed', String(b.dataset.key === cfg.herdShow));
-  page.querySelector('select').hidden = cfg.herdShow === 'faltam';
-  const pick = (key) => { if (!chosen.delete(key)) chosen.add(key); drawHerd(); };
-  page.querySelector('.grid').replaceChildren(...(list.length ? list.map((c) => cellOf({ ...c, on: chosen.has(c.key) }, pick)) : [make('p', 'off', words ? 'Nada com esse nome.' : 'Nenhuma aqui. Veja em Todas.')]));
-  sheet.replaceChildren(...drawSheet());
+  for (const b of page.querySelectorAll('.chips .chip')) b.setAttribute('aria-checked', String(b.dataset.key === cfg.herdShow));
+  box.replaceChildren(...(list.length ? list.map(rowOf) : [make('p', 'empty', words ? 'Nada com esse nome.' : 'Nenhuma aqui ainda.')]));
 }

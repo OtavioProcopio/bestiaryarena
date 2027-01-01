@@ -2,10 +2,11 @@
 import { farmBest } from '../batalha/farmar.js';
 import { Halt } from '../nucleo/erros.js';
 import { act } from '../historico/batalhas.js';
-import { openRooms, speciesName } from '../nucleo/jogo.js';
+import { speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 import { gains, quests, receive, setQuest } from './conta.js';
+import { huntRooms } from '../nucleo/proibicoes.js';
 
 // Tasks já entregues -> quantos matar. Conta do jogo.
 const killsFor = (rank) => (rank < 3 ? 20 : rank < 8 ? 30 : rank < 16 ? 40 : rank < 29 ? 50 : 60);
@@ -25,7 +26,7 @@ export function taskState() {
 // Mapa aberto com mais dessa criatura por stamina, como o jogo sugere.
 export const huntSpot = (gameId) => huntSpots(gameId)[0] ?? null;
 function huntSpots(gameId) {
-  return openRooms().map((room) => ({
+  return huntRooms().map((room) => ({
     room, each: globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false && v.gameId === gameId).length
   })).filter((x) => x.each).sort((a, b) => b.each / b.room.staminaCost - a.each / a.room.staminaCost);
 }

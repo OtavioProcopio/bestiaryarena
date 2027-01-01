@@ -10,7 +10,7 @@ import { planOf } from '../treino/maestria.js';
 import { claimAll, readyRewards } from '../roteiro/recompensas.js';
 import { combine, forgetBanned, freeForMain, runCombined } from './combinar.js';
 import { dropStep, findStep, kindKey, plan, signOf } from './plano.js';
-import { addSealed, refill } from './sugerir.js';
+import { refill } from './sugerir.js';
 import { TYPES, viewOf } from './tipos.js';
 
 const RETRY = 30; // batalhas até tentar de novo um passo que não deu
@@ -64,9 +64,7 @@ async function walk(status, mine) {
   const failed = new Set(); // sugestões que não deram nesta rodada: não voltam
   stuck.clear();
   forgetBanned();
-  if (!plan.steps.length) refill();
-  const sealed = cfg.planRefill && addSealed();
-  if (sealed) log('Coloquei no plano: ' + TYPES.selada.title(sealed) + '. ' + sealed.why);
+  if (!plan.steps.length && !cfg.queueRefill) throw new Halt('A fila está vazia. Ponha um passo, ou use a aba Caçar.');
   while (!over()) {
     checkEpoch(mine);
     if (claim && readyRewards().length) try { await claimAll(mine); } catch (error) { checkEpoch(mine); if (!(error instanceof Halt)) throw error; claim = false; log('Recompensas: ' + error.message, 'warn'); }
@@ -75,7 +73,7 @@ async function walk(status, mine) {
     estado.focus = new Set(plan.steps.flatMap((s) => s.who));
     const step = nextStep();
     if (!step) {
-      if (cfg.planRefill && refill((s) => failed.has(kindKey(s)))) { log('Terminei o que dava no plano. Coloquei no fim o que mais rende agora.', 'good'); continue; }
+      if (cfg.queueRefill && refill((s) => failed.has(kindKey(s)))) { log('Terminei a fila. Coloquei no fim o que mais rende agora, como você pediu nas Configurações.', 'good'); continue; }
       break;
     }
     const type = TYPES[step.do];
@@ -83,7 +81,7 @@ async function walk(status, mine) {
     const start = estado.battles;
     const before = mark(step);
     estado.step = step.id;
-    log('Plano: ' + type.title(step) + '.', 'good');
+    log('Fila: ' + type.title(step) + '.', 'good');
     status(type.title(step));
     let asked = 0;
     let stop = false;
@@ -96,12 +94,13 @@ async function walk(status, mine) {
     };
     let why = '';
     try {
-      if (!(await together(step, status, mine, enough))) await type.run(step, { status, mine, enough });
+      estado.floorPick = step.at >= 0 ? step.at : null;
+      if (step.at >= 0 || !(await together(step, status, mine, enough))) await type.run(step, { status, mine, enough });
     } catch (error) {
       checkEpoch(mine);
       if (!(error instanceof Halt)) throw error;
       why = error.message;
-    } finally { estado.step = null; }
+    } finally { estado.step = null; estado.floorPick = null; }
     // Não lutou nem mudou nada: não insiste.
     if (!why && !stop && estado.battles === start && mark(step) === before) why = 'não havia o que fazer agora';
     const slow = step.do === 'selada' ? 'a selada demora' : 'as cópias demoram';
@@ -115,13 +114,13 @@ async function walk(status, mine) {
     }
     await sleep(50);
   }
-  if (over()) return log('Fiz ' + (estado.battles - from) + ' batalhas, o limite de cada vez. O plano continua de onde parou quando você começar de novo.', 'good');
+  if (over()) return log('Fiz ' + (estado.battles - from) + ' batalhas, o limite de cada vez. A fila continua de onde parou quando você começar de novo.', 'good');
   const left = plan.steps.filter((s) => !viewOf(s).done);
-  if (left.length) throw new Halt('Nada do plano dá para fazer agora. ' + left.slice(0, 3).map((s) => TYPES[s.do].title(s) + ': ' + dot(stuckWhy(s) || viewOf(s).wait || 'não consegui')).join(' '));
-  log('Plano terminado em ' + (estado.battles - from) + ' batalha(s).', 'good');
+  if (left.length) throw new Halt('Nada da fila dá para fazer agora. ' + left.slice(0, 3).map((s) => TYPES[s.do].title(s) + ': ' + dot(stuckWhy(s) || viewOf(s).wait || 'não consegui')).join(' '));
+  log('Fila terminada em ' + (estado.battles - from) + ' batalha(s).', 'good');
 }
 
 export const startPlan = () => launch({
-  name: 'Plano',
+  name: 'Fila',
   run: async (status, mine) => { try { await walk(status, mine); } finally { if (estado.task?.epoch === mine || !estado.busy) Object.assign(estado, { focus: null, step: null }); } }
 }, { kind: 'plano' });

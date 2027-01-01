@@ -21,7 +21,7 @@ export function picker(cells, onPick, hint = 'Procurar') {
   const grid = make('div', 'grid');
   const draw = () => {
     const words = find.value.trim().toLowerCase();
-    const list = cells.filter((c) => c.name.toLowerCase().includes(words));
+    const list = cells.filter((c) => (c.name + ' ' + (c.words ?? '')).toLowerCase().includes(words));
     grid.replaceChildren(...(list.length ? list.map((c) => cellOf(c, onPick)) : [make('p', 'off', cells.length ? 'Nada com esse nome.' : 'Nada para escolher agora.')]));
   };
   find.addEventListener('input', draw);

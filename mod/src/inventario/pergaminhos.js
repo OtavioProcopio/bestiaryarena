@@ -5,14 +5,17 @@ import { cfg, splitNames } from '../nucleo/config.js';
 import { FUSE_RATIO, SCROLL_NAMES } from '../nucleo/constantes.js';
 import { count } from '../nucleo/estado.js';
 import { applyInventory, bestiary, creatureText, hasFlag, speciesName, stock, updatePlayer } from '../nucleo/jogo.js';
+import { banned } from '../nucleo/proibicoes.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
 
+const SCROLL_TOP = 5;
 // Devolve as fusões possíveis agora, do tier menor para o maior, contando o que cada uma gera.
 export function planFusions() {
   const plan = [];
   let made = 0;
-  for (let tier = 1; tier < cfg.fuseMaxTier; tier++) {
+  for (let tier = 1; tier < SCROLL_TOP; tier++) {
+    if (banned('fuse', 'tipo' + tier)) { made = 0; continue; }
     const amount = Math.floor(Math.max(0, stock('summonScroll' + tier) + made - cfg.fuseKeep) / FUSE_RATIO[tier]);
     if (amount > 0) plan.push({ tier, amount, uses: amount * FUSE_RATIO[tier] });
     made = amount;
@@ -25,7 +28,8 @@ export const hasGenie = () => hasFlag('genie');
 
 export async function fuseScrolls(mine) {
   const genie = hasGenie();
-  for (let tier = 1; tier < cfg.fuseMaxTier; tier++) {
+  for (let tier = 1; tier < SCROLL_TOP; tier++) {
+    if (banned('fuse', 'tipo' + tier)) continue;
     const amount = Math.floor(Math.max(0, stock('summonScroll' + tier) - cfg.fuseKeep) / FUSE_RATIO[tier]);
     if (!amount) continue;
     let done = 0;

@@ -1,6 +1,7 @@
 // Confirmações de venda e pergaminhos.
 import { fuseScrolls, hasGenie, planFusions, useScrolls } from '../inventario/pergaminhos.js';
-import { herdNeeds, sellCreatures, sellable } from '../inventario/venda.js';
+import { roomPlan } from '../inventario/espaco.js';
+import { sellCreatures } from '../inventario/venda.js';
 import { confirmAction, creatureLine } from './base.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { API_GAP_MS, SCROLL_NAMES } from '../nucleo/constantes.js';
@@ -9,10 +10,10 @@ import { log } from '../nucleo/registro.js';
 import { runQuick } from '../nucleo/tarefas.js';
 
 export function askSell() {
-  const { keep, mastered } = herdNeeds();
-  const found = [...new Set([...sellable().filter((m) => !keep.has(String(m.id))), ...(cfg.sellMastered ? sellable(null, 101).filter((m) => mastered.has(m.gameId) && !keep.has(String(m.id))) : [])])]
-    .sort((a, b) => genesOf(a) - genesOf(b)).slice(0, cfg.sellLimit);
-  if (!found.length) return log('Nenhuma criatura se encaixa nas regras de venda.', 'warn');
+  let list;
+  try { list = roomPlan(true, false); } catch (_) { return log('O jogo ainda está carregando. Tente de novo em alguns segundos.', 'warn'); }
+  const found = list.filter((x) => x.action === 'vender' && !x.use).map((x) => x.m).slice(0, cfg.sellLimit);
+  if (!found.length) return log('Nada para vender: suas regras guardam tudo. Elas ficam na aba Regras.', 'warn');
   const ids = found.map((m) => String(m.id));
   confirmAction(
     'Vender criaturas',

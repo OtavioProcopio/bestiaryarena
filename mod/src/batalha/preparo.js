@@ -33,7 +33,7 @@ export async function ensureStamina(cost, mine, wait = false) {
       checkEpoch(mine);
       continue;
     }
-    if (!drinks()) throw new Halt('Stamina insuficiente (' + now + '). ' + (auto.potion ? 'Você não deixou o bot beber poção (Configurações, O bot pode).' : 'Com a Poção automática ligada, eu continuo.'));
+    if (!drinks()) throw new Halt('Stamina insuficiente (' + now + '). ' + (auto.potion ? 'Você não deixou o bot beber poção (aba Regras).' : 'Com a Poção automática ligada, eu continuo.'));
     if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt('Stamina insuficiente e o limite de poções acabou.');
     await drinkPotion(mine);
     await sleep(500);

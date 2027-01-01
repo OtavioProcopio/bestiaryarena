@@ -6,8 +6,8 @@ import { engine } from '../batalha/motor.js';
 import { setupTeam, testTeams } from '../batalha/sandbox.js';
 import { searchTeams } from '../batalha/times.js';
 import { buildDeck } from '../historico/exportar.js';
-import { make, openPanel, root } from './base.js';
-import { openStart } from './iniciar.js';
+import { goTab, make, openPanel, root } from './base.js';
+import { cfg } from '../nucleo/config.js';
 import { STAT_NAMES, TEAM_GOALS } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
 import { readState, roomNow, sessionActive } from '../nucleo/jogo.js';
@@ -41,7 +41,7 @@ function showTeams(list, r) {
     // Só o cálculo do mapa aberto tem as casas certas para pôr o time no lugar.
     if (team.casas && suggested?.teams === r.times) {
       const acts = make('div', 'pickteam');
-      acts.append(make('button', 'btn', 'Usar este time', () => useTeam(team, 'manual')), make('button', 'btn', 'Lutar com este', () => { if (useTeam(team, 'autoplay')) openStart({ board: true }); }));
+      acts.append(make('button', 'btn', 'Usar este time', () => useTeam(team, 'manual')), make('button', 'btn', 'Lutar com este', () => { if (useTeam(team, 'autoplay')) { Object.assign(cfg, { huntRoom: '', huntTeam: 'mapa' }); goTab('cacar'); } }));
       list.append(acts);
     }
     list.append(make('div', 'test'));

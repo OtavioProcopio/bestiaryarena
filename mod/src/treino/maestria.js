@@ -6,6 +6,8 @@ import { cfg } from '../nucleo/config.js';
 import { estado } from '../nucleo/estado.js';
 import { MAX_SELL_EXP, RARITY_FROM, RARITY_NAMES } from '../nucleo/constantes.js';
 import { shortExp } from '../nucleo/formato.js';
+import { banned, colorBanned, trained } from '../nucleo/proibicoes.js';
+import { openSpecies } from '../historico/chances.js';
 import { creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
 import { api } from '../nucleo/servidor.js';
 
@@ -17,7 +19,7 @@ export const complete = (m) => genesOf(m) === 100;
 export const invest = (m) => !!m.shiny || genesOf(m) >= RARITY_FROM[cfg.accountRarity] || !!estado.focus?.has(m.id);
 
 // Repetidas desta cor que podem ser consumidas, das piores para as melhores.
-export const copiesOf = (m, rarity, inUse = inUseIds(player())) => player().monsters.filter((x) => x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
+export const copiesOf = (m, rarity, inUse = inUseIds(player())) => (banned('evolve', 'fechado') && openSpecies().size && !openSpecies().has(m.gameId) ? [] : player().monsters).filter((x) => !colorBanned('evolve', x) && !(banned('evolve', 'treinada') && trained(x)) && x.gameId === m.gameId && x.id !== m.id && !((x.tier ?? 0) > 4) && genesOf(x) !== null && engine().rarity(genesOf(x)) === rarity &&
   !(m.shiny && ((x.tier ?? 0) > (m.tier ?? 0) || x.exp > m.exp)) && // a shiny nunca consome a que está mais avançada que ela
   genesOf(x) < cfg.protectGenes && !x.locked && !x.shiny && !isGazer(x) && !x.equipId && !(Number(x.exp) >= MAX_SELL_EXP) && !inUse.has(String(x.id))).sort((a, b) => genesOf(a) - genesOf(b));
 

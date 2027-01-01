@@ -1,4 +1,5 @@
 // Peças de interface usadas por todas as janelas.
+import { notify } from '../nucleo/avisos.js';
 import { estado } from '../nucleo/estado.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
 import { HOST_ID } from '../nucleo/constantes.js';
@@ -51,6 +52,13 @@ export function tabs(options, onPick) {
 // Tela de celular: as janelas ocupam a largura toda (veja o fim de estilo.js).
 export const small = () => matchMedia('(max-width: 640px)').matches;
 export const windows = {};
+// Troca a aba da janela principal, abrindo se estiver recolhida.
+export function goTab(key) {
+  cfg.tab = key;
+  saveConfig();
+  windows.main?.setRolled(false);
+  notify('mudou');
+}
 export function place(node, left, top) {
   node.style.left = Math.max(0, Math.min(left, innerWidth - node.offsetWidth)) + 'px';
   node.style.top = Math.max(0, Math.min(top, innerHeight - node.offsetHeight)) + 'px';
@@ -90,6 +98,7 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
     // No celular a barra cresce para cima e volta para o mesmo lugar, sem parar no meio da tela.
     if (win.isConnected) place(win, win.offsetLeft, small() && key === 'main' ? bottom - win.offsetHeight : win.offsetTop);
   };
+  win.setRolled = (on) => { if (win.classList.contains('rolled') !== on) setRolled(on); };
   if (key === 'main') bar.append(roll); else bar.append(roll, close);
   bar.addEventListener('dblclick', (e) => { if (e.target.tagName !== 'BUTTON') setRolled(!win.classList.contains('rolled')); });
   win.addEventListener('pointerdown', () => raise(win), true);

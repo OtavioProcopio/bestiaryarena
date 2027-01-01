@@ -5,15 +5,16 @@ import { estado } from '../nucleo/estado.js';
 import { player } from '../nucleo/jogo.js';
 
 const KEY = 'bestiarybot-ng-plano';
-const DEFAULTS = { who: [], game: 0, room: '', until: 0, amount: 0, dice: 0, got: 0, why: '', mine: 0 };
+const DEFAULTS = { who: [], game: 0, room: '', until: 0, at: -1, team: 'xp', amount: 0, dice: 0, got: 0, why: '', mine: 0 };
 
 // gone: sugestões que você tirou, para não voltarem sozinhas.
 export const plan = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY)) || {};
-    if (Array.isArray(saved.steps)) return { steps: saved.steps.filter((s) => s?.id && s.do && Array.isArray(s.who)).map((s) => ({ ...DEFAULTS, ...s })), gone: Array.isArray(saved.gone) ? saved.gone : [], made: !!saved.made };
+    // Até a 0.31 o bot enchia a lista com sugestões. Agora ela é só sua: ficam os passos que você criou ou mudou.
+    if (Array.isArray(saved.steps)) return { own: 1, steps: saved.steps.filter((s) => saved.own || s?.mine).filter((s) => s?.id && s.do && Array.isArray(s.who)).map((s) => ({ ...DEFAULTS, ...s })), gone: Array.isArray(saved.gone) ? saved.gone : [], made: !!saved.made };
   } catch (_) { /* plano ilegível: começa outro */ }
-  return { steps: [], gone: [], made: false };
+  return { own: 1, steps: [], gone: [], made: true };
 })();
 
 // As cópias das espécies que o plano vai masterizar não podem ser vendidas, mesmo com ele parado.
@@ -34,9 +35,9 @@ export function savePlan() {
 let last = Date.now();
 export const newStep = (step) => ({ ...DEFAULTS, ...step, id: 'p' + (++last).toString(36) });
 // O que faz um passo ser o mesmo que outro, para não repetir nem voltar a sugerir o que você tirou.
-export const kindKey = (s) => s.do + ':' + (['masterizar', 'cacar', 'selada', 'item'].includes(s.do) ? s.who.join('+') || s.game : '');
+export const kindKey = (s) => s.do + ':' + (['masterizar', 'cacar', 'selada', 'item'].includes(s.do) ? s.who.join('+') || s.game : s.do === 'mapa' ? s.room : '');
 // Se isto mudar no meio da luta, o passo recomeça com o ajuste novo.
-export const signOf = (s) => JSON.stringify([s.do, s.who, s.game, s.room, s.until, s.amount, s.dice]);
+export const signOf = (s) => JSON.stringify([s.do, s.who, s.game, s.room, s.until, s.at, s.team, s.amount, s.dice]);
 
 export const findStep = (id) => plan.steps.find((s) => s.id === id);
 export function addSteps(list, { top = false } = {}) {

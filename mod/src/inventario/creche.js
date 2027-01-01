@@ -11,6 +11,7 @@ import { api } from '../nucleo/servidor.js';
 import { putSlot } from './vaga-creche.js';
 import { estado } from '../nucleo/estado.js';
 import { herdFree } from '../nucleo/tarefas.js';
+import { colorBanned } from '../nucleo/proibicoes.js';
 import { log } from '../nucleo/registro.js';
 import { masteryList, missingText, planOf } from '../treino/maestria.js';
 
@@ -40,7 +41,7 @@ function waiting() {
     const [top] = mine.sort((a, b) => genesOf(b) - genesOf(a));
     if (main && top && !list.has(top.id) && rarityOf(genesOf(top)) > rarityOf(genesOf(main.m))) list.set(top.id, planOf(top.id));
   }
-  return [...list.values()].filter((x) => x?.expLeft > 0 && !refused.has(x.m.id));
+  return [...list.values()].filter((x) => x?.expLeft > 0 && !refused.has(x.m.id) && !colorBanned('care', x.m));
 }
 // Shiny vale como amarela, a cor mais alta.
 const colorOf = (m) => (m.shiny ? 5 : rarityOf(genesOf(m)));

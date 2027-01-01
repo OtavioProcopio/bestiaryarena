@@ -1,6 +1,7 @@
 // O que cada tipo de passo é: nome, ícone, o que dá para ajustar, em que ponto está e como roda.
 import { TOP, floorName, hasFloors, reached } from '../batalha/andares.js';
 import { farmBest } from '../batalha/farmar.js';
+import { huntMap, roomOf } from '../batalha/cacada.js';
 import { clearRooms, pendingRooms, tooHard } from '../batalha/fases.js';
 import { data } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
@@ -54,7 +55,7 @@ const battles = (step) => ({ ...kept(step), text: Math.min(step.got, step.amount
 
 export const TYPES = {
   masterizar: {
-    icon: 'star-tier-4', name: 'Masterizar', why: 'Caça, sobe o tier e upa, em ciclo, até o tier 4 nível 50.', fields: ['who', 'room', 'tier', 'dice'], one: true,
+    icon: 'star-tier-4', name: 'Masterizar', why: 'Caça, sobe o tier e upa, em ciclo, até o tier 4 nível 50.', fields: ['who', 'room', 'at', 'tier', 'dice'], one: true,
     title: (s) => 'Masterizar ' + (names(s) || 'criatura'),
     view(s) {
       const x = planOf(s.who[0]);
@@ -64,7 +65,7 @@ export const TYPES = {
       const need = x.need - x.missing;
       const now = x.ready ? 'tier' : x.expLeft ? 'xp' : 'copias';
       return {
-        text: join(now === 'xp' ? 'falta ' + shortExp(x.expLeft) + ' de XP' : now === 'copias' ? 'falta' + (x.missing > 1 ? 'm ' : ' ') + x.missing + ' cópia' + (x.missing > 1 ? 's ' : ' ') + RARITY_NAMES[x.rarity] + (x.missing > 1 ? 's' : '') : 'pronta para subir', end, where(s), s.dice && 'usa dados'),
+        text: join(now === 'xp' ? 'falta ' + shortExp(x.expLeft) + ' de XP' : now === 'copias' ? 'falta' + (x.missing > 1 ? 'm ' : ' ') + x.missing + ' cópia' + (x.missing > 1 ? 's ' : ' ') + RARITY_NAMES[x.rarity] + (x.missing > 1 ? 's' : '') : 'pronta para subir', end, where(s), s.at >= 0 && 'em ' + (100 + 20 * s.at) + '%', s.dice && 'usa dados'),
         part: (x.tier * 10 + Math.min(10, 10 * x.level / x.cap)) / 50,
         // O ciclo deste tier: as cópias caem enquanto ela upa; com os dois prontos, sobe e recomeça.
         cycle: [
@@ -80,7 +81,7 @@ export const TYPES = {
     }
   },
   upar: {
-    icon: 'up', name: 'Upar', why: 'Só XP: não consome cópias. Leva o máximo de criaturas juntas.', fields: ['who', 'room', 'level'],
+    icon: 'up', name: 'Upar', why: 'Só XP: não consome cópias. Leva o máximo de criaturas juntas.', fields: ['who', 'room', 'at', 'level'],
     title: (s) => 'Upar ' + (names(s) || 'criaturas'),
     view(s) {
       const list = s.who.map(planOf).filter(Boolean);
@@ -100,8 +101,14 @@ export const TYPES = {
       await trainGroup(status, mine, () => enough() || reached(), { only, over, room: roomFor(s.room), key: 'passo:' + [...s.who].sort().join('+') + ':' + s.room });
     }
   },
+  mapa: {
+    icon: 'map', name: 'Caçar num mapa', why: 'Você escolhe o mapa, a porcentagem e quantas batalhas.', fields: ['room', 'at', 'team', 'amount'], amount: 50, unit: 'batalhas',
+    title: (s) => 'Caçar em ' + (s.room ? roomName(s.room) : '...') + (s.at > 0 ? ' ' + (100 + 20 * s.at) + '%' : ''),
+    view: (s) => (!s.room ? { wait: 'escolha o mapa' } : !roomOf(s.room) ? { wait: 'este mapa não está aberto' } : battles(s)),
+    run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who[0] ?? '' }, status, mine, done))
+  },
   cacar: {
-    icon: 'creature', name: 'Caçar criatura', why: 'Junta cópias de uma espécie, sua ou que você ainda não tem.', fields: ['game', 'room', 'amount'], amount: 5, unit: 'caírem',
+    icon: 'creature', name: 'Caçar criatura', why: 'Junta cópias de uma espécie, sua ou que você ainda não tem.', fields: ['game', 'room', 'at', 'amount'], amount: 5, unit: 'caírem',
     title: (s) => 'Caçar ' + (s.game ? speciesName({ gameId: s.game }) : 'criatura'),
     view(s) {
       if (!s.game) return { wait: 'escolha a espécie' };
@@ -130,7 +137,7 @@ export const TYPES = {
     run: (s, { status, mine, enough }) => collect(s, () => player().equips.filter((e) => e.gameId === s.game).length, enough, (done) => farmBest({ spots: spotsFor({ what: 'item', id: s.game, room: real(s.room) }), done, what: 'farmar ' + itemTitle(s.game), status, mine, max: Infinity }))
   },
   task: {
-    icon: 'quest', name: 'Task de caça', why: 'Faz a task, entrega e pega a próxima. Fica no plano e só entra quando há task.', fields: [],
+    icon: 'quest', name: 'Task de caça', why: 'Faz a task, entrega e pega a próxima. Fica na fila e só entra quando há task.', fields: [],
     title: () => { const t = taskState(); return t?.gameId ? 'Task: caçar ' + t.name : 'Task de caça'; },
     view() {
       const t = taskState();

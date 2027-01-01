@@ -2,21 +2,31 @@
 import { Halt } from '../nucleo/erros.js';
 import { act } from '../historico/batalhas.js';
 import { openSpecies } from '../historico/chances.js';
-import { copyTiers, rollable } from './dados-stats.js';
 import { cfg, splitNames } from '../nucleo/config.js';
 import { MAX_SELL_EXP, RARITY_FROM } from '../nucleo/constantes.js';
-import { count, estado } from '../nucleo/estado.js';
-import { bestiary, creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { count } from '../nucleo/estado.js';
+import { creatureText, genesOf, inUseIds, isGazer, player, speciesName, updatePlayer } from '../nucleo/jogo.js';
+import { banned, colorBanned, trained } from '../nucleo/proibicoes.js';
 import { log } from '../nucleo/registro.js';
 import { api } from '../nucleo/servidor.js';
-import { complete, masteryList } from '../treino/maestria.js';
+import { strongest } from '../treino/ranking.js';
+
+// As regras marcadas que não dependem de cor: espécie que não volta, criatura treinada, espécie forte.
+// A cinza de mapa fechado sai: não serve para subir o tier de ninguém.
+export function bansOf(action) {
+  const reachable = banned(action, 'fechado') ? openSpecies() : null;
+  const strong = banned(action, 'forte') ? strongest() : null;
+  return (m) => (!!reachable?.size && genesOf(m) >= RARITY_FROM[2] && !reachable.has(m.gameId)) || !!strong?.has(m.gameId);
+}
 
 // onlyIds: limita a venda a essas criaturas (usado pela venda automática).
 // below: limite de genes; as sobras da maestria usam 101, porque o critério delas é outro.
-export function sellable(onlyIds, below = cfg.sellBelow) {
+// forSqueeze: as que podem ir para o Espremedor, que tem regras próprias.
+export function sellable(onlyIds, below = cfg.sellBelow, forSqueeze = false) {
   const p = player();
   if (!p || !Array.isArray(p.monsters)) return [];
   const inUse = inUseIds(p);
+  const bansOfSqueeze = forSqueeze ? bansOf('squeeze') : null;
 
   // As N melhores de cada espécie ficam, contando todas as que você tem.
   const best = new Set();
@@ -26,11 +36,7 @@ export function sellable(onlyIds, below = cfg.sellBelow) {
     list.sort((a, b) => genesOf(b) - genesOf(a) || (b.exp || 0) - (a.exp || 0));
     list.slice(0, cfg.sellKeep).forEach((m) => best.add(String(m.id)));
   }
-  // Repetida que nenhum mapa aberto dá não tem como voltar. Só sobra de verdade quando a espécie já chegou ao tier 4
-  // ou quando ela é cinza: assim o bestiário não trava cheio de criatura fraca.
-  const reachable = cfg.sellRare ? null : openSpecies();
-  const topped = new Set(p.monsters.filter((m) => (m.tier ?? 0) >= 4).map((m) => m.gameId));
-  const rare = (m) => !!reachable?.size && genesOf(m) >= RARITY_FROM[2] && !reachable.has(m.gameId) && !topped.has(m.gameId);
+  const no = bansOf('sell');
   const never = splitNames(cfg.sellNever);
   return p.monsters.filter((m) => {
     const id = String(m.id);
@@ -38,8 +44,8 @@ export function sellable(onlyIds, below = cfg.sellBelow) {
     return m.id != null && genes !== null && genes < Math.min(below, cfg.protectGenes) &&
       !m.locked && !m.shiny && !m.metadata?.shiny && !m.awaken && !m.awakened &&
       !(Number(m.tier) >= 5) && !isGazer(m) && !m.equipId && !(Number(m.exp) >= MAX_SELL_EXP) &&
-      !inUse.has(id) && !best.has(id) && !rare(m) && !never.includes(speciesName(m).toLowerCase()) &&
-      (!onlyIds || onlyIds.has(id));
+      !inUse.has(id) && !best.has(id) && !(banned('sell', 'treinada') && trained(m)) && !never.includes(speciesName(m).toLowerCase()) &&
+      (!onlyIds || onlyIds.has(id)) && (forSqueeze ? !bansOfSqueeze(m) : !colorBanned('sell', m) && !no(m));
   });
 }
 
@@ -72,28 +78,4 @@ export async function sellCreatures(ids, limit, mine, below, why) {
     if (sold > 1) log('Vendeu ' + sold + ' criaturas por ' + gold + ' gold no total.', 'good');
   }
   return sold;
-}
-
-// Cópias que a venda automática deixa quietas: as que já têm cor útil e, para quem
-// só espera cópias, as que os dados ainda podem acertar (se sobrar espaço no bestiário).
-export function herdNeeds() {
-  // Despertar não usa estas cópias: consome uma criatura selada, e selada nunca é vendida.
-  const keep = new Set();
-  const mastered = new Set();
-  for (const m of player().monsters) if ((m.tier ?? 0) >= 4) mastered.add(m.gameId);
-  const room = bestiary();
-  const roomy = !room || room.size - room.have > 5;
-  let plans;
-  try { plans = masteryList({ shinies: true }); } catch (_) { // sem o motor do jogo: guarda tudo que tem cor útil
-    for (const m of player().monsters) if (!mastered.has(m.gameId) && genesOf(m) >= 50) keep.add(String(m.id));
-    return { keep, mastered };
-  }
-  for (const plan of plans) {
-    if (plan.tier >= 4) continue;
-    mastered.delete(plan.m.gameId); // ainda há uma shiny da espécie para subir
-    for (const c of plan.copies) keep.add(String(c.id));
-    const wanted = plan.m.id === estado.farming || complete(plan.m);
-    if ((plan.tier || wanted || roomy && !plan.expLeft) && plan.missing && copyTiers().length) rollable(plan).slice(0, plan.missing).forEach((c) => keep.add(String(c.id)));
-  }
-  return { keep, mastered };
 }

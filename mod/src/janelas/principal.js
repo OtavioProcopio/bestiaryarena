@@ -7,15 +7,17 @@ import { drinkPotion } from '../inventario/pocoes.js';
 import { button, closeMenu, ico, make, openPanel, openWindow, place, root, small, windows } from './base.js';
 import { openSettings } from './configuracoes.js';
 import { askFuse, askScrolls, askSell } from './confirmacoes.js';
+import { canHunt, drawHunt, goHunt, huntLabel, huntPage } from './cacar.js';
 import { drawHerd, herdPage } from './criaturas.js';
+import { drawRules, rulesPage } from './regras.js';
+import { applySize, resize } from './tamanho.js';
 import { openDice } from './dados-stats.js';
 import { openAwaken } from './despertar.js';
 import { openData } from './historico.js';
-import { openStart } from './iniciar.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
 import { openTeams, worker } from './melhor-time.js';
-import { drawPlan, planPage, tidyPlan, toastBar } from './plano.js';
+import { clearToast, drawPlan, planPage, tidyPlan, toastBar } from './plano.js';
 import { openShop, openTips } from './roteiro.js';
 import { openShiny } from './shiny.js';
 import { cfg, saveConfig } from '../nucleo/config.js';
@@ -26,6 +28,7 @@ import { bestiary, readState, sessionActive } from '../nucleo/jogo.js';
 import { logLines } from '../nucleo/registro.js';
 import { runQuick } from '../nucleo/tarefas.js';
 import { keepOnStop, spent } from '../objetivos/objetivos.js';
+import { plan } from '../plano/plano.js';
 import { startPlan } from '../plano/rodar.js';
 
 const SHORT = { potion: 'poção', fuse: 'juntar', open: 'abrir', sell: 'venda', care: 'creche', evolve: 'evolução', quest: 'quests' };
@@ -34,16 +37,17 @@ const about = () => openPanel('about', 'Sobre', (body) => {
   body.append(
     make('p', '', 'BestiaryBot NG ' + VERSION + '. Homenagem ao TibiaBot NG, sem ligação com ele nem com o jogo.'),
     make('p', '', 'Funções adaptadas do Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad), licença MIT. Ícones e retratos são os do próprio jogo.'),
-    make('p', '', 'STOP para o plano e deixa ligado o que você já tinha ligado. Outro STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.')
+    make('p', '', 'STOP para a caçada e deixa ligado o que você já tinha ligado. Outro STOP desliga tudo. Os automáticos voltam desligados quando a página recarrega.')
   );
 });
-// Tudo o que não é o plano, num menu só: [título, [nome, ícone, ação]...]
+// Tudo o que não é do dia a dia, num menu só: [título, [nome, ícone, ação]...]
 const MENU = [
-  ['Batalha', ['Iniciar batalha', 'fight', () => openStart()], ['Melhor time', 'autosetup', () => openTeams()], ['Meus mapas', 'map', openMaps]],
+  ['Batalha', ['Melhor time', 'autosetup', () => openTeams()], ['Meus mapas', 'map', openMaps]],
   ['Criaturas', ['Rodar stats', 'mini-dicemanipulator', () => openDice()], ['Vender criaturas', 'goldpile', askSell], ['Despertar e seladas', 'star-tier-awaken', openAwaken], ['Caça a shiny', 'shiny-star', openShiny]],
   ['Itens', ['Melhorar itens', 'equips', openItems], ['Loja de melhorias', 'upgrades', openShop], ['Beber uma poção', 'stamina1', () => runQuick('Poção', drinkPotion)], ['Juntar pergaminhos', 'summonscroll3', askFuse], ['Usar pergaminhos', 'summonscroll1', askScrolls]],
-  ['Bot', ['Dicas', 'quest', openTips], ['Automáticos', 'autoplay', openAutos], ['Configurações', 'yes', () => openSettings()], ['Histórico', 'graph', () => openData()], ['Exportar deck', 'bag', exportDeck], ['Sobre', 'info', about], ['Sair', 'no', () => notify('sair')]]
+  ['Bot', ['Letra maior', 'up', () => size(1)], ['Letra menor', 'no', () => size(-1)], ['Registro', 'monster-list', () => { cfg.logOpen = Number(!cfg.logOpen); saveConfig(); windows.main.setRolled(false); renderLog(); fit(); }], ['Dicas', 'quest', openTips], ['Automáticos', 'autoplay', openAutos], ['Configurações', 'yes', () => openSettings()], ['Histórico', 'graph', () => openData()], ['Exportar deck', 'bag', exportDeck], ['Sobre', 'info', about], ['Sair', 'no', () => notify('sair')]]
 ];
+const size = (by) => { resize(by); fit(); };
 function toggleMenu(from) {
   const was = estado.openMenu;
   closeMenu();
@@ -66,10 +70,13 @@ function toggleMenu(from) {
   place(drop, r.right - drop.offsetWidth, r.bottom + 6);
 }
 
+// Cada aba: montar a página, pôr em dia, e o botão de começar dela.
+const PAGES = { cacar: [huntPage, drawHunt], criaturas: [herdPage, drawHerd], plano: [planPage, drawPlan], regras: [rulesPage, drawRules] };
 let shownTab = '';
 function showTab(key) {
   cfg.tab = key;
   saveConfig();
+  clearToast();
   refresh();
 }
 function drawTab() {
@@ -77,19 +84,23 @@ function drawTab() {
   for (const t of win.querySelectorAll('.tab')) t.setAttribute('aria-selected', String(t.dataset.key === cfg.tab));
   if (shownTab === cfg.tab && win.querySelector('.view').children.length) return;
   shownTab = cfg.tab;
-  win.querySelector('.view').replaceChildren(...(cfg.tab === 'criaturas' ? herdPage() : [planPage()]));
+  win.querySelector('.view').replaceChildren(PAGES[cfg.tab][0]());
 }
 
 export function buildMain() {
+  if (!PAGES[cfg.tab]) cfg.tab = 'cacar';
+  applySize();
   const win = openWindow('main', 'BestiaryBot NG', () => notify('sair'));
   win.classList.add('main');
   const bar = win.querySelector('.bar');
   const roll = bar.lastElementChild; // a principal não tem fechar: sair fica no menu, para não ser sem querer
-  for (const [key, icon, name] of [['plano', 'quest', 'Plano'], ['criaturas', 'creature', 'Criaturas']]) {
+  const tabs = make('div', 'tabrow');
+  tabs.setAttribute('role', 'tablist');
+  for (const [key, icon, name] of [['cacar', 'fight', 'Caçar'], ['criaturas', 'creature', 'Criaturas'], ['plano', 'quest', 'Fila'], ['regras', 'yes', 'Regras']]) {
     const tab = button('tab', icon, name, () => { closeMenu(); showTab(key); });
     tab.dataset.key = key;
     tab.setAttribute('role', 'tab');
-    bar.insertBefore(tab, roll);
+    tabs.append(tab);
   }
   const more = make('button', 'dots', '⋯', () => toggleMenu(more));
   more.setAttribute('aria-label', 'Menu');
@@ -97,7 +108,7 @@ export function buildMain() {
 
   const now = make('div', 'now keep');
   const line = make('div', 'go2');
-  line.append(button('btn go wide', null, 'Começar', () => { closeMenu(); tidyPlan(); startPlan(); }), button('btn stop wide', null, 'STOP', () => stopAll(undefined, keepOnStop())));
+  line.append(button('btn go wide', null, 'Começar', () => { closeMenu(); tidyPlan(); if (cfg.tab === 'plano') startPlan(); else goHunt(); tuck(); }), button('btn stop wide', null, 'STOP', () => stopAll(undefined, keepOnStop())));
   now.append(line, make('p', 'say'), make('div', 'sum'));
 
   const gauges = make('div', 'gauges');
@@ -114,12 +125,14 @@ export function buildMain() {
   toggle.setAttribute('aria-label', 'Registro');
   toggle.append(ico('monster-list'), make('span', 'last'), make('span', 'arrow'));
   logbox.append(toggle, box);
-  win.append(now, make('div', 'view'), make('div', 'toastbox'), logbox, gauges);
+  win.append(tabs, now, make('div', 'view'), make('div', 'toastbox'), logbox, gauges);
   drawTab();
-  drawPlan();
+  PAGES[cfg.tab][1]();
   place(win, cfg.left, cfg.top);
 }
 // No celular a janela continua encostada embaixo quando muda de tamanho.
+// No celular, começou a rodar: recolhe para o jogo aparecer. O + abre de novo.
+const tuck = () => { if (small()) windows.main.setRolled(true); };
 const fit = () => { const win = windows.main; place(win, win.offsetLeft, small() ? innerHeight : win.offsetTop); };
 
 // A hora fica apagada, para a mensagem aparecer primeiro.
@@ -133,6 +146,7 @@ export function renderLog() {
   const box = windows.main?.querySelector('.log');
   if (!box) return;
   box.replaceChildren(...logLines.map((l) => logLine(l)));
+  windows.main.classList.toggle('showlog', !!cfg.logOpen);
   box.hidden = !cfg.logOpen;
   windows.main.querySelector('.logbar .last').textContent = cfg.logOpen ? 'Registro' : (logLines.at(-1)?.text ?? '');
   windows.main.querySelector('.logbar .arrow').textContent = cfg.logOpen ? '▾' : '▴';
@@ -144,16 +158,18 @@ function drawNow() {
   const win = windows.main;
   const s = readState();
   const task = estado.task;
-  const planning = estado.busy && task?.goal?.kind === 'plano';
+  const planning = estado.busy && !!task?.goal;
   const active = [...Object.keys(auto).filter((key) => auto[key]).map((key) => SHORT[key])];
   const busy = estado.busy || !!estado.quick || run.phase !== 'idle' || !!worker || !!(s && sessionActive(s));
   const go = win.querySelector('.now .go');
-  go.hidden = busy;
+  go.hidden = busy || cfg.tab === 'criaturas' || cfg.tab === 'regras';
+  go.textContent = cfg.tab === 'plano' ? 'Começar' : huntLabel();
+  go.disabled = cfg.tab === 'plano' ? !plan.steps.length && !cfg.queueRefill : !canHunt();
   win.querySelector('.now .stop').hidden = !busy && !active.length;
   const doing = estado.testing ? 'Testando no sandbox' : estado.busy ? (estado.doing && estado.doing !== task?.name ? estado.doing[0].toUpperCase() + estado.doing.slice(1) : task?.say || task?.name || '') : run.phase !== 'idle' ? 'Batalha em ' + (s?.map ?? 'andamento') : worker ? 'Calculando times' : '';
   const ended = !busy && task?.goal && task.ended && !task.ended.ok && task.ended.why !== 'Você parou.';
   const say = win.querySelector('.now .say');
-  say.textContent = doing || (ended ? 'Parei: ' + task.ended.why : active.length ? 'Ligados: ' + active.join(', ') : 'Parado. Faço os passos de cima para baixo.');
+  say.textContent = doing || (ended ? 'Parei: ' + task.ended.why : active.length ? 'Ligados: ' + active.join(', ') : cfg.tab === 'plano' ? 'Parado. Faço a fila de cima para baixo.' : 'Parado.');
   say.classList.toggle('bad', !!ended && !doing);
   const sum = win.querySelector('.now .sum');
   sum.hidden = !task?.goal || !(planning || task.ended);
@@ -167,11 +183,10 @@ export function refresh() {
   if (!win) return;
   drawNow();
   drawTab();
-  if (!win.classList.contains('rolled')) { if (cfg.tab === 'criaturas') drawHerd(); else drawPlan(); }
+  if (!win.classList.contains('rolled')) { PAGES[cfg.tab][1](); }
   const bar = toastBar();
   const box = win.querySelector('.toastbox');
   if (box.textContent !== (bar?.textContent ?? '')) box.replaceChildren(...(bar ? [bar] : []));
-  windows.start?.redraw?.();
   showAutos();
   const s = readState();
   const space = bestiary();

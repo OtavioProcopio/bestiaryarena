@@ -2,7 +2,8 @@
 import { geneOdds } from '../historico/chances.js';
 import { data, roomStats, seenIn } from '../historico/batalhas.js';
 import { dustOf } from '../inventario/itens.js';
-import { contextOf, openRooms } from '../nucleo/jogo.js';
+import { contextOf } from '../nucleo/jogo.js';
+import { huntRooms } from '../nucleo/proibicoes.js';
 
 const SELL = 65; // gold médio de uma criatura vendida, visto nas vendas do bot
 const SQUEEZE = 10; // poeira de espremer uma amarela
@@ -14,7 +15,7 @@ export function goldSpots() {
   const stats = roomStats();
   const drops = perWin((b) => (b.d ? 1 : 0)) ?? 1;
   const perStamina = (perWin((b) => (b.c ? b.o / b.c : 0)) ?? GOLD_GUESS / 12);
-  return openRooms().map((room) => {
+  return huntRooms().map((room) => {
     const seen = seenIn(room.id, stats);
     const each = (seen?.wins >= 3 ? seen.gold / seen.wins : perStamina * room.staminaCost) + drops * SELL;
     return { room, each: Math.round(each), value: each / room.staminaCost };
@@ -24,7 +25,7 @@ export function goldSpots() {
 // Poeira vem de desencantar os itens que caem (stamina / 720 por vitória, o dobro no boosted) e de espremer as amarelas.
 export function dustSpots() {
   const boosted = contextOf('daily')?.boostedMap?.roomId;
-  return openRooms().map((room) => {
+  return huntRooms().map((room) => {
     let foes = [];
     try { foes = globalThis.state.utils.getBoardMonstersFromRoomId(room.id).filter((v) => v.villain !== false); } catch (_) { /* mapa sem inimigos agora */ }
     const mine = room.id === boosted;

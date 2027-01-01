@@ -1,7 +1,9 @@
 // Luta em um mapa, com o melhor time, até um objetivo ser cumprido.
 import { Halt } from '../nucleo/erros.js';
-import { startBattle } from './autoplay.js';
+import { foughtSince, startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from './preparo.js';
+import { reached } from './andares.js';
+import { floorFor, lower } from './melhor-andar.js';
 import { percentOf, readyTeam, searchTeams, settled } from './times.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { tally } from '../historico/batalhas.js';
@@ -34,11 +36,15 @@ export async function farmBest({ spots, done, what, status, mine, max, picker = 
   throw new Halt(closest ? 'O melhor time vence só ' + closest.chance + '% em ' + closest.name + ' e o mínimo é ' + cfg.copyChance + '%. Não vou gastar stamina.' : 'Nenhum mapa aberto dá isto hoje.');
 }
 
-export async function fightUntil({ room, team, done, what, status, mine, max = Infinity, min = cfg.copyChance, floor = 0, picker = null, losses = 5 }) {
+export async function fightUntil({ room, team, done, what, status, mine, max = Infinity, min = cfg.copyChance, floor = null, picker = null, losses = 5, kind = 'xp', swap = !picker }) {
+  // floor null = o andar que mais rende, ou o que você escolheu. Quem diz o andar (selada, subir) fica nele.
+  const auto = floor === null;
+  let at = { floor: floor ?? 0, goal: floor ?? 0 };
+  let base = team;
   if (!team) {
     await ensureRoom(mine);
     status('Procurando um time para ' + roomName(room.id) + '...');
-    team = await knownTeam(room.id, mine);
+    base = team = await knownTeam(room.id, mine);
   }
   if (!team || percentOf(team) < min) throw new Halt('O melhor time vence só ' + (team ? percentOf(team) : 0) + '% em ' + roomName(room.id) + '. Não vou gastar stamina.');
   let battles = 0;
@@ -49,25 +55,34 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
     const gone = () => team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
     if (picker?.stale(room) || gone()) {
       status('Refazendo o time para ' + roomName(room.id) + '...');
-      const next = floor ? null : await picker?.next(room) ?? await knownTeam(room.id, mine);
+      const next = floor || team.fixed ? null : await picker?.next(room) ?? await knownTeam(room.id, mine);
       if (!next || percentOf(next) < min) throw new Halt('O time mudou e o melhor de agora não vence o bastante em ' + roomName(room.id) + '. Não vou gastar stamina.');
-      team = next;
+      base = team = next;
       log('Time novo em ' + roomName(room.id) + ' (vence ' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good');
     }
     if (battles >= battleCap()) throw new Halt('Limite de ' + battleCap() + ' batalhas atingido (' + what + ').');
+    if (auto) {
+      at = await floorFor(room, base, mine, { min: estado.floorPick === null ? Math.max(min, picker ? cfg.masterChance : min) : min, swap: swap && !base.fixed, kind });
+      team = { ...at.team, fixed: base.fixed };
+      if (percentOf(team) < min) throw new Halt('Em ' + (100 + 20 * at.goal) + '% de ' + roomName(room.id) + ' este time vence só ' + percentOf(team) + '%, e o mínimo é ' + min + '%. Não gastei stamina.');
+    }
+    const name = roomName(room.id) + (at.floor ? ' em ' + (100 + 20 * at.floor) + '%' : '');
     await ensureStamina(room.staminaCost, mine, true);
-    gotoRoom(room.id, floor);
-    placeTeam(team, 'autoplay', floor);
-    status('Lutando em ' + roomName(room.id) + ' (' + what + '). STOP pausa.');
-    estado.doing = what + ' em ' + roomName(room.id);
-    await readyToFight(room.id, team, mine, floor);
+    if (gone()) continue; // abrir vaga ou evoluir pode ter consumido alguém
+    gotoRoom(room.id, at.floor);
+    placeTeam(team, 'autoplay', at.floor);
+    status('Lutando em ' + name + ' (' + what + '). STOP pausa.');
+    estado.doing = what + ': ' + name;
+    await readyToFight(room.id, team, mine, at.floor);
     const before = { ...tally };
-    await startBattle(() => done() || !!picker?.stale(room), Math.min(max, battleCap()) - battles);
+    await startBattle(() => done() || !!picker?.stale(room) || (at.floor < at.goal && reached(room.id) >= at.floor), Math.min(max, battleCap()) - battles);
     if (run.phase === 'idle') throw new Halt('A batalha não começou.');
     await sessionEnd(room.staminaCost, mine);
-    const fought = tally.fights - before.fights || run.runs;
+    const fought = foughtSince(before);
     battles += Math.max(1, fought);
     failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
+    // Num andar alto escolhido pelo bot, perder várias seguidas é sinal de descer, não de parar.
+    if (auto && at.floor && estado.floorPick === null && failed >= 3) { lower(room.id, at.floor); log('Perdi ' + failed + ' seguidas em ' + name + '. Desço um andar.', 'warn'); failed = 0; }
     if (failed >= losses) throw new Halt('Foram ' + failed + ' batalhas sem vencer. Parei para não gastar mais stamina.');
   }
   return battles;

@@ -17,6 +17,7 @@ export const estado = {
   species: new Set(), // espécies que o plano está masterizando: as cópias úteis delas não saem
   withDice: new Set(), // destas, também não saem as que os dados do plano vão rolar
   combo: null, // caçada que serve a vários passos: { room, steps, text }
+  floorPick: null, // andar escolhido por você para a caçada de agora. null = o bot usa o que mais rende
   step: null, // passo do plano que está rodando
   chosen: new Set(), // criaturas que você escolheu no Upar: a creche não leva
   diceOver: false, // o limite de dados da tarefa acabou: daqui em diante só vale cópia que cai na cor certa

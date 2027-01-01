@@ -1,8 +1,7 @@
 // Janela Meus mapas: a chance em cada mapa aberto e o que falta onde ainda não dá para vencer.
 import { whatIsMissing } from '../batalha/analise.js';
 import { loadMaps, searchTeams } from '../batalha/times.js';
-import { button, ico, make, openPanel, windows } from './base.js';
-import { openStart } from './iniciar.js';
+import { button, closeWindow, goTab, ico, make, openPanel, windows } from './base.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
 import { gotoRoom, openRooms, player, roomName } from '../nucleo/jogo.js';
@@ -20,7 +19,9 @@ export function resultText({ agora, chance, falta }) {
 
 function goFight(room) {
   try { gotoRoom(room.id); } catch (error) { return log(error instanceof Halt ? error.message : 'Não consegui abrir o mapa.', 'warn'); }
-  openStart();
+  cfg.huntRoom = '';
+  closeWindow('maps');
+  goTab('cacar');
 }
 
 export function openMaps() {

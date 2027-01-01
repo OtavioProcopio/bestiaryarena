@@ -13,7 +13,7 @@ const realistic = (() => {
 async function useRealistic(h, withMap) {
   await h.page.evaluate(({ x, withMap }) => {
     Object.assign(game.ctx.player, { monsters: x.monsters, equips: x.equips });
-    state.utils.getMonster = (id) => ({ metadata: { name: x.names[id] } }); state.utils.ROOMS = !withMap ? [] : [{ id: 'r', type: 'single', maxTeamSize: 5, staminaCost: 3, file: { data: { hitboxes: Array(165).fill(false), blocked: [] } } }];
+    state.utils.getMonster = (id) => ({ metadata: { name: x.names[id] } }); state.utils.ROOMS = !withMap ? [] : [{ id: 'r', type: 'single', isUnlocked: () => true, maxTeamSize: 5, staminaCost: 3, file: { data: { hitboxes: Array(165).fill(false), blocked: [] } } }];
     game.antes = JSON.stringify([game.ctx.board.mode, game.ctx.board.boardConfig]);
   }, { x: realistic, withMap });
 }
@@ -70,7 +70,7 @@ const DICE = { stamina1: 0, diceManipulator1: 900, diceManipulator2: 0, diceMani
 const HELPS = { allowSell: 0, allowEvolve: 0, allowPotion: 0, allowFuse: 0, allowOpen: 0, allowCare: 0 };
 async function plano(h, steps, { helps = false, start = true } = {}) {
   await h.page.evaluate(({ steps, set }) => {
-    localStorage.setItem('bestiarybot-ng-plano', JSON.stringify({ steps: steps.map((s, i) => ({ id: 'x' + i, who: [], ...s })), gone: [], made: true }));
+    localStorage.setItem('bestiarybot-ng-plano', JSON.stringify({ steps: steps.map((s, i) => ({ id: 'x' + i, who: [], ...s })), gone: [], made: true, own: 1 }));
     localStorage.setItem('bestiarybot-ng', JSON.stringify({ ...JSON.parse(localStorage.getItem('bestiarybot-ng')), ...set }));
   }, { steps, set: { ...(!helps && HELPS), ...h.cfg } });
   await h.load();

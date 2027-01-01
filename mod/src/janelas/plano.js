@@ -1,6 +1,7 @@
-// Aba Plano: os passos na ordem que você quer, com o editor de cada um ali mesmo.
-import { TOP, floorName, reached } from '../batalha/andares.js';
-import { face, ico, make, button } from './base.js';
+// Aba Fila: os passos na ordem que você quer, com o editor de cada um ali mesmo.
+import { floorsOf } from '../batalha/cacada.js';
+import { TOP, floorName, hasFloors, reached } from '../batalha/andares.js';
+import { face, goTab, ico, make, button } from './base.js';
 import { picker } from './escolher.js';
 import { dropSpots } from '../historico/chances.js';
 import { itemSpots } from '../inventario/itens.js';
@@ -8,7 +9,7 @@ import { cfg, saveConfig } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
 import { estado } from '../nucleo/estado.js';
 import { big, pct, shortExp } from '../nucleo/formato.js';
-import { genesOf, openRooms, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
+import { genesOf, rarityOf, openRooms, player, roomName, speciesName, stock } from '../nucleo/jogo.js';
 import { notify } from '../nucleo/avisos.js';
 import { runTask } from '../nucleo/tarefas.js';
 import { potionText } from '../objetivos/estamina.js';
@@ -16,12 +17,11 @@ import { sealedText, trySealed } from '../objetivos/seladas.js';
 import { farmChoices } from '../objetivos/objetivos.js';
 import { addSteps, dropStep, editStep, findStep, kindKey, moveStep, plan, putBack } from '../plano/plano.js';
 import { stuckWhy } from '../plano/rodar.js';
-import { rebuild } from '../plano/sugerir.js';
+import { suggestOne } from '../plano/sugerir.js';
 import { TYPES, knownLevel, viewOf } from '../plano/tipos.js';
 import { BOOSTED, roomFor, tryPicked } from '../treino/escolhido.js';
 import { closedText, pathCost, pathOf } from '../treino/copias.js';
 import { masteryList, planOf } from '../treino/maestria.js';
-import { sequence } from '../treino/ranking.js';
 import { tryLocal } from '../treino/da-sala.js';
 import { xpOf } from '../treino/xp.js';
 
@@ -33,6 +33,7 @@ let adding = false;
 let toast = null; // { text, undo, until }
 let tests = new Map(); // passo -> { sign, text, ok }
 
+export const clearToast = () => { toast = null; };
 const say = (text, undo) => { toast = { text, undo, until: Date.now() + UNDO_MS }; notify('plano'); };
 const mon = (id) => player()?.monsters.find((m) => m.id === id);
 
@@ -42,9 +43,8 @@ export function sendToPlan(steps) {
   const added = addSteps(fresh.map((s) => ({ ...(TYPES[s.do].amount && { amount: TYPES[s.do].amount }), ...(s.do === 'masterizar' && { dice: cfg.planDice }), ...s, mine: 1 })));
   open = null;
   adding = false;
-  cfg.tab = 'plano';
-  saveConfig();
-  say(!added.length ? 'Já estava no plano.' : added.length > 1 ? added.length + ' passos entraram no fim do plano.' : TYPES[added[0].do].title(added[0]) + ' entrou no fim do plano.', added.length ? () => { for (const s of added) dropStep(s.id); } : null);
+  goTab('plano');
+  say(!added.length ? 'Já estava na fila.' : added.length > 1 ? added.length + ' passos entraram no fim da fila.' : TYPES[added[0].do].title(added[0]) + ' entrou no fim da fila.', added.length ? () => { for (const s of added) dropStep(s.id); } : null);
 }
 
 function faces(step) {
@@ -119,8 +119,7 @@ function whoField(step, type) {
   return box;
 }
 function whoPicker(step, type) {
-  const place = new Map(sequence().filter((x) => x.plan).map((x, i) => [x.plan.m.id, i]));
-  const all = masteryList({ shinies: true }).filter((x) => (type.one || x.expLeft) && !step.who.includes(x.m.id)).sort((a, b) => (place.get(a.m.id) ?? 999) - (place.get(b.m.id) ?? 999));
+  const all = masteryList({ shinies: true }).filter((x) => (type.one || x.expLeft) && !step.who.includes(x.m.id)).sort((a, b) => Number(!!b.m.shiny) - Number(!!a.m.shiny) || rarityOf(genesOf(b.m)) - rarityOf(genesOf(a.m)) || a.effort - b.effort);
   return picker(all.map((x) => ({ key: x.m.id, node: face(x.m.gameId, genesOf(x.m), x.m.shiny), name: speciesName(x.m), small: 'nv ' + x.level + ' · ' + genesOf(x.m) + '%' })), (id) => {
     if (type.one) picking = null;
     editStep(step.id, { who: type.one ? [id] : [...step.who, id] });
@@ -139,8 +138,8 @@ function roomField(step) {
   const rooms = counted ? spots.map((x) => [x.room.id, roomName(x.room.id) + ' · ' + pct(x.chance) + ' por vitória'])
     : step.do === 'subir' ? openRooms().filter((r) => reached(r.id) >= 0).map((r) => [r.id, roomName(r.id) + ' · no ' + reached(r.id)])
       : openRooms().sort((a, b) => xp(b) - xp(a)).map((r) => [r.id, roomName(r.id) + ' · ' + r.staminaCost + ' de stamina']);
-  const first = [['', step.do === 'subir' ? 'Todas, uma de cada vez' : 'O bot escolhe o melhor']];
-  if (!counted && step.do !== 'subir') first.push([BOOSTED, 'O boosted do dia']);
+  const first = [['', step.do === 'subir' ? 'Todas, uma de cada vez' : step.do === 'mapa' ? 'Escolha o mapa' : 'O bot escolhe o melhor']];
+  if (!counted && !['subir', 'mapa'].includes(step.do)) first.push([BOOSTED, 'O boosted do dia']);
   return field('Mapa', select('room', [...first, ...rooms], step.room, (room) => editStep(step.id, { room })));
 }
 const FIELDS = {
@@ -162,6 +161,12 @@ const FIELDS = {
     return field('Parar no', select('until', [[0, 'Completa: tier 4, nível 50'], ...[1, 2, 3, 4].filter((t) => t > now).map((t) => [t, 'Tier ' + t])], step.until, (t) => editStep(step.id, { until: Number(t) })));
   },
   floor: (step) => field('Parar no', select('until', [[0, 'Até onde vencer (' + cfg.climbTo + ')'], ...Array.from({ length: TOP }, (_, i) => [i + 1, floorName(i + 1).replace('andar', 'Andar')])], step.until, (n) => editStep(step.id, { until: Number(n) }))),
+  at: (step) => {
+    const room = step.room && roomFor(step.room);
+    const list = room ? floorsOf(room) : Array.from({ length: hasFloors() ? 11 : 1 }, (_, i) => i);
+    return field('Dificuldade', select('at', [[-1, 'A que mais rende'], ...list.map((f) => [f, (100 + 20 * f) + '%'])], step.at, (n) => editStep(step.id, { at: Number(n) })));
+  },
+  team: (step) => field('Time', select('team', [['xp', 'Mais XP'], ['rapido', 'Mais rápido']], step.team, (team) => editStep(step.id, { team }))),
   amount: (step, type) => {
     const box = make('div', 'stepper');
     const by = type.unit === 'batalhas' ? 10 : 1;
@@ -230,7 +235,7 @@ const NOTES = {
 
 function editor(step, type) {
   const box = make('div', 'ed');
-  if (step.why) box.append(make('p', 'why', 'Por que está aqui: ' + step.why));
+  if (step.why) box.append(make('p', 'why', 'Por que sugeri: ' + step.why));
   for (const key of type.fields) {
     box.append(FIELDS[key](step, type));
     if (picking === step.id && key === 'who') box.append(whoPicker(step, type));
@@ -300,9 +305,11 @@ function freshen(card, first) {
   if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(...(text ? [cycleOf(v.cycle)] : [])); }
 }
 
+const MAIN = ['masterizar', 'upar', 'mapa', 'task', 'zerar', 'subir'];
+let more = false;
 function kinds() {
   const box = make('div', 'kinds');
-  for (const [key, type] of Object.entries(TYPES)) {
+  for (const [key, type] of Object.entries(TYPES).filter(([k]) => more || MAIN.includes(k)).sort(([a], [b]) => MAIN.indexOf(b) < 0 ? -1 : MAIN.indexOf(a) < 0 ? 1 : MAIN.indexOf(a) - MAIN.indexOf(b))) {
     const b = make('button', '', null, () => {
       adding = false;
       const [step] = addSteps([{ do: key, amount: type.amount ?? 0, mine: 1, ...(key === 'masterizar' && { dice: cfg.planDice }) }]);
@@ -317,6 +324,7 @@ function kinds() {
     b.append(ico(type.icon), text);
     box.append(b);
   }
+  if (!more) box.append(make('button', 'link', 'Mais tipos…', () => { more = true; drawn = ''; notify('plano'); }));
   return box;
 }
 
@@ -342,17 +350,16 @@ export function planPage() {
 export function drawPlan() {
   if (!page?.isConnected || dragging) return;
   if (!player()) { page.replaceChildren(make('p', 'empty', 'Aguardando o jogo carregar...')); drawn = ''; return; }
-  if (!plan.made) try { rebuild(); } catch (_) { return; } // primeira vez: já abre com um plano pronto. Sem o motor do jogo, tenta de novo depois
   const sign = JSON.stringify([plan.steps.map((s) => ({ ...s, got: 0 })), open, picking, adding, estado.busy]);
   if (sign !== drawn) {
     drawn = sign;
     const at = page.scrollTop;
     const top = make('div', 'top');
-    top.append(make('b', '', 'Seu plano'), make('button', 'link', 'Montar de novo', () => { const undo = rebuild(); open = null; say('Montei as sugestões de novo. O que você criou ou mudou ficou.', undo); }));
+    top.append(make('b', '', 'Sua fila'), make('button', 'link', 'Sugerir um passo', () => { let step = null; try { step = suggestOne(); } catch (_) { /* sem o motor do jogo */ } open = null; say(step ? TYPES[step.do].title(step) + ': ' + step.why : 'Não tenho o que sugerir agora.', step && (() => dropStep(step.id, { forget: true }))); }));
     const list = make('div', 'steps2');
     list.append(...plan.steps.map(cardOf));
-    const add = button('add', null, adding ? 'Cancelar' : '+ Adicionar ao plano', () => { adding = !adding; notify('plano'); });
-    page.replaceChildren(top, list, ...(plan.steps.length ? [] : [make('p', 'empty', 'Plano vazio. Ao começar, o bot monta um com o que mais rende para a sua conta.')]), add, ...(adding ? [kinds()] : []));
+    const add = button('add', null, adding ? 'Cancelar' : '+ Pôr na fila', () => { adding = !adding; more = false; notify('plano'); });
+    page.replaceChildren(top, list, ...(plan.steps.length ? [] : [make('p', 'empty', 'A fila está vazia, e o bot não põe nada sozinho. Serve para deixar várias coisas em ordem. Para só caçar num mapa, use a aba Caçar.')]), add, ...(adding ? [kinds()] : []));
     page.scrollTop = at;
     if (adding) reveal('.kinds');
     else if (open !== shown) reveal('.pc.open');
