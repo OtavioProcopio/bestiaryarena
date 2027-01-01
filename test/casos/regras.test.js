@@ -31,7 +31,7 @@ test('regras: tirar os dados do passo no meio para no dado seguinte e o plano co
 }, { teamSeconds: 1, diceMax: 5000 });
 test('regras: sem deixar consumir cópias, a automática avisa e espera; deixando, sobe', { board: { mode: 'autoplay' } }, async (h) => {
   await useEngine(h); await almost(h); await drop(h, 16.4); await h.auto('evolve'); await h.says('Mas você não deixou o bot consumir cópias'); await h.page.waitForTimeout(6000); assert.deepEqual(await h.calls(), []);
-  await h.config('Masterizar'); await h.page.getByLabel('Deixar o bot: Consumir cópias').click(); await h.click('Salvar'); await h.says('subiu para o tier 4', 12000);
+  await h.config('Masterizar'); await h.page.getByLabel('Deixar o bot: Consumir cópias').click(); await h.says('subiu para o tier 4', 12000);
 }, { allowEvolve: 0 });
 test('regras: o que você manda clicando passa, mesmo sem deixar o bot', {}, async (h) => {
   await h.menu('Beber uma poção'); await h.says('Poção Mini usada'); assert.equal((await h.calls()).length, 1);
@@ -47,8 +47,8 @@ test('regras: o que você marcou nunca sai, nem com o bestiário cheio; e sai da
   await useEngine(h); await h.page.evaluate(() => { const list = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('amarela', 1, 16.4, { exp: 5 }), mon('roxa', 1, 15, { exp: 5 }), mon('azul', 1, 12.4, { exp: 5 }), mon('verde', 1, 10.4, { exp: 5 }), mon('urso', 2, 12, { exp: 30, tier: 0 }), mon('ursoCinza', 2, 4, { exp: 5, tier: 0 }), mon('longe', 7, 19, { exp: 5 }), mon('longe2', 7, 12.4, { exp: 5 })];
     while (list.length < 40) list.push(mon('t' + list.length, 3, 9, { exp: 5, locked: true })); game.ctx.player = { ...game.ctx.player, monsters: list, boardConfigs: {}, daycareSlots: [] }; game.ctx.board.boardConfig = []; });
   await h.config('Venda'); assert.deepEqual([await h.page.locator('input[name=sell-amarela]').isChecked(), await h.page.locator('input[name=sell-roxa]').isChecked(), await h.page.locator('input[name=sell-azul]').isChecked()], [true, true, false]);
-  await h.page.locator('input[name=sell-azul]').check(); await h.click('Salvar'); await h.auto('sell'); await h.page.waitForTimeout(9000); assert.deepEqual((await h.calls()).map((c) => c[1]), ['ursoCinza', 'verde']);
-  await h.config('Venda'); await h.page.locator('input[name=sell-azul]').uncheck(); await h.click('Cancelar'); await h.config('Venda'); assert(await h.page.locator('input[name=sell-azul]').isChecked()); await h.page.locator('input[name=sell-azul]').uncheck(); await h.click('Salvar'); await h.page.waitForTimeout(6000); assert.deepEqual((await h.calls()).map((c) => c[1]), ['ursoCinza', 'verde', 'azul']);
+  await h.page.locator('input[name=sell-azul]').check(); await h.auto('sell'); await h.page.waitForTimeout(9000); assert.deepEqual((await h.calls()).map((c) => c[1]), ['ursoCinza', 'verde']);
+  await h.config('Venda'); await h.page.locator('input[name=sell-azul]').uncheck(); await h.page.getByText('✓ Salvo').waitFor(); await h.page.waitForTimeout(6000); assert.deepEqual((await h.calls()).map((c) => c[1]), ['ursoCinza', 'verde', 'azul']);
   await h.load(); await h.config('Venda'); assert(await h.page.locator('input[name=sell-amarela]').isChecked());
 }, { freeSlots: 8 });
 test('regras: quem vem da versão antiga guarda os limites e volta com espremer desligado', {}, async (h) => {

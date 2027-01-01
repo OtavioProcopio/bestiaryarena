@@ -1,7 +1,7 @@
 // Configurações: campos da janela, padrões e o que fica salvo no navegador.
 import { DICE_NAMES, RARITY_MANY, SCROLL_NAMES, STORE_KEY, YES_NO } from './constantes.js';
 
-const PHONE = innerWidth <= 640; // no celular começa recolhido, embaixo, para o jogo aparecer, e procura time por mais tempo, porque simula menos por segundo
+const PHONE = innerWidth <= 640 || innerHeight <= 500; // no celular começa encolhido na lateral, para o jogo aparecer, e procura time por mais tempo, porque simula menos por segundo
 
 // [chave, rótulo, padrão, mínimo, máximo]
 export const FIELDS = {
@@ -71,7 +71,7 @@ export const FIELDS = {
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
 export const CHOICES = { scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
-export const defaults = { sellNever: '', bans: '', mains: '', spares: '', noRooms: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), tab: 'cacar', huntRoom: '', huntAt: -1, huntTeam: 'xp', huntWho: '', huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, logOpen: 0, herdShow: 'evoluindo' };
+export const defaults = { sellNever: '', bans: '', mains: '', spares: '', noRooms: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), panel: 1, nubLeft: 0, nubY: 620, tab: 'cacar', huntRoom: '', huntAt: -1, huntTeam: 'xp', huntWho: '', huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, herdShow: 'evoluindo' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 
 function loadConfig() {

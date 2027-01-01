@@ -1,5 +1,6 @@
 // Em que andar lutar. A stamina é a mesma em todos, e o jogo promete recompensa melhor quanto mais alto.
 // Então vale o andar que mais rende descontando as derrotas, e não o primeiro.
+import { counting } from '../nucleo/conta.js';
 import { RED, TOP, ceiling, hasFloors, reached } from './andares.js';
 import { percentOf, rateTeam, readyTeam } from './times.js';
 import { roomStats } from '../historico/batalhas.js';
@@ -46,7 +47,7 @@ export function topFloor(room) {
 const MOST = 6; // andares testados por conta
 // O andar que mais rende para este time: { floor, team }. min: chance mínima. Só testa o que pode passar do melhor já visto.
 // swap: outra formação que já venceu mais alto pode entrar no lugar (quando não importa quem ganha a XP).
-export async function bestFloor(room, team, mine, { min = 60, swap = false, kind = 'xp', onTry = () => {} } = {}) {
+export const bestFloor = (room, team, mine, { min = 60, swap = false, kind = 'xp', onTry = () => {} } = {}) => counting('Vendo que dificuldade rende mais em ' + roomName(room.id), async (report) => {
   const top = topFloor(room);
   let best = { floor: 0, team, value: team.vitoria };
   const tries = [];
@@ -54,6 +55,7 @@ export async function bestFloor(room, team, mine, { min = 60, swap = false, kind
   const value = (t, f) => t.vitoria * worthAt(f, kind);
   const test = async (floor) => {
     onTry(floor);
+    report(tries.length / MOST, 'Testando a dificuldade ' + (100 + 20 * floor) + '% em ' + roomName(room.id));
     let rated = await rateTeam(room.id, team.pecas, mine, undefined, floor, min);
     if (swap && percentOf(rated) < min) rated = await readyTeam(room.id, mine, { floor, min }) ?? rated;
     tries.push({ floor, win: percentOf(rated) });
@@ -69,7 +71,7 @@ export async function bestFloor(room, team, mine, { min = 60, swap = false, kind
   const last = lo - 1;
   for (let f = last - 1; f > 0 && tries.length < MOST && worthAt(f, kind) > best.value; f--) if (!tries.some((x) => x.floor === f)) await test(f);
   return { ...best, tries };
-}
+});
 
 // O que toda caçada pergunta antes de lutar: { floor: o de agora, goal: o que quer chegar, team }.
 // Andar novo só abre vencendo o de baixo, então a subida é um por vez. Com um andar escolhido por você, é ele.

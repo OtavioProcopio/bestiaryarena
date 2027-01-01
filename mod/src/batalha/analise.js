@@ -1,5 +1,6 @@
 // O que falta para vencer um mapa: imagina criaturas e itens melhores, luta em memória e
 // desfaz cada melhora que não faz diferença. O que sobra é o que você precisa conseguir.
+import { inSeries } from '../nucleo/conta.js';
 import { engine } from './motor.js';
 import { noteMap, percentOf, rateTeam, searchTeams, setupOf } from './times.js';
 import { dropSpots } from '../historico/chances.js';
@@ -73,7 +74,7 @@ function describe(x, base) {
 export async function whatIsMissing(roomId, status, mine, { floor = 0, goal = cfg.clearChance, known = null } = {}) {
   const note = (info) => { if (!floor) noteMap(roomId, info); };
   const starts = known ? [setupOf(known)] : [];
-  const search = (label, deck) => searchTeams(roomId, 'seguranca', (percent) => status(label + ': ' + percent + '%', percent), mine, { seconds: Math.min(floor ? FLOOR_SECONDS : SECONDS, cfg.teamSeconds), deck, floor, starts, quick: !!floor });
+  const search = (label, deck) => searchTeams(roomId, 'seguranca', (percent) => status(label + ': ' + percent + '%', percent), mine, { label: label + ', ' + roomName(roomId), seconds: Math.min(floor ? FLOOR_SECONDS : SECONDS, cfg.teamSeconds), deck, floor, starts, quick: !!floor });
   const now = known ?? (await search('Com o que você tem', null)).teams[0];
   const agora = percentOf(now);
   if (agora >= goal) return { agora, chance: agora, falta: [], time: now };
@@ -82,7 +83,7 @@ export async function whatIsMissing(roomId, status, mine, { floor = 0, goal = cf
   const creatures = new Map(p.monsters.filter((m) => Number.isFinite(m.exp) && !((m.tier ?? 0) > 4)).map((m) => [m.id, creatureSteps(m)]));
   const items = new Map(p.equips.map((e) => [e.id, itemSteps(e)]));
   // Quem procura a selada ainda não tem como despertar: nos andares altos essa saída não ajuda.
-  for (const stage of floor ? STAGES.filter((s) => !s.awaken) : STAGES) {
+  for (const [, stage] of inSeries(floor ? STAGES.filter((s) => !s.awaken) : STAGES)) {
     const deck = {
       monsters: [...p.monsters.map((m) => (creatures.has(m.id) ? stage.creature(creatures.get(m.id)) : m)), ...(stage.extra?.() ?? [])],
       equips: p.equips.map((e) => stage.item(items.get(e.id)))

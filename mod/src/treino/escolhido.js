@@ -1,4 +1,5 @@
 // Treino no mapa que você escolheu, levando o máximo de criaturas que ganham XP e ainda vencendo.
+import { inSeries } from '../nucleo/conta.js';
 import { recall, remember, world } from '../batalha/memoria.js';
 import { percentOf, readyTeam, searchTeams } from '../batalha/times.js';
 import { takeOut } from '../inventario/vaga-creche.js';
@@ -39,7 +40,7 @@ export async function pickedTeam({ room, id = null, min = cfg.masterChance }, st
   const worth = (t) => t.criaturas.reduce((sum, c) => sum + (learners.get(c.id) || 0), 0);
   status('Conferindo o time guardado...', 0);
   const old = await recall(key, min, mine);
-  if (old) {
+  if (old && (!id || old.team.criaturas.some((c) => c.id === id))) {
     const team = await fillGaps(room, old.team, new Set([...learners.keys(), id]), mine);
     if (id || worth(team)) return { room, team, known: true, good: true };
   }
@@ -51,8 +52,7 @@ export async function pickedTeam({ room, id = null, min = cfg.masterChance }, st
   const seconds = Math.max(2, Math.round(cfg.teamSeconds / 2));
   let closest = null;
   // Primeiro com o máximo de vagas para quem ganha XP. Se assim não vence, com o time mais forte em volta da fixa.
-  for (const opts of [{ learners }, {}]) {
-    if (opts.learners ? !learners.size : !id) continue;
+  for (const [, opts] of inSeries([{ learners }, {}].filter((x) => (x.learners ? learners.size : id)))) {
     const { teams } = await searchTeams(room.id, 'velocidade', (percent) => status('Procurando um time em ' + roomName(room.id) + ': ' + percent + '%', percent), mine, { seconds, quick: true, must: m, ...opts });
     const [best] = teams.filter((t) => percentOf(t) >= min && (id || worth(t))).sort((a, b) => worth(b) - worth(a) || b.vitoria - a.vitoria);
     if (best) { remember(key, room.id, best, world()); return { room, team: best, good: true }; }

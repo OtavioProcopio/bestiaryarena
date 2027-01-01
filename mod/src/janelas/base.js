@@ -49,8 +49,8 @@ export function tabs(options, onPick) {
   return { bar, pick };
 }
 
-// Tela de celular: as janelas ocupam a largura toda (veja o fim de estilo.js).
-export const small = () => matchMedia('(max-width: 640px)').matches;
+// Tela de celular, em pé ou deitado (veja o fim de estilo.js).
+export const small = () => matchMedia('(max-width: 640px), (max-height: 500px)').matches;
 export const windows = {};
 // Troca a aba da janela principal, abrindo se estiver recolhida.
 export function goTab(key) {
@@ -90,20 +90,19 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
   // Recolher deixa só a barra e o que estiver marcado com "keep": o jogo aparece e o STOP continua à mão.
   const roll = make('button', '', '', () => setRolled(!win.classList.contains('rolled')));
   const setRolled = (on) => {
-    const bottom = win.offsetTop + win.offsetHeight;
     win.classList.toggle('rolled', on);
     roll.textContent = on ? '+' : '–';
     roll.setAttribute('aria-label', on ? 'Abrir' : 'Recolher');
     if (key === 'main') { cfg.rolled = Number(on); saveConfig(); }
-    // No celular a barra cresce para cima e volta para o mesmo lugar, sem parar no meio da tela.
-    if (win.isConnected) place(win, win.offsetLeft, small() && key === 'main' ? bottom - win.offsetHeight : win.offsetTop);
+    if (win.isConnected && !(key === 'main' && small())) place(win, win.offsetLeft, win.offsetTop); // no celular, quem põe a principal no lugar é o estilo
   };
   win.setRolled = (on) => { if (win.classList.contains('rolled') !== on) setRolled(on); };
-  if (key === 'main') bar.append(roll); else bar.append(roll, close);
-  bar.addEventListener('dblclick', (e) => { if (e.target.tagName !== 'BUTTON') setRolled(!win.classList.contains('rolled')); });
+  // Só a principal recolhe. Nas outras, um botão só: fechar.
+  bar.append(key === 'main' ? roll : close);
+  if (key === 'main') bar.addEventListener('dblclick', (e) => { if (e.target.tagName !== 'BUTTON') setRolled(!win.classList.contains('rolled')); });
   win.addEventListener('pointerdown', () => raise(win), true);
   bar.addEventListener('pointerdown', (e) => {
-    if (e.target.tagName === 'BUTTON') return;
+    if (e.target.tagName === 'BUTTON' || (key === 'main' && small())) return;
     const dx = e.clientX - win.offsetLeft;
     const dy = e.clientY - win.offsetTop;
     const move = (ev) => place(win, ev.clientX - dx, ev.clientY - dy);
@@ -145,7 +144,7 @@ export function beside(win) {
 }
 
 export function confirmAction(title, text, lines, action, onYes) {
-  openPanel('confirm', title, (body) => {
+  const win = openPanel('confirm', title, (body) => {
     body.append(make('p', '', text));
     if (lines.length) {
       const list = make('div', 'list');
@@ -153,10 +152,8 @@ export function confirmAction(title, text, lines, action, onYes) {
       body.append(list);
     }
     const end = make('div', 'end');
-    end.append(
-      make('button', 'btn', 'Cancelar', () => closeWindow('confirm')),
-      make('button', 'btn', action, () => { closeWindow('confirm'); onYes(); })
-    );
+    end.append(make('button', 'btn go wide', action, () => { closeWindow('confirm'); onYes(); })); // desistir é o × da janela
     body.append(end);
   });
+  win.classList.add('ask');
 }

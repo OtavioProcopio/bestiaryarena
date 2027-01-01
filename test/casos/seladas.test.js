@@ -39,7 +39,7 @@ test('andar: os outros objetivos voltam ao primeiro andar antes de lutar', { pla
 test('despertar: mostra o que falta na conta, a selada que serve e a melhor injeção', { player: { flagsB: FLOORS } }, async (h) => {
   await useEngine(h); await ready(h, 9, 15); await h.page.evaluate(() => { const p = game.ctx.player; state.utils.expAtLevel = (l) => l; p.monsters.push(mon('s1', 1, 10, { exp: 50, tier: 5 }), mon('desp', 1, 12, { exp: 60, tier: 6, hp: 5 })); });
   await h.menu('Despertar e seladas'); const text = await h.page.locator('.win.front .body').innerText();
-  for (const t of ['✓ Andares', '○ Despertar: falta comprar', 'PRONTA para despertar', '+5 pontos por 5.000 de gold', 'falta uma selada, que cai em Sewers']) assert(text.replace(/\s+/g, ' ').includes(t), t + ' | ' + text);
+  for (const t of ['✓ Andares', 'Despertar: 65', 'PRONTA para despertar', '+5 pontos por 5.000 de gold', 'Falta uma selada, que cai em Sewers']) assert(text.replace(/\s+/g, ' ').includes(t), t + ' | ' + text);
   await h.page.locator('.step', { hasText: 'Bear 100%' }).locator('button', { hasText: /selada/i }).click(); const [step] = await steps(h); assert.deepEqual([step.do, step.game], ['selada', 2]);
 });
 test('proteção: Gazer nunca entra na venda, mesmo sem trava e com genes baixos', {}, async (h) => {

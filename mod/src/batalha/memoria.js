@@ -1,6 +1,6 @@
 // Contas já feitas: o mapa e o time de cada treino, guardados no navegador para o próximo começar na hora.
 import { STORE_KEY } from '../nucleo/constantes.js';
-import { inDaycareNow, openRooms, player } from '../nucleo/jogo.js';
+import { openRooms } from '../nucleo/jogo.js';
 import { forgetWins, rebuild } from './formacoes.js';
 import { FINAL_SEEDS, forgetMaps, percentOf, rateTeam } from './times.js';
 
@@ -26,8 +26,9 @@ export async function recall(key, min, mine) {
   const x = load()[key];
   const room = x && !x.no && openRooms().find((r) => r.id === x.roomId);
   if (!room) return null;
-  if (!x.setup.every((b) => player().monsters.some((m) => m.id === b.monsterId) && !inDaycareNow(b.monsterId))) return null;
-  const now = await rateTeam(room.id, rebuild(x.setup), mine, FINAL_SEEDS, x.info?.floor ?? 0, min - SLACK);
+  const team = rebuild(x.setup); // quem foi vendida ou está na creche dá o lugar a outra; se ainda vence, serve
+  if (!team) return null;
+  const now = await rateTeam(room.id, team, mine, FINAL_SEEDS, x.info?.floor ?? 0, min - SLACK);
   return percentOf(now) >= min - SLACK ? { room, team: now, sign: x.sign, info: x.info } : null;
 }
 // Já procurei isto há pouco e não deu. sign: o que valia na hora; mudou, vale procurar de novo.

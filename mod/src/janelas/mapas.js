@@ -1,4 +1,5 @@
 // Janela Meus mapas: a chance em cada mapa aberto e o que falta onde ainda não dá para vencer.
+import { inSeries } from '../nucleo/conta.js';
 import { whatIsMissing } from '../batalha/analise.js';
 import { loadMaps, searchTeams } from '../batalha/times.js';
 import { button, closeWindow, goTab, ico, make, openPanel, windows } from './base.js';
@@ -54,7 +55,7 @@ export function openMaps() {
     const all = button('btn', 'refresh', missing.length ? 'Calcular os ' + missing.length + ' que faltam' : 'Calcular todos de novo', () => {
       const list = missing.length ? missing : rooms;
       runTask('Calcular mapas', async (mine) => {
-        for (const [i, room] of list.entries()) await searchTeams(room.id, 'seguranca', (percent) => { status.textContent = (i + 1) + ' de ' + list.length + ', ' + roomName(room.id) + ': ' + percent + '%. STOP para, e o que já foi fica guardado.'; }, mine, { seconds: EACH_SECONDS });
+        for (const [i, room] of inSeries(list)) await searchTeams(room.id, 'seguranca', (percent) => { status.textContent = (i + 1) + ' de ' + list.length + ', ' + roomName(room.id) + ': ' + percent + '%. STOP para, e o que já foi fica guardado.'; }, mine, { seconds: EACH_SECONDS });
         log(list.length + ' mapa(s) calculado(s).', 'good');
       }).then(redraw);
     });

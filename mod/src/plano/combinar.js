@@ -1,8 +1,9 @@
 // Uma caçada que serve a vários passos do plano de uma vez: a stamina é uma só, então vale o mapa em que ela adianta mais coisas.
+import { inSeries } from '../nucleo/conta.js';
 import { RED, TOP, floorName, hasFloors, reached } from '../batalha/andares.js';
 import { fightUntil } from '../batalha/farmar.js';
-import { gaveUp, giveUp } from '../batalha/memoria.js';
-import { hopeless, percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
+import { gaveUp, giveUp, recall, remember } from '../batalha/memoria.js';
+import { forceNow, hopeless, percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
 import { data } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
 import { itemSpots } from '../inventario/itens.js';
@@ -104,21 +105,31 @@ export async function combine(main, others, status, mine) {
   // Quanto do trabalho de cada passo uma stamina faz aqui, comparado com o melhor mapa dele. Somado: quantas caçadas esta vale.
   const worth = (r, learning) => wants.reduce((sum, x) => sum + (x.rate ? x.w * share(x, r) : 0), 0) + (ids.size && manyTop ? xpRate.get(r.id) * learning / manyTop : 0);
   const mainPart = (r) => Math.max(...first.map((x) => (x.rate ? share(x, r) : xpTop ? xpRate.get(r.id) / xpTop : 0)));
-  const list = rooms.map((room) => ({ room, top: worth(room, seats(room)) * (last === room.id ? STAY : 1), part: mainPart(room) })).filter((x) => x.part >= MAIN_LEAST).sort((a, b) => b.top - a.top).slice(0, ROOMS_TRIED);
-  let best = null;
-  for (const [i, { room, top }] of list.entries()) {
-    if (best && best.gain >= top) break;
-    status('Vendo o que dá para juntar em ' + roomName(room.id) + '...');
-    const team = await teamIn(room, must, ids, mine, i < 2 || !best, mine1 ? cfg.masterChance : cfg.copyChance);
-    if (!team) continue;
+  // Com os passos na mesma fase, a escolha é a mesma: volta direto ao mapa e ao time da última vez, sem rever os outros.
+  const key = 'junta:' + main.id;
+  const sign = stageOf(steps) + ids.size;
+  const force = sign + '/' + forceNow();
+  if (gaveUp(key, force)) return null;
+  const min = mine1 ? cfg.masterChance : cfg.copyChance;
+  const look = (room, team) => {
     const inTeam = new Set(team.criaturas.map((c) => c.id));
     const learning = [...ids].filter((id) => inTeam.has(id)).length;
     const served = wants.filter((x) => (x.rate ? share(x, room) > 0 : x.ids.some((id) => inTeam.has(id))));
-    if (!served.some((x) => x.step === main)) continue;
-    const gain = team.vitoria * worth(room, learning) * (last === room.id ? STAY : 1);
-    if (!best || gain > best.gain) best = { room, team, served, learning, gain, floor: 0 };
+    return served.some((x) => x.step === main) && (!must || inTeam.has(must.id)) ? { room, team, served, learning, gain: team.vitoria * worth(room, learning) * (last === room.id ? STAY : 1), floor: 0 } : null;
+  };
+  const old = await recall(key, min, mine);
+  const again = old && old.sign === sign && rooms.some((r) => r.id === old.room.id) ? look(old.room, old.team) : null;
+  const list = again ? [] : rooms.map((room) => ({ room, top: worth(room, seats(room)) * (last === room.id ? STAY : 1), part: mainPart(room) })).filter((x) => x.part >= MAIN_LEAST).sort((a, b) => b.top - a.top).slice(0, ROOMS_TRIED);
+  let best = again;
+  for (const [i, { room, top }] of inSeries(list)) {
+    if (best && best.gain >= top) break;
+    status('Vendo o que dá para juntar em ' + roomName(room.id) + '...');
+    const team = await teamIn(room, must, ids, mine, i < 2 || !best, min);
+    const next = team && look(room, team);
+    if (next && (!best || next.gain > best.gain)) best = next;
   }
-  if (!best) return null;
+  if (!best) { giveUp(key, main.room || (rooms[0]?.id ?? ''), force); return null; }
+  if (!again) remember(key, best.room.id, best.team, sign);
   // Subir a porcentagem vai junto: a stamina é a mesma em todo andar. Nos vermelhos quase nada cai, então quem quer cópia fica abaixo.
   const climb = climbTo(steps, best.room);
   if (climb && (climb.next < RED || !best.served.some((x) => x.drop))) {

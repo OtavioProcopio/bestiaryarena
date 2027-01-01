@@ -35,12 +35,12 @@ function fakeAccount(names) {
   const mon = (id, name, gene, tier, exp) => ({ id, gameId: ids[name], hp: gene, ad: gene, ap: gene, armor: gene, magicResist: gene, tier, exp, locked: false, shiny: false, createdAt: 0 });
   const have = names.filter((n) => ids[n]);
   const list = have.map((n, i) => mon('m' + i, n, 14 + i % 6, i % 3, state.utils.expAtLevel(30 + (i % 3) * 5) - (n === 'Wolf' ? 3 : i % 4) * 9000));
-  for (let i = 0; i < 18; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
+  for (let i = 0; i < 9; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
   list.push(mon('w2', 'Wolf', 19, 0, state.utils.expAtLevel(20))); // a de genes melhores, para mostrar a escolha da principal
   Object.assign(list[2], { shiny: true });
   for (const m of list) if (['m0', 'm9', 'm7'].includes(m.id)) Object.assign(m, { tier: 4, exp: state.utils.expAtLevel(50) }); // três fortes, já masterizadas
   const rooms = Object.fromEntries(state.utils.ROOMS.slice(0, 45).map((r, i) => [r.id, { count: 1, floor: i % 6 }]));
-  state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', flagsB: 1 << 5, gold: 43210, questLog: { ...p.questLog, task: { rank: 17, points: 4, gameId: ids.Wolf, killCount: 18, resetAt: 0 } }, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
+  state.player.send({ type: 'setState', fn: (p) => ({ ...p, loaded: true, name: 'Teste', flagsB: 1 << 5, gold: 43210, questLog: { ...p.questLog, task: { rank: 17, points: 4, gameId: ids.Wolf, killCount: 18, resetAt: 0 }, seashell: { streak: 3, readyAt: Date.now() + 9e7 } }, monsters: list, rooms, equips: [], inventory: { ...p.inventory, stamina1: 5, stamina2: 9, diceManipulator1: 300, diceManipulator2: 20, summonScroll1: 3 } }) });
   // Nada a juntar, vender ou confirmar: assim nenhum automático precisa do servidor durante os prints.
   // Batalhas inventadas, para o quadro de andamento não aparecer zerado.
   const sewers = state.utils.ROOMS[0].id;
@@ -58,9 +58,9 @@ async function open(browser, options) {
   await page.route('**/*', (r) => (r.request().url().includes('/assets/') ? r.continue() : r.abort()));
   await page.evaluate(fakeAccount, NAMES);
   await page.addScriptTag({ content: source });
-  const main = page.getByRole('dialog', { name: 'BestiaryBot NG' });
-  await main.waitFor();
-  if (await main.getByRole('button', { name: 'Abrir', exact: true }).count()) await main.getByRole('button', { name: 'Abrir', exact: true }).click();
+  const main = page.locator('.win.main');
+  await main.waitFor({ state: 'attached' });
+  if (await page.locator('.nub').isVisible()) await page.locator('.nubopen').click();
   return { page, main };
 }
 
@@ -88,6 +88,7 @@ async function tour({ page, main }, prefix, shoot) {
   if (!prefix) {
     await main.locator('.btn', { hasText: 'Ver a chance antes' }).click();
     await main.locator('.tested.good, .tested.bad').waitFor({ timeout: 90000 }).catch(() => console.log('teste da caçada não terminou'));
+    await wait(6000);
   }
   await shoot(prefix + 'cacar');
   await tab('Criaturas');
@@ -109,7 +110,7 @@ async function tour({ page, main }, prefix, shoot) {
   await main.locator('.gear').click();
   await wait(400);
   await shoot(prefix + 'configuracoes', prefix ? undefined : 'Configurações');
-  await page.getByRole('dialog', { name: 'Configurações' }).getByRole('button', { name: 'Cancelar' }).click();
+  await close('Configurações');
   await tab('Caçar');
   if (!prefix) {
     await main.locator('.dots').click();
@@ -129,8 +130,20 @@ async function tour({ page, main }, prefix, shoot) {
     await close('Melhor time');
   }
   await main.locator('.now .go').click();
-  await wait(9000);
+  await page.waitForFunction(() => window.__bestiaryBotNG.registro.some((l) => l.text.includes('Autoplay iniciado')), null, { timeout: 30000 }).catch(() => {});
+  await wait(1200);
+  // No celular ele encolhe sozinho ao começar.
+  const nub = page.locator('.nubopen');
+  if (prefix) { await shoot(prefix + 'encolhido'); if (await nub.isVisible()) await nub.click(); await wait(250); }
   await shoot(prefix + 'rodando');
+  if (!prefix) return;
+  await page.locator('.corner').click();
+  await wait(250);
+  await shoot(prefix + 'registro');
+  await close('Registro');
+  await page.setViewportSize({ width: 839, height: 412 });
+  await wait(350);
+  await shoot(prefix + 'deitado');
 }
 
 const browser = await chromium.launch();
@@ -146,8 +159,8 @@ async function desktop() {
 }
 async function phone() {
   const it = await open(browser, devices['Pixel 7']);
-  // Do celular bastam quatro telas; as outras são iguais às do computador.
-  await tour(it, 'celular-', (file) => /cacar|escolher|criaturas|configuracoes|rodando/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
+  // Do celular bastam estas telas; as outras são iguais às do computador.
+  await tour(it, 'celular-', (file) => /cacar|escolher|criaturas|configuracoes|rodando|registro|encolhido|deitado/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
 }
 await Promise.all([desktop(), phone()]);
 await browser.close();

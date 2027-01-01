@@ -7,14 +7,15 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 | Pasta | O que tem |
 | --- | --- |
 | `nucleo/` | Leitura do jogo, pedidos ao servidor, fila de tarefas, configurações, estado comum e log |
+| `nucleo/conta.js` | Toda conta demorada passa por `counting()`, que diz o que é e quanto falta |
 | `historico/` | Batalhas guardadas, chances de drop e exportação |
-| `batalha/` | Caçada num mapa (`cacada.js`), o andar que mais rende (`melhor-andar.js`), Start e pausa, motor do jogo em memória, procura de time, sandbox e fases |
+| `batalha/` | Caçada num mapa (`cacada.js`), o andar que mais rende (`melhor-andar.js`), Start e pausa, motor do jogo em memória, procura de time, o que já foi calculado (`notas.js`), sandbox e fases |
 | `inventario/` | Poções, pergaminhos, venda, creche, dados de stats, itens e evolução |
 | `roteiro/` | Dicas: recompensas, tasks de caça, loja, runas e despertar |
 | `treino/` | O que falta para evoluir, treino de uma criatura e em grupo |
 | `objetivos/` | Como se faz cada trabalho (task, seladas, poções, subir andares), o que gastou e de quais automáticos precisa |
 | `plano/` | A fila: os passos (`plano.js`), os tipos de passo (`tipos.js`), as sugestões (`sugerir.js`) e quem roda (`rodar.js`) |
-| `janelas/` | Tudo o que aparece na tela, uma janela por arquivo |
+| `janelas/` | Tudo o que aparece na tela, uma janela por arquivo. `pele.js` lê as texturas do próprio jogo |
 | `automaticos.js` | Liga, desliga e roda os automáticos |
 | `inicio.js` | Liga o bot, bate o relógio de 1 segundo e desliga |
 

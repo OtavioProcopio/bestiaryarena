@@ -22,14 +22,16 @@ test('avisa quando a pausa falha', { stuck: true, board: { mode: 'autoplay' } },
 });
 test('configuração valida, salva e volta após recarregar o mod', {}, async (h) => {
   await h.menu('Configurações'); await h.page.locator('.opts nav button', { hasText: 'Venda' }).click(); const f = h.page.locator('input[name=sellBelow]');
-  await f.fill('500'); await h.click('Salvar'); await h.says('fora do permitido'); await f.fill('12'); await h.click('Salvar'); await h.says('salva');
+  await f.fill('500'); await f.press('Tab'); await h.page.getByText('Não salvei').waitFor(); await f.fill('12'); await f.press('Tab'); await h.page.getByText('✓ Salvo').waitFor();
   await h.load(); await h.menu('Configurações'); await h.page.locator('.opts nav button', { hasText: 'Venda' }).click(); assert.equal(await f.inputValue(), '12');
 });
-test('configurações: abas numa janela só, valida todas e liga o automático ao salvar', {}, async (h) => {
-  await h.menu('Configurações'); await h.page.locator('.opts nav button', { hasText: 'Venda' }).click(); await h.page.locator('input[name=sellBelow]').fill('0');
-  await h.page.locator('.opts nav button', { hasText: 'Poções' }).click(); await h.page.locator('input[name=potionBelow]').fill('77'); await h.page.locator('input[name=auto-potion]').check();
-  await h.click('Salvar'); await h.says('fora do permitido'); assert(await h.page.locator('input[name=sellBelow]').isVisible()); await h.click('Padrão desta aba'); await h.click('Salvar'); await h.says('Poção automática LIGADA');
+test('configurações: valor errado não entra, o automático liga na hora, o padrão volta e há tamanho de painel e letra', {}, async (h) => {
+  await h.menu('Configurações'); await h.page.locator('.opts nav button', { hasText: 'Venda' }).click(); await h.page.locator('input[name=sellBelow]').fill('0'); await h.page.locator('input[name=sellBelow]').press('Tab');
+  await h.page.locator('.opts nav button', { hasText: 'Poções' }).click(); await h.page.locator('input[name=potionBelow]').fill('77'); await h.page.locator('input[name=potionBelow]').press('Tab'); await h.page.locator('input[name=auto-potion]').check();
+  await h.says('Poção automática LIGADA'); const set = () => h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng'))); assert.notEqual((await set()).sellBelow, 0);
   assert((await h.page.locator('.now .say').innerText()).includes('poção')); assert.equal(await h.page.evaluate(() => JSON.parse(localStorage.getItem('bestiarybot-ng')).potionBelow), 77);
+  await h.page.getByText('Voltar ao padrão').click(); assert.notEqual((await set()).potionBelow, 77);
+  await h.config('Tamanho da tela'); const w = async () => (await h.page.locator('.win').first().boundingBox()).width; const a = await w(); await h.page.locator('.chip', { hasText: 'Grande' }).click(); assert(await w() > a); await h.page.getByLabel('Letra maior').click(); assert.equal((await set()).textSize, 1);
 });
 test('recolher deixa Começar e STOP à mão e é lembrado', { board: { mode: 'autoplay' } }, async (h) => {
   await useEngine(h); const win = h.page.locator('.win').first(); await win.getByRole('button', { name: 'Recolher' }).click();

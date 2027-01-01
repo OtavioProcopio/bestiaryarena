@@ -1,5 +1,14 @@
 # Versões
 
+## 0.34.0
+- **Celular:** o bot fica encolhido numa abinha na lateral, que você arrasta para onde quiser. Um toque abre. Funciona também com o celular deitado.
+- **Com a cara do jogo:** as janelas usam as texturas, as molduras e a letra do próprio jogo.
+- **Última ação no canto:** uma linha só. Tocou, abre o registro, sem linha repetida nem detalhe técnico.
+- **Porcentagem de verdade:** toda conta demorada diz o que está calculando e quanto falta, mesmo com o bot encolhido.
+- **Janelas mais simples:** menos texto e um botão por ação. Configurações salva sozinha, sem Salvar nem Cancelar.
+- **Tamanho da tela** (menu ⋯): três tamanhos de painel, e letra maior ou menor.
+- **Para de recalcular:** o time que já venceu entra primeiro. O que foi testado, inclusive o que não passou, fica guardado mesmo depois do F5. A Fila volta direto ao último mapa e time enquanto os passos estiverem na mesma fase. Se o time perder 3 seguidas de verdade, as contas guardadas são descartadas.
+
 ## 0.33.0
 - **Regras dentro de Configurações:** cada função tem sua parte, com as caixinhas do que o bot nunca faz e os ajustes juntos. A aba Regras saiu, e a engrenagem ⚙ no topo abre direto. Só vale depois de Salvar.
 - **Ponha quem quiser no time da caçada:** uma ou várias, até as fracas. O bot acha a posição e os itens e completa as vagas, ou vai **só com estas**.

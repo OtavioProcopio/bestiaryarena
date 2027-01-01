@@ -54,7 +54,7 @@ async function teamOn(room, floor, known, mine, { seconds = Math.max(1, Math.rou
   const ready = await readyTeam(room.id, mine, { floor, min });
   if (ready) return ready;
   const near = nearOn(room.id, floor); // o melhor da última vez, mesmo que não tenha bastado: a procura continua dele
-  return (await searchTeams(room.id, 'seguranca', () => {}, mine, { seconds, quick: true, floor, starts: [...(known ? [setupOf(known)] : []), ...(near ? [near] : [])] })).teams[0] ?? null;
+  return (await searchTeams(room.id, 'seguranca', () => {}, mine, { seconds, quick: true, again: true, floor, starts: [...(known ? [setupOf(known)] : []), ...(near ? [near] : [])] })).teams[0] ?? null;
 }
 
 const nearKey = (roomId, floor) => 'quase:' + roomId + ':' + floor;

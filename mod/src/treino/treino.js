@@ -1,4 +1,5 @@
 // Treino de uma criatura até o máximo.
+import { inSeries } from '../nucleo/conta.js';
 import { Halt, Stuck } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
@@ -51,7 +52,7 @@ async function lastTraining(plan, mine) {
   const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
   if (!old || !mayHunt(old.room.id) || old.sign !== signOf(plan) || Date.now() - (old.info.since ?? 0) > DAY || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
   const needy = new Set(masteryList({ shinies: true }).filter((x) => x.expLeft).map((x) => x.m.id));
-  log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(old.room.id) + ', sem recalcular.');
+  log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(old.room.id) + ', sem recalcular.', '', true);
   return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
 }
 // No mapa escolhido, com ela fixa e as outras vagas para quem também ganha XP.
@@ -60,7 +61,7 @@ async function chosenTraining(room, plan, status, mine) {
   if (!spot.good) throw new Stuck(tooWeak(spot));
   const learners = learnerWorth();
   const along = spot.team.criaturas.filter((c) => c.id !== plan.m.id && learners.has(c.id));
-  if (spot.known) log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(room.id) + ', sem recalcular.');
+  if (spot.known) log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(room.id) + ', sem recalcular.', '', true);
   return { room, team: spot.team, forExp: true, same: dropSpots(plan.m.gameId).some((x) => x.room.id === room.id), along: along.map((c) => c.nome), alongIds: along.map((c) => c.id) };
 }
 // where: o mapa escolhido na tela. Vale para a XP; para as cópias, só se ela cair nele.
@@ -98,7 +99,7 @@ async function findTraining(plan, status, mine) {
   // As outras vagas do time vão para quem ainda precisa de XP. Quem já tem as cópias vale mais: evolui e libera as vagas delas.
   const learners = learnerWorth();
   let closest = null;
-  for (const [i, { room, same }] of rooms.entries()) {
+  for (const [i, { room, same }] of inSeries(rooms)) {
     estado.doing = 'treino: testando ' + roomName(room.id);
     status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + rooms.length + ')...');
     const ready = await readyFor(room, forExp ? m : null, learners, mine);

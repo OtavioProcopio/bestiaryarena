@@ -1,4 +1,4 @@
-// BestiaryBot NG 0.33.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.34.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -65,7 +65,7 @@
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.33.0";
+      VERSION = "0.34.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -170,7 +170,7 @@
       };
     }
     function fight(place2, team, seed) {
-      const pieces = [...place2.villains, ...team.map(({ m, e, tile }) => ({
+      const pieces2 = [...place2.villains, ...team.map(({ m, e, tile }) => ({
         ...ally(m),
         tileIndex: tile,
         equip: e ? { gameId: e.gameId, tier: e.tier, stat: e.stat, id: e.id } : null
@@ -180,7 +180,7 @@
       let off;
       try {
         world2.setupGameMap(place2.roomId, place2.file);
-        for (const piece of pieces) world2.spawnMonster({ ...piece, genes: { ...piece.genes } }).tags.add("playerMonster");
+        for (const piece of pieces2) world2.spawnMonster({ ...piece, genes: { ...piece.genes } }).tags.add("playerMonster");
         const foes = [...world2.grid.actors].filter((a) => a.villany.wasSpawnVillain && !a.ignoreForGameEndCondition);
         off = world2.onGameEnd.once((side) => {
           winner = side;
@@ -190,9 +190,9 @@
         let hp = hpOf();
         let damage = 0;
         const measure = () => {
-          const now = hpOf();
-          if (now < hp) damage += hp - now;
-          hp = now;
+          const now2 = hpOf();
+          if (now2 < hp) damage += hp - now2;
+          hp = now2;
         };
         for (let i = 0; !winner; i++) {
           if (i > place2.maxTicks + 1e3) throw new Halt("A simulação não terminou.");
@@ -341,8 +341,8 @@
   }
   function bestiary() {
     const p = player();
-    const size2 = 40 + 10 * (p?.monsterContainerTierGold + p?.monsterContainerTierCoin);
-    return Array.isArray(p?.monsters) && Number.isFinite(size2) ? { have: p.monsters.length, size: size2, full: p.monsters.length >= size2 } : null;
+    const size = 40 + 10 * (p?.monsterContainerTierGold + p?.monsterContainerTierCoin);
+    return Array.isArray(p?.monsters) && Number.isFinite(size) ? { have: p.monsters.length, size, full: p.monsters.length >= size } : null;
   }
   function applyInventory(prev, diff, questLogDiff) {
     const inventory = { ...prev.inventory };
@@ -368,9 +368,9 @@
     if (!s || s.fighting || sessionActive(s) || run.phase !== "idle" || estado.testing) throw new Halt("Termine a batalha atual antes.");
     if (roomNow()?.id !== roomId) globalThis.state.board.send({ type: "selectRoomById", roomId });
     if (roomNow()?.id !== roomId) throw new Halt("O jogo não abriu o mapa " + roomName(roomId) + ".");
-    const onFloor = () => contextOf("board").floor ?? 0;
-    if (onFloor() !== floor) globalThis.state.board.send({ type: "setFloor", floor });
-    if (onFloor() !== floor) throw new Halt("O jogo não abriu o andar " + floor + " de " + roomName(roomId) + ".");
+    const onFloor2 = () => contextOf("board").floor ?? 0;
+    if (onFloor2() !== floor) globalThis.state.board.send({ type: "setFloor", floor });
+    if (onFloor2() !== floor) throw new Halt("O jogo não abriu o andar " + floor + " de " + roomName(roomId) + ".");
   }
   var contextOf, player, visible, sessionActive, stock, humanCheckVisible, findButton, findStart, findPause, isGazer, genesOf, rarityOf, updatePlayer, FLAGS_B, hasFlagB, withFlagB, withFlag, daycareKnown, updateBoard, roomNow, openRooms, roomName, inDaycareNow, itemName;
   var init_jogo = __esm({
@@ -445,20 +445,20 @@
     }
   }
   function knownSetups(roomId, floor = 0) {
-    const ofGame = Object.entries(player()?.boardConfigs || {}).filter(([key, list2]) => key.slice(0, key.lastIndexOf("-")) === roomId && Array.isArray(list2) && list2.length).map(([, setup]) => ({ setup, from: "salva no jogo" }));
-    const won = (read(WINS_KEY)[roomId] || []).map((x) => ({ setup: x.s, from: "que já venceu aqui", f: x.f }));
-    const here = won.filter((x) => x.f >= floor).sort((a, b) => a.f - b.f);
+    const ofGame = Object.entries(player()?.boardConfigs || {}).filter(([key, list2]) => (key === roomId || key.slice(0, key.lastIndexOf("-")) === roomId) && Array.isArray(list2) && list2.length).map(([key, setup]) => ({ setup, from: "salva no jogo", f: key === roomId ? 0 : Number(key.slice(key.lastIndexOf("-") + 1)) || 0 }));
+    const won = [...(read(WINS_KEY)[roomId] || []).map((x) => ({ setup: x.s, from: "que já venceu aqui", f: x.f })), ...ofGame];
+    const here = won.filter((x) => x.f >= floor).sort((a, b) => a.f - b.f).map((x) => ({ ...x, proven: true }));
     const below = won.filter((x) => x.f < floor).sort((a, b) => b.f - a.f);
-    const ours = (loadTeams()[roomId] || []).map((setup) => ({ setup, from: "já calculada" }));
-    return floor ? [...here, ...below, ...ofGame, ...ours] : [...ofGame, ...here, ...ours];
+    return [...here, ...below, ...(loadTeams()[roomId] || []).map((setup) => ({ setup, from: "já calculada" }))];
   }
-  function rebuild(setup) {
+  function rebuild(setup, exact = false) {
     const p = player();
     const away = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
     const free = p.monsters.filter((m) => genesOf(m) !== null && Number.isFinite(m.exp) && !away.has(String(m.id))).sort((a, b) => strength(b) - strength(a));
     const team = setup.map((b) => ({ m: free.find((m) => String(m.id) === String(b.monsterId)) ?? null, e: b.equipId ? p.equips.find((e) => String(e.id) === String(b.equipId)) ?? null : null, tile: b.tileIndex }));
     const taken = (m) => team.some((t) => t.m && (t.m.id === m.id || speciesName(t.m) === speciesName(m)));
     for (const [i, b] of setup.entries()) {
+      if (!team[i].m && exact) return null;
       if (!team[i].m) team[i].m = free.find((m) => m.gameId === b.gameId && !taken(m)) ?? free.find((m) => !taken(m)) ?? null;
       if (b.equipId && b.equipGame && !team[i].e) team[i].e = p.equips.filter((e) => e.gameId === b.equipGame && !team.some((t) => t.e === e)).sort((x, y) => y.tier - x.tier)[0] ?? null;
     }
@@ -485,6 +485,172 @@
       sameTeam = (a, b) => a.length === b.length && a.every((x) => b.some((y) => y.monsterId === x.monsterId && y.tileIndex === x.tileIndex && y.equipId === x.equipId));
       wonSince = (ms) => new Set(Object.values(read(WINS_KEY)).flat().filter((x) => Date.now() - x.em < ms).flatMap((x) => x.s.map((b) => String(b.monsterId))));
       strength = (m) => globalThis.state.utils.expToCurrentLevel(m.exp) * (100 + genesOf(m));
+    }
+  });
+
+  // mod/src/nucleo/avisos.js
+  function listen(name, fn) {
+    (listeners[name] ??= []).push(fn);
+  }
+  function notify(name) {
+    for (const fn of listeners[name] || []) fn();
+  }
+  var listeners;
+  var init_avisos = __esm({
+    "mod/src/nucleo/avisos.js"() {
+      listeners = {};
+    }
+  });
+
+  // mod/src/nucleo/conta.js
+  function tell() {
+    at = Date.now();
+    if (at - told < SHOW_MS) return;
+    told = at;
+    notify("conta");
+  }
+  async function counting(what, fn, { light = false } = {}) {
+    if (now?.open) return fn(() => {
+    });
+    const mine = now = { what, part: 0, open: true };
+    tell();
+    try {
+      return await fn((part, name) => {
+        if (name) mine.what = name;
+        if (!light || !series.length) mine.part = Math.max(0, Math.min(1, part));
+        tell();
+      });
+    } finally {
+      mine.open = false;
+      at = Date.now();
+      setTimeout(() => notify("conta"), GONE_MS + 50);
+    }
+  }
+  function* inSeries(list2) {
+    const me = { i: 0, n: list2.length };
+    if (!series.length) most = 0;
+    series.push(me);
+    try {
+      for (const [i, x] of list2.entries()) {
+        me.i = i;
+        if (now && !now.open) now.part = 0;
+        yield [i, x];
+      }
+    } finally {
+      series.splice(series.indexOf(me), 1);
+    }
+  }
+  function calcNow() {
+    if (!now || !now.open && Date.now() - at > GONE_MS) return null;
+    const total = series.reduceRight((x, s) => (s.i + x) / s.n, now.part);
+    if (series.length) most = Math.max(most, total);
+    const many = series.find((s) => s.n > 1);
+    return { what: now.what, percent: Math.min(99, Math.floor(100 * (series.length ? most : total))), step: many ? many.i + 1 + " de " + many.n : "" };
+  }
+  var SHOW_MS, GONE_MS, series, now, at, told, most;
+  var init_conta = __esm({
+    "mod/src/nucleo/conta.js"() {
+      init_avisos();
+      SHOW_MS = 150;
+      GONE_MS = 600;
+      series = [];
+      now = null;
+      at = 0;
+      told = 0;
+      most = 0;
+    }
+  });
+
+  // mod/src/batalha/notas.js
+  function short(text) {
+    let [a, b] = [3735928559, 1103547991];
+    for (let i = 0; i < text.length; i++) {
+      const c = text.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761);
+      b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+    b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+  function shelf(name, most2) {
+    let map = null;
+    let timer = null;
+    const version = () => String(globalThis.state?.GAME_VERSION ?? "");
+    const open3 = () => {
+      if (map) return map;
+      try {
+        const x = JSON.parse(localStorage.getItem(name));
+        map = new Map(x?.v === version() ? x.list : []);
+      } catch (_) {
+        map = /* @__PURE__ */ new Map();
+      }
+      return map;
+    };
+    const save = () => {
+      timer = null;
+      try {
+        localStorage.setItem(name, JSON.stringify({ v: version(), list: [...map] }));
+      } catch (_) {
+      }
+    };
+    return {
+      get: (key) => open3().get(short(key)),
+      set(key, value) {
+        const id = short(key);
+        open3().delete(id);
+        map.set(id, value);
+        for (const old of map.keys()) {
+          if (map.size <= most2) break;
+          map.delete(old);
+        }
+        timer ??= setTimeout(save, 400);
+      },
+      clear() {
+        clearTimeout(timer);
+        timer = null;
+        map = /* @__PURE__ */ new Map();
+        try {
+          localStorage.removeItem(name);
+        } catch (_) {
+        }
+      }
+    };
+  }
+  function noteOf(key, { now: now2, fights, min }) {
+    const x = notes.get(key);
+    if (!x || x.at.length !== now2.length) return null;
+    if (x.min === void 0 ? x.n < fights : min < x.min) return null;
+    const pairs2 = now2.map((n, i) => [n, x.at[i]]);
+    if (pairs2.some(([n, o]) => n.some((v, j) => v < o[j]))) return null;
+    if (x.min === void 0 && x.won >= SURE) return x;
+    return pairs2.every(([n, o]) => n[1] === o[1] && n[2] === o[2]) && pairs2.reduce((sum, [n, o]) => sum + n[0] - o[0], 0) < GROWN ? x : null;
+  }
+  function searchOf(key, weakest) {
+    const x = searches.get(key);
+    return x ? { teams: x.teams, fresh: Date.now() - x.em < AGAIN && x.p > weakest } : null;
+  }
+  function forgetNotes() {
+    notes.clear();
+    searches.clear();
+  }
+  var NOTES, SEARCHES, MOST_NOTES, MOST_SEARCHES, SURE, GROWN, AGAIN, notes, searches, keepNote, keepSearch;
+  var init_notas = __esm({
+    "mod/src/batalha/notas.js"() {
+      init_constantes();
+      NOTES = STORE_KEY + "-notas";
+      SEARCHES = STORE_KEY + "-buscas";
+      MOST_NOTES = 600;
+      MOST_SEARCHES = 80;
+      SURE = 0.9;
+      GROWN = 3;
+      AGAIN = 2 * 36e5;
+      notes = shelf(NOTES, MOST_NOTES);
+      searches = shelf(SEARCHES, MOST_SEARCHES);
+      keepNote = (key, note) => notes.set(key, note);
+      keepSearch = (key, teams, p) => {
+        if (teams.length) searches.set(key, { teams, p, em: Date.now() });
+      };
     }
   });
 
@@ -524,7 +690,7 @@
   var init_config = __esm({
     "mod/src/nucleo/config.js"() {
       init_constantes();
-      PHONE = innerWidth <= 640;
+      PHONE = innerWidth <= 640 || innerHeight <= 500;
       FIELDS = {
         allow: [
           ["allowSell", "Vender as sobras", 1, 0, 1],
@@ -591,7 +757,7 @@
         ]
       };
       CHOICES = { scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
-      defaults = { sellNever: "", bans: "", mains: "", spares: "", noRooms: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), tab: "cacar", huntRoom: "", huntAt: -1, huntTeam: "xp", huntWho: "", huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, logOpen: 0, herdShow: "evoluindo" };
+      defaults = { sellNever: "", bans: "", mains: "", spares: "", noRooms: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), panel: 1, nubLeft: 0, nubY: 620, tab: "cacar", huntRoom: "", huntAt: -1, huntTeam: "xp", huntWho: "", huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, herdShow: "evoluindo" };
       for (const list2 of Object.values(FIELDS)) for (const [key, , value] of list2) defaults[key] = value;
       cfg = loadConfig();
       saveConfig = () => {
@@ -604,23 +770,12 @@
     }
   });
 
-  // mod/src/nucleo/avisos.js
-  function listen(name, fn) {
-    (listeners[name] ??= []).push(fn);
-  }
-  function notify(name) {
-    for (const fn of listeners[name] || []) fn();
-  }
-  var listeners;
-  var init_avisos = __esm({
-    "mod/src/nucleo/avisos.js"() {
-      listeners = {};
-    }
-  });
-
   // mod/src/nucleo/registro.js
-  function log(text, level2) {
-    logLines.push({ text: (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8) + " " + text, level: level2 || "" });
+  function log(text, level2, quiet = false) {
+    const time = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
+    const last5 = logLines.at(-1);
+    if (last5 && last5.what === text) Object.assign(last5, { text: time + " " + text, times: last5.times + 1 });
+    else logLines.push({ what: text, text: time + " " + text, level: level2 || "", times: 1, quiet });
     if (logLines.length > 500) logLines.shift();
     notify("log");
   }
@@ -745,66 +900,41 @@
       localStorage.setItem(MAPS_KEY, JSON.stringify(Object.fromEntries(Object.entries(loadMaps()).map(([id, x]) => [id, { ...x, p: void 0 }]))));
     } catch (_) {
     }
+    forgetNotes();
   }
-  function summary(team, all) {
+  function tallyOf(all) {
     const won = all.filter((f) => f.won);
     return {
-      pecas: team,
-      vitoria: won.length / all.length,
+      n: all.length,
+      won: won.length / all.length,
       rank: won.length ? Math.min(...won.map((f) => f.rank)) : 0,
       ticks: won.length ? Math.round(won.reduce((sum, f) => sum + f.ticks, 0) / won.length) : null,
-      sobra: all.reduce((sum, f) => sum + f.foesLeft, 0) / all.length,
-      casas: team.map((x) => x.tile),
-      presas: 0,
-      criaturas: team.map(({ m, e }) => ({
-        id: m.id,
-        nome: speciesName(m),
-        nivel: globalThis.state.utils.expToCurrentLevel(m.exp),
-        genes: genesOf(m),
-        item: e ? { id: e.id, nome: globalThis.state.utils.getEquipment(e.gameId).metadata.name, tier: e.tier, atributo: e.stat } : null
-      }))
+      left: all.reduce((sum, f) => sum + f.foesLeft, 0) / all.length
     };
   }
   async function rateTeam(roomId, team, mine, fights = FINAL_SEEDS, floor = 0, min = 0) {
     const sim = engine();
     const place2 = sim.arena(roomId, floor);
     const key = [roomId, floor, place2.villains.map((v) => v.gameId + ":" + v.tileIndex + ":" + v.level), ...team.map((x) => [x.m.id, x.e ? x.e.id + ":" + x.e.tier : "", x.tile].join("/")).sort()].join("|");
-    const now = team.map((x) => x.m.id).sort().flatMap((id) => growth(team.find((x) => x.m.id === id)));
-    const old = rated.get(key);
-    if (old && old.all.length >= fights && now.every((n, i) => old.won >= SURE ? n >= old.at[i] : n === old.at[i])) return summary(team, old.all);
+    const now2 = [...team].sort((a, b) => String(a.m.id) < String(b.m.id) ? -1 : 1).map(({ m }) => [globalThis.state.utils.expToCurrentLevel(m.exp), m.tier ?? 0, genesOf(m)]);
+    const old = noteOf(key, { now: now2, fights, min });
+    if (old) return described(team, old);
     const all = [];
     const lose = Math.floor(fights * (100 - min) / 100);
-    for (let i = 0; i < fights && all.filter((f) => !f.won).length <= lose; i++) {
-      if (i % 2 === 0) {
-        await pause();
-        checkEpoch(mine);
+    await counting("Testando o time em " + roomName(roomId) + onFloor(floor), async (report) => {
+      for (let i = 0; i < fights && all.filter((f) => !f.won).length <= lose; i++) {
+        if (i % 2 === 0) {
+          report(i / fights);
+          await pause();
+          checkEpoch(mine);
+        }
+        all.push(sim.fight(place2, team, randomSeed()));
       }
-      all.push(sim.fight(place2, team, randomSeed()));
-    }
-    if (all.length === fights) {
-      if (rated.size > 500) rated.clear();
-      rated.set(key, { all, at: now, won: all.filter((f) => f.won).length / all.length });
-    }
+    }, { light: true });
+    keepNote(key, { ...tallyOf(all), at: now2, ...all.length < fights && { min } });
     return summary(team, all);
   }
-  async function readyTeam(roomId, mine, { floor = 0, min = 0 } = {}) {
-    const place2 = engine().arena(roomId, floor);
-    const tried = /* @__PURE__ */ new Set();
-    let best = null;
-    for (const { setup, from } of knownSetups(roomId, floor)) {
-      const team = rebuild(setup);
-      if (!team || team.length > place2.maxTeam || !team.every((x) => place2.tiles.includes(x.tile)) || new Set(team.map((x) => x.m.gameId)).size < team.length) continue;
-      const key = team.map((x) => x.m.id + "/" + (x.e?.id ?? "") + "/" + x.tile).sort().join();
-      if (tried.has(key)) continue;
-      tried.add(key);
-      const now = { ...await rateTeam(roomId, team, mine, FINAL_SEEDS, floor, min), from };
-      if (percentOf(now) >= Math.max(min, KNOWN_GOOD)) return now;
-      if (percentOf(now) >= min && (!best || now.vitoria > best.vitoria)) best = now;
-      if (tried.size >= MOST_KNOWN) break;
-    }
-    return best;
-  }
-  async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must: wanted = null, only = false, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
+  async function search(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must: wanted = null, only: only2 = false, quick = false, learners = null, deck = null, starts = [], floor = 0 }, report) {
     const musts = [].concat(wanted ?? []);
     const must = musts.length > 0;
     const sim = engine();
@@ -822,13 +952,13 @@
       for (const m of [...learners.keys()].reverse().map((id) => p.monsters.find((x) => x.id === id))) if (m && !inDaycare.has(String(m.id))) strongest2.set(speciesName(m).replace("Barrel ", ""), m);
     }
     for (const m of musts) strongest2.set(speciesName(m).replace("Barrel ", ""), m);
-    const creatures = only && must ? musts : [...strongest2.values()];
+    const creatures = only2 && must ? musts : [...strongest2.values()];
     const students = learners ? creatures.filter((m) => learners.has(m.id)) : [];
     const items = [null, ...new Map(p.equips.map((e) => [e.gameId + "|" + e.tier + "|" + e.stat, e])).values()];
     if (musts.length > place2.maxTeam) throw new Halt("Neste mapa cabem " + place2.maxTeam + " criaturas. Tire " + (musts.length - place2.maxTeam) + ".");
     if (!creatures.length || !place2.tiles.length) throw new Halt("Não há criaturas ou casas livres para calcular.");
     const any = (list2) => list2[Math.floor(Math.random() * list2.length)];
-    const legal = (t) => t.length > 0 && musts.every((m) => t.some((x) => x.m === m)) && t.length <= place2.maxTeam && (!only || t.length === musts.length) && new Set(t.map((x) => x.m)).size === t.length && new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
+    const legal = (t) => t.length > 0 && musts.every((m) => t.some((x) => x.m === m)) && t.length <= place2.maxTeam && (!only2 || t.length === musts.length) && new Set(t.map((x) => x.m)).size === t.length && new Set(t.map((x) => x.tile)).size === t.length && new Set(t.map((x) => x.e).filter(Boolean)).size === t.filter((x) => x.e).length;
     const anyone = () => students.length && Math.random() < 0.7 ? any(students) : likely();
     const weights = creatures.map((m) => globalThis.state.utils.expToCurrentLevel(m.exp) ** 3);
     const weight = weights.reduce((a, b) => a + b, 0);
@@ -917,11 +1047,16 @@
         checkEpoch(mine);
         sliceEnd = performance.now() + 12;
       }
+      report(PROOF_FROM * (Date.now() - begin) / limit2);
       onProgress(Math.min(99, Math.round((Date.now() - begin) / limit2 * 100)), fights);
     }
     const finalSeeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
     const checked = [];
-    for (const { team } of [...best.slice(0, floor ? 12 : 6), ...given.filter((x) => !best.some((y) => keyOf4(y.team) === keyOf4(x.team)))]) checked.push({ team, ...await score(team, finalSeeds) });
+    const last5 = [...best.slice(0, floor ? 12 : 6), ...given.filter((x) => !best.some((y) => keyOf4(y.team) === keyOf4(x.team)))];
+    for (const { team } of last5) {
+      report(PROOF_FROM + (1 - PROOF_FROM) * checked.length / last5.length);
+      checked.push({ team, ...await score(team, finalSeeds) });
+    }
     checked.sort((a, b) => b.points - a.points);
     if (!must && !learners && !deck && !floor) try {
       const teams2 = checked.slice(0, 3).map(({ team }) => team.map((x) => ({ monsterId: x.m.id, equipId: x.e?.id ?? null, tileIndex: x.tile })));
@@ -949,12 +1084,14 @@
       return null;
     }
   }
-  var SEARCH_GOALS, SCREEN_SEEDS, CLOSE, STALE, RACE_SEEDS, MAPS_KEY, loadMaps, STRONGER, settled, forceNow, FINAL_SEEDS, randomSeed, rated, SURE, growth, KNOWN_GOOD, MOST_KNOWN, hopeless, setupOf, percentOf;
+  var SEARCH_GOALS, SCREEN_SEEDS, CLOSE, STALE, RACE_SEEDS, MAPS_KEY, loadMaps, STRONGER, settled, forceNow, FINAL_SEEDS, randomSeed, summary, described, PROOF_FROM, KNOWN_GOOD, MOST_KNOWN, readyTeam, hopeless, onFloor, searchTeams, askedOf, setupOf, percentOf;
   var init_times = __esm({
     "mod/src/batalha/times.js"() {
+      init_conta();
       init_erros();
       init_formacoes();
       init_motor();
+      init_notas();
       init_config();
       init_constantes();
       init_jogo();
@@ -984,12 +1121,67 @@
       forceNow = () => Math.floor(power() / STRONGER);
       FINAL_SEEDS = 20;
       randomSeed = () => Math.floor(Math.random() * 2147483647);
-      rated = /* @__PURE__ */ new Map();
-      SURE = 0.9;
-      growth = ({ m }) => [globalThis.state.utils.expToCurrentLevel(m.exp), m.tier ?? 0, genesOf(m)];
+      summary = (team, all) => described(team, tallyOf(all));
+      described = (team, x) => ({
+        pecas: team,
+        vitoria: x.won,
+        rank: x.rank,
+        ticks: x.ticks,
+        sobra: x.left,
+        casas: team.map((x2) => x2.tile),
+        presas: 0,
+        criaturas: team.map(({ m, e }) => ({
+          id: m.id,
+          nome: speciesName(m),
+          nivel: globalThis.state.utils.expToCurrentLevel(m.exp),
+          genes: genesOf(m),
+          item: e ? { id: e.id, nome: globalThis.state.utils.getEquipment(e.gameId).metadata.name, tier: e.tier, atributo: e.stat } : null
+        }))
+      });
+      PROOF_FROM = 0.9;
       KNOWN_GOOD = 90;
       MOST_KNOWN = 8;
+      readyTeam = (roomId, mine, { floor = 0, min = 0 } = {}) => counting("Conferindo os times de " + roomName(roomId) + onFloor(floor), async (report) => {
+        const place2 = engine().arena(roomId, floor);
+        const tried = /* @__PURE__ */ new Set();
+        let best = null;
+        for (const { setup, from, proven } of knownSetups(roomId, floor)) {
+          const team = rebuild(setup);
+          if (!team || team.length > place2.maxTeam || !team.every((x) => place2.tiles.includes(x.tile)) || new Set(team.map((x) => x.m.gameId)).size < team.length) continue;
+          const key = team.map((x) => x.m.id + "/" + (x.e?.id ?? "") + "/" + x.tile).sort().join();
+          if (tried.has(key)) continue;
+          report(tried.size / MOST_KNOWN);
+          tried.add(key);
+          const now2 = { ...await rateTeam(roomId, team, mine, FINAL_SEEDS, floor, min), from };
+          if (percentOf(now2) >= (proven && min ? min : Math.max(min, KNOWN_GOOD))) return now2;
+          if (percentOf(now2) >= min && (!best || now2.vitoria > best.vitoria)) best = now2;
+          if (tried.size >= MOST_KNOWN) break;
+        }
+        return best;
+      }, { light: true });
       hopeless = (roomId, min) => settled(roomId) && loadMaps()[roomId].v < min - 10;
+      onFloor = (floor) => floor ? ", dificuldade " + (100 + 20 * floor) + "%" : "";
+      searchTeams = (roomId, goal, onProgress, mine, opts = {}) => counting(opts.label ?? "Procurando time em " + roomName(roomId) + onFloor(opts.floor), async (report) => {
+        const key = opts.quick && !opts.deck && !opts.again ? askedOf(roomId, goal, opts) : null;
+        const old = key && searchOf(key, power() - STRONGER);
+        const teams = [];
+        for (const setup of old?.teams ?? []) {
+          const team = rebuild(setup, true);
+          if (team) teams.push(await rateTeam(roomId, team, mine, FINAL_SEEDS, opts.floor));
+        }
+        if (teams.length && (old.fresh || percentOf(teams[0]) >= KNOWN_GOOD)) return { fights: 0, maxRank: 2 * engine().arena(roomId, opts.floor).maxTeam - 1, teams };
+        const found = await search(roomId, goal, onProgress, mine, { ...opts, starts: [...opts.starts ?? [], ...teams.map(setupOf)] }, report);
+        if (key) keepSearch(key, found.teams.map(setupOf), power());
+        return found;
+      });
+      askedOf = (roomId, goal, { floor = 0, must, only: only2 = false, learners }) => [
+        roomId,
+        goal,
+        floor,
+        Number(only2),
+        [].concat(must ?? []).map((m) => m.id + ":" + Math.floor(globalThis.state.utils.expToCurrentLevel(m.exp) / 5) + ":" + (m.tier ?? 0)).sort().join("+"),
+        learners ? [...learners.keys()].sort().join("+") : ""
+      ].join("|");
       setupOf = (team) => team.pecas.map(({ m, e, tile }) => ({ monsterId: m.id, equipId: e?.id ?? null, tileIndex: tile }));
       percentOf = (team) => Math.round(team.vitoria * 100);
     }
@@ -1009,9 +1201,10 @@
     const x = load()[key];
     const room = x && !x.no && openRooms().find((r) => r.id === x.roomId);
     if (!room) return null;
-    if (!x.setup.every((b) => player().monsters.some((m) => m.id === b.monsterId) && !inDaycareNow(b.monsterId))) return null;
-    const now = await rateTeam(room.id, rebuild(x.setup), mine, FINAL_SEEDS, x.info?.floor ?? 0, min - SLACK);
-    return percentOf(now) >= min - SLACK ? { room, team: now, sign: x.sign, info: x.info } : null;
+    const team = rebuild(x.setup);
+    if (!team) return null;
+    const now2 = await rateTeam(room.id, team, mine, FINAL_SEEDS, x.info?.floor ?? 0, min - SLACK);
+    return percentOf(now2) >= min - SLACK ? { room, team: now2, sign: x.sign, info: x.info } : null;
   }
   function giveUp(key, roomId, sign) {
     try {
@@ -1399,10 +1592,10 @@
     }
     const differs = (list2, there, test2) => list2.some((id) => {
       if (touched.has(id)) return false;
-      const now = there.find((x) => x.id === id);
-      return !now || used.has(id) || !test2(now);
+      const now2 = there.find((x) => x.id === id);
+      return !now2 || used.has(id) || !test2(now2);
     });
-    return differs(monsters, p.monsters, (now) => equal(now, player().monsters.find((m) => m.id === now.id) || {})) || differs(equips, p.equips, () => true);
+    return differs(monsters, p.monsters, (now2) => equal(now2, player().monsters.find((m) => m.id === now2.id) || {})) || differs(equips, p.equips, () => true);
   }
   async function api(procedure, json, mine, { vazio = false } = {}) {
     guard(procedure, json, !!mine?.byHand);
@@ -1694,9 +1887,9 @@
         const levelled = c.ready;
         if (levelled) {
           putSlot(await api("inventory.levelUpAtDaycare", { slotId: id }, mine));
-          const now = player().monsters.find((x) => x.id === c.m.id);
-          const level2 = globalThis.state.utils.expToCurrentLevel(now.exp);
-          act("creche", "Creche: " + speciesName(c.m) + " subiu para o nível " + level2 + (level2 >= c.cap ? ", o máximo do tier." : "."), { m: now });
+          const now2 = player().monsters.find((x) => x.id === c.m.id);
+          const level2 = globalThis.state.utils.expToCurrentLevel(now2.exp);
+          act("creche", "Creche: " + speciesName(c.m) + " subiu para o nível " + level2 + (level2 >= c.cap ? ", o máximo do tier." : "."), { m: now2 });
           c = careState(slotNow());
         }
         const better = c && (c.full || levelled && !c.ready) ? swapFor(c) : null;
@@ -1796,8 +1989,8 @@
     while (Date.now() < deadline) {
       await sleep(100);
       if (run.phase !== "starting") return;
-      const now = readState();
-      if (now && (now.fighting || sessionActive(now))) {
+      const now2 = readState();
+      if (now2 && (now2.fighting || sessionActive(now2))) {
         run.phase = "watching";
         return log(s.mode === "autoplay" ? "Autoplay iniciado." : "Batalha iniciada (" + s.mode + ").", "good");
       }
@@ -1958,19 +2151,19 @@
         if (!estado.busy) estado.doing = "dados: " + speciesName(target2) + " até ficar " + RARITY_NAMES[plan3.rarity];
         const r = await rollUntil(target2.id, RARITY_FROM[plan3.rarity], rarityTop(plan3.rarity), copyTiers(byHand), max - used, mine, { onRoll, quiet: true, allowed: (m) => free() && rollable(planOf(id), byHand).some((x) => x.id === m.id) });
         used += r.used;
-        const now = () => player().monsters.find((x) => x.id === target2.id) ?? target2;
+        const now2 = () => player().monsters.find((x) => x.id === target2.id) ?? target2;
         onCopy?.({ m: player().monsters.find((x) => x.id === target2.id) ?? target2, from, to: r.genes, used: r.used, how: r.kept ? "guardada" : r.done ? "pronta" : "faltou" });
         if (!free()) return used;
         if (r.kept) {
-          act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[rarityOf(r.genes)] + ") com " + r.used + " dado(s). Guardei, porque serve para um tier mais alto.", { m: now() });
+          act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[rarityOf(r.genes)] + ") com " + r.used + " dado(s). Guardei, porque serve para um tier mais alto.", { m: now2() });
           continue;
         }
         if (!r.done) {
-          act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "%, ainda sem ficar " + RARITY_NAMES[plan3.rarity] + ". " + r.why, { m: now(), level: "warn" });
+          act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "%, ainda sem ficar " + RARITY_NAMES[plan3.rarity] + ". " + r.why, { m: now2(), level: "warn" });
           return used;
         }
         made++;
-        act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[plan3.rarity] + ") com " + r.used + " dado(s).", { m: now() });
+        act("dado", speciesName(target2) + " foi de " + from + "% para " + r.genes + "% (" + RARITY_NAMES[plan3.rarity] + ") com " + r.used + " dado(s).", { m: now2() });
       }
     } finally {
       if (used) log("Dados: " + used + " usado(s), " + made + " cópia(s) pronta(s).");
@@ -2672,7 +2865,7 @@
     ].join(", ");
   }
   var plus, quests, setQuest;
-  var init_conta = __esm({
+  var init_conta2 = __esm({
     "mod/src/roteiro/conta.js"() {
       init_jogo();
       plus = (a, b) => (Number(a) || 0) + (Number(b) || 0);
@@ -2779,19 +2972,19 @@
   }
   async function ensureStamina(cost, mine, wait = false) {
     await ensureRoom(mine);
-    for (let told2 = false; ; ) {
-      const now = readStamina();
-      if (now === null) throw new Halt("Não consegui ler a stamina.");
-      if (now >= cost + cfg.battleReserve) return;
+    for (let told3 = false; ; ) {
+      const now2 = readStamina();
+      if (now2 === null) throw new Halt("Não consegui ler a stamina.");
+      if (now2 >= cost + cfg.battleReserve) return;
       if (wait && !(drinks() && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
-        if (!told2) log("Stamina " + now + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
-        told2 = true;
-        estado.doing = "esperando stamina (" + now + " de " + (cost + cfg.battleReserve) + ")";
+        if (!told3) log("Stamina " + now2 + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
+        told3 = true;
+        estado.doing = "esperando stamina (" + now2 + " de " + (cost + cfg.battleReserve) + ")";
         await sleep(1e3);
         checkEpoch(mine);
         continue;
       }
-      if (!drinks()) throw new Halt("Stamina insuficiente (" + now + "). " + (auto.potion ? "Você não deixou o bot beber poção (veja as Configurações)." : "Com a Poção automática ligada, eu continuo."));
+      if (!drinks()) throw new Halt("Stamina insuficiente (" + now2 + "). " + (auto.potion ? "Você não deixou o bot beber poção (veja as Configurações)." : "Com a Poção automática ligada, eu continuo."));
       if (count.potion - autoStart.potion >= cfg.potionLimit) throw new Halt("Stamina insuficiente e o limite de poções acabou.");
       await drinkPotion(mine);
       await sleep(500);
@@ -2865,37 +3058,8 @@
   }
   function topFloor(room) {
     if (!hasFloors() || reached(room.id) < 0) return 0;
-    const most = banned("hunt", "alto") ? Math.max(0, reached(room.id)) : ceiling({ room, boosted: boosted(room.id) });
-    return Math.max(0, Math.min(most, RED - 1, (weak2.get(room.id) ?? TOP + 1) - 1));
-  }
-  async function bestFloor(room, team, mine, { min = 60, swap = false, kind = "xp", onTry = () => {
-  } } = {}) {
-    const top = topFloor(room);
-    let best = { floor: 0, team, value: team.vitoria };
-    const tries = [];
-    if (!top) return { ...best, tries };
-    const value = (t, f) => t.vitoria * worthAt(f, kind);
-    const test2 = async (floor) => {
-      onTry(floor);
-      let rated2 = await rateTeam(room.id, team.pecas, mine, void 0, floor, min);
-      if (swap && percentOf(rated2) < min) rated2 = await readyTeam(room.id, mine, { floor, min }) ?? rated2;
-      tries.push({ floor, win: percentOf(rated2) });
-      const ok = percentOf(rated2) >= min;
-      if (ok && value(rated2, floor) >= best.value) best = { floor, team: rated2, value: value(rated2, floor) };
-      return ok;
-    };
-    let [lo, hi] = [1, top];
-    const first = Math.min(top, Math.max(1, reached(room.id)));
-    if (await test2(first)) lo = first + 1;
-    else hi = first - 1;
-    while (lo <= hi && tries.length < MOST2 - 1) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (await test2(mid)) lo = mid + 1;
-      else hi = mid - 1;
-    }
-    const last5 = lo - 1;
-    for (let f = last5 - 1; f > 0 && tries.length < MOST2 && worthAt(f, kind) > best.value; f--) if (!tries.some((x) => x.floor === f)) await test2(f);
-    return { ...best, tries };
+    const most2 = banned("hunt", "alto") ? Math.max(0, reached(room.id)) : ceiling({ room, boosted: boosted(room.id) });
+    return Math.max(0, Math.min(most2, RED - 1, (weak2.get(room.id) ?? TOP + 1) - 1));
   }
   async function floorFor(room, team, mine, opts = {}) {
     const pick = estado.floorPick;
@@ -2911,15 +3075,16 @@
     estado.doing = before;
     const next = best.tries.filter((x) => x.floor > best.floor).sort((a, b) => a.floor - b.floor)[0];
     const sign = room.id + ":" + best.floor;
-    if (best.tries.length && told !== sign) {
-      told = sign;
+    if (best.tries.length && told2 !== sign) {
+      told2 = sign;
       log(roomName(room.id) + ": o que mais rende é " + (100 + 20 * best.floor) + "% (vence " + percentOf(best.team) + "%)" + (next ? ". Em " + (100 + 20 * next.floor) + "% " + (next.win >= (opts.min ?? 60) ? "venceria " + next.win + "%, e as derrotas não compensam" : "não chega a " + (opts.min ?? 60) + "%") : "") + ".", "good");
     }
     return climb(best.floor, best.team);
   }
-  var LOOT, ENOUGH, worthAt, weak2, lower, forgetWeak, boosted, MOST2, told;
+  var LOOT, ENOUGH, worthAt, weak2, lower, forgetWeak, boosted, MOST2, bestFloor, told2;
   var init_melhor_andar = __esm({
     "mod/src/batalha/melhor-andar.js"() {
+      init_conta();
       init_andares();
       init_times();
       init_batalhas();
@@ -2936,7 +3101,37 @@
       forgetWeak = () => weak2.clear();
       boosted = (roomId) => contextOf("daily")?.boostedMap?.roomId === roomId;
       MOST2 = 6;
-      told = "";
+      bestFloor = (room, team, mine, { min = 60, swap = false, kind = "xp", onTry = () => {
+      } } = {}) => counting("Vendo que dificuldade rende mais em " + roomName(room.id), async (report) => {
+        const top = topFloor(room);
+        let best = { floor: 0, team, value: team.vitoria };
+        const tries = [];
+        if (!top) return { ...best, tries };
+        const value = (t, f) => t.vitoria * worthAt(f, kind);
+        const test2 = async (floor) => {
+          onTry(floor);
+          report(tries.length / MOST2, "Testando a dificuldade " + (100 + 20 * floor) + "% em " + roomName(room.id));
+          let rated = await rateTeam(room.id, team.pecas, mine, void 0, floor, min);
+          if (swap && percentOf(rated) < min) rated = await readyTeam(room.id, mine, { floor, min }) ?? rated;
+          tries.push({ floor, win: percentOf(rated) });
+          const ok = percentOf(rated) >= min;
+          if (ok && value(rated, floor) >= best.value) best = { floor, team: rated, value: value(rated, floor) };
+          return ok;
+        };
+        let [lo, hi] = [1, top];
+        const first = Math.min(top, Math.max(1, reached(room.id)));
+        if (await test2(first)) lo = first + 1;
+        else hi = first - 1;
+        while (lo <= hi && tries.length < MOST2 - 1) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (await test2(mid)) lo = mid + 1;
+          else hi = mid - 1;
+        }
+        const last5 = lo - 1;
+        for (let f = last5 - 1; f > 0 && tries.length < MOST2 && worthAt(f, kind) > best.value; f--) if (!tries.some((x) => x.floor === f)) await test2(f);
+        return { ...best, tries };
+      });
+      told2 = "";
     }
   });
 
@@ -2965,7 +3160,7 @@
   }
   async function fightUntil({ room, team, done, what, status, mine, max = Infinity, min = cfg.copyChance, floor = null, picker: picker2 = null, losses = 5, kind = "xp", swap = !picker2 }) {
     const auto3 = floor === null;
-    let at = { floor: floor ?? 0, goal: floor ?? 0 };
+    let at2 = { floor: floor ?? 0, goal: floor ?? 0 };
     let base = team;
     if (!team) {
       await ensureRoom(mine);
@@ -2987,27 +3182,28 @@
       }
       if (battles2 >= battleCap()) throw new Halt("Limite de " + battleCap() + " batalhas atingido (" + what + ").");
       if (auto3) {
-        at = await floorFor(room, base, mine, { min: estado.floorPick === null ? Math.max(min, picker2 ? cfg.masterChance : min) : min, swap: swap && !base.fixed, kind });
-        team = { ...at.team, fixed: base.fixed };
-        if (percentOf(team) < min) throw new Halt("Em " + (100 + 20 * at.goal) + "% de " + roomName(room.id) + " este time vence só " + percentOf(team) + "%, e o mínimo é " + min + "%. Não gastei stamina.");
+        at2 = await floorFor(room, base, mine, { min: estado.floorPick === null ? Math.max(min, picker2 ? cfg.masterChance : min) : min, swap: swap && !base.fixed, kind });
+        team = { ...at2.team, fixed: base.fixed };
+        if (percentOf(team) < min) throw new Halt("Em " + (100 + 20 * at2.goal) + "% de " + roomName(room.id) + " este time vence só " + percentOf(team) + "%, e o mínimo é " + min + "%. Não gastei stamina.");
       }
-      const name = roomName(room.id) + (at.floor ? " em " + (100 + 20 * at.floor) + "%" : "");
+      const name = roomName(room.id) + (at2.floor ? " em " + (100 + 20 * at2.floor) + "%" : "");
       await ensureStamina(room.staminaCost, mine, true);
       if (gone2()) continue;
-      gotoRoom(room.id, at.floor);
-      placeTeam(team, "autoplay", at.floor);
+      gotoRoom(room.id, at2.floor);
+      placeTeam(team, "autoplay", at2.floor);
       status("Lutando em " + name + " (" + what + "). STOP pausa.");
       estado.doing = what + ": " + name;
-      await readyToFight(room.id, team, mine, at.floor);
+      await readyToFight(room.id, team, mine, at2.floor);
       const before = { ...tally };
-      await startBattle(() => done() || !!picker2?.stale(room) || at.floor < at.goal && reached(room.id) >= at.floor, Math.min(max, battleCap()) - battles2);
+      await startBattle(() => done() || !!picker2?.stale(room) || at2.floor < at2.goal && reached(room.id) >= at2.floor, Math.min(max, battleCap()) - battles2);
       if (run.phase === "idle") throw new Halt("A batalha não começou.");
       await sessionEnd(room.staminaCost, mine);
       const fought = foughtSince(before);
       battles2 += Math.max(1, fought);
       failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
-      if (auto3 && at.floor && estado.floorPick === null && failed >= 3) {
-        lower(room.id, at.floor);
+      if (failed >= 3) forgetNotes();
+      if (auto3 && at2.floor && estado.floorPick === null && failed >= 3) {
+        lower(room.id, at2.floor);
         log("Perdi " + failed + " seguidas em " + name + ". Desço um andar.", "warn");
         failed = 0;
       }
@@ -3023,6 +3219,7 @@
       init_preparo();
       init_andares();
       init_melhor_andar();
+      init_notas();
       init_times();
       init_espaco();
       init_batalhas();
@@ -3085,7 +3282,7 @@
       init_jogo();
       init_registro();
       init_servidor();
-      init_conta();
+      init_conta2();
       init_proibicoes();
       killsFor = (rank) => rank < 3 ? 20 : rank < 8 ? 30 : rank < 16 ? 40 : rank < 29 ? 50 : 60;
       SUPREME_RANK = 29;
@@ -3169,7 +3366,7 @@
       init_jogo();
       init_registro();
       init_servidor();
-      init_conta();
+      init_conta2();
       init_caca();
       playerLevel = () => Math.floor((player()?.exp || 0) / 400) + 1;
       XMAS = [
@@ -3182,7 +3379,7 @@
   });
 
   // mod/src/automaticos.js
-  function setAuto(key, on, reason) {
+  function setAuto(key, on, reason, quiet = false) {
     if (auto[key] === on) return;
     if (on) {
       try {
@@ -3197,7 +3394,7 @@
     }
     auto[key] = on;
     if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + " " : "") + "Mas você não deixou o bot " + ACTIONS[key] + ", nas Configurações.";
-    log(AUTO_NAMES[key] + (on ? " LIGADA." : " desligada.") + (reason ? " " + reason : ""), on ? "good" : "warn");
+    log(AUTO_NAMES[key] + (on ? " LIGADA." : " desligada.") + (reason ? " " + reason : ""), on ? "good" : "warn", quiet);
     notify("mudou");
   }
   async function autoTask(key, fn) {
@@ -3375,7 +3572,6 @@
     bar.append(make("b", "", title2));
     const roll = make("button", "", "", () => setRolled(!win.classList.contains("rolled")));
     const setRolled = (on) => {
-      const bottom = win.offsetTop + win.offsetHeight;
       win.classList.toggle("rolled", on);
       roll.textContent = on ? "+" : "–";
       roll.setAttribute("aria-label", on ? "Abrir" : "Recolher");
@@ -3383,19 +3579,18 @@
         cfg.rolled = Number(on);
         saveConfig();
       }
-      if (win.isConnected) place(win, win.offsetLeft, small() && key === "main" ? bottom - win.offsetHeight : win.offsetTop);
+      if (win.isConnected && !(key === "main" && small())) place(win, win.offsetLeft, win.offsetTop);
     };
     win.setRolled = (on) => {
       if (win.classList.contains("rolled") !== on) setRolled(on);
     };
-    if (key === "main") bar.append(roll);
-    else bar.append(roll, close);
-    bar.addEventListener("dblclick", (e) => {
+    bar.append(key === "main" ? roll : close);
+    if (key === "main") bar.addEventListener("dblclick", (e) => {
       if (e.target.tagName !== "BUTTON") setRolled(!win.classList.contains("rolled"));
     });
     win.addEventListener("pointerdown", () => raise(win), true);
     bar.addEventListener("pointerdown", (e) => {
-      if (e.target.tagName === "BUTTON") return;
+      if (e.target.tagName === "BUTTON" || key === "main" && small()) return;
       const dx = e.clientX - win.offsetLeft;
       const dy = e.clientY - win.offsetTop;
       const move = (ev) => place(win, ev.clientX - dx, ev.clientY - dy);
@@ -3441,7 +3636,7 @@
     else place(win, main.offsetLeft + 16, main.offsetTop + main.offsetHeight + 10);
   }
   function confirmAction(title2, text, lines, action, onYes) {
-    openPanel("confirm", title2, (body) => {
+    const win = openPanel("confirm", title2, (body) => {
       body.append(make("p", "", text));
       if (lines.length) {
         const list2 = make("div", "list");
@@ -3449,15 +3644,13 @@
         body.append(list2);
       }
       const end = make("div", "end");
-      end.append(
-        make("button", "btn", "Cancelar", () => closeWindow("confirm")),
-        make("button", "btn", action, () => {
-          closeWindow("confirm");
-          onYes();
-        })
-      );
+      end.append(make("button", "btn go wide", action, () => {
+        closeWindow("confirm");
+        onYes();
+      }));
       body.append(end);
     });
+    win.classList.add("ask");
   }
   var host, root, ico, face, small, windows, front;
   var init_base = __esm({
@@ -3473,7 +3666,7 @@
       for (const type of ["keydown", "keyup", "keypress"]) host.addEventListener(type, (e) => e.stopPropagation());
       ico = (name) => image("/assets/icons/" + name + ".png", "ico");
       face = (gameId, genes, shiny) => image("/assets/portraits/" + gameId + (shiny ? "-shiny" : "") + ".png", "face r" + rarityOf(genes || 0));
-      small = () => matchMedia("(max-width: 640px)").matches;
+      small = () => matchMedia("(max-width: 640px), (max-height: 500px)").matches;
       windows = {};
       front = 0;
     }
@@ -3493,38 +3686,41 @@
     if (!jobs.length) throw new Halt("Ainda não conheço nenhum time seu. Use Melhor time em um ou mais mapas antes.");
     const found = /* @__PURE__ */ new Map();
     let sliceEnd = 0;
-    for (const [i, { roomId, team }] of jobs.entries()) {
-      status("Testando os itens em " + roomName(roomId) + " (" + (i + 1) + " de " + jobs.length + ")...");
-      if (!estado.busy) estado.doing = "itens: testando em " + roomName(roomId);
-      const place2 = sim.arena(roomId);
-      const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
-      const test2 = async (list2) => {
-        let wins = 0;
-        let points = 0;
-        for (const seed of seeds) {
-          if (performance.now() > sliceEnd) {
-            await pause();
-            checkEpoch(mine);
-            sliceEnd = performance.now() + 12;
+    await counting("Testando os itens", async (report) => {
+      for (const [i, { roomId, team }] of jobs.entries()) {
+        status("Testando os itens em " + roomName(roomId) + " (" + (i + 1) + " de " + jobs.length + ")...");
+        report(i / jobs.length, "Testando os itens em " + roomName(roomId));
+        if (!estado.busy) estado.doing = "itens: testando em " + roomName(roomId);
+        const place2 = sim.arena(roomId);
+        const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
+        const test2 = async (list2) => {
+          let wins = 0;
+          let points = 0;
+          for (const seed of seeds) {
+            if (performance.now() > sliceEnd) {
+              await pause();
+              checkEpoch(mine);
+              sliceEnd = performance.now() + 12;
+            }
+            const f = sim.fight(place2, list2, seed);
+            wins += f.won ? 1 : 0;
+            points += f.won ? 1 + 0.3 * (1 - f.ticks / place2.maxTicks) : 0.3 * (1 - f.foesLeft);
           }
-          const f = sim.fight(place2, list2, seed);
-          wins += f.won ? 1 : 0;
-          points += f.won ? 1 + 0.3 * (1 - f.ticks / place2.maxTicks) : 0.3 * (1 - f.foesLeft);
+          return { wins: wins / seeds.length, points: points / seeds.length };
+        };
+        const base = await test2(team);
+        for (const x of team) {
+          if (!x.e || x.e.tier >= 5) continue;
+          const better = await test2(team.map((y) => y === x ? { ...y, e: { ...y.e, tier: y.e.tier + 1 } } : y));
+          const item = found.get(x.e.id) || { e: x.e, gain: 0, rooms: 0, best: null };
+          const gain = better.points - base.points;
+          item.gain += gain;
+          item.rooms++;
+          if (!item.best || gain > item.best.gain) item.best = { gain, roomId, from: base.wins, to: better.wins };
+          found.set(x.e.id, item);
         }
-        return { wins: wins / seeds.length, points: points / seeds.length };
-      };
-      const base = await test2(team);
-      for (const x of team) {
-        if (!x.e || x.e.tier >= 5) continue;
-        const better = await test2(team.map((y) => y === x ? { ...y, e: { ...y.e, tier: y.e.tier + 1 } } : y));
-        const item = found.get(x.e.id) || { e: x.e, gain: 0, rooms: 0, best: null };
-        const gain = better.points - base.points;
-        item.gain += gain;
-        item.rooms++;
-        if (!item.best || gain > item.best.gain) item.best = { gain, roomId, from: base.wins, to: better.wins };
-        found.set(x.e.id, item);
       }
-    }
+    });
     return [...found.values()].sort((a, b) => b.gain - a.gain);
   }
   function forgePair(e) {
@@ -3602,6 +3798,7 @@
   var forgeCost, dustOf;
   var init_itens = __esm({
     "mod/src/inventario/itens.js"() {
+      init_conta();
       init_erros();
       init_farmar();
       init_motor();
@@ -3623,10 +3820,10 @@
   function growthWatch() {
     let then = null;
     return () => {
-      const now = player().monsters.reduce((sum, m) => sum + (m.tier ?? 0) * 100 + globalThis.state.utils.expToCurrentLevel(m.exp || 0), 0);
-      if (then !== null && now <= then + 50 && now >= then - 50) return false;
-      const grew2 = then !== null && now > then;
-      then = now;
+      const now2 = player().monsters.reduce((sum, m) => sum + (m.tier ?? 0) * 100 + globalThis.state.utils.expToCurrentLevel(m.exp || 0), 0);
+      if (then !== null && now2 <= then + 50 && now2 >= then - 50) return false;
+      const grew2 = then !== null && now2 > then;
+      then = now2;
       return grew2;
     };
   }
@@ -3653,7 +3850,7 @@
         if (!room) return;
         if (battles2 >= limit2) throw new Halt("Limite de " + cfg.clearBattles + " batalhas atingido.");
         gotoRoom(room.id);
-        log("Fase " + roomName(room.id) + ": conferindo o time...");
+        log("Fase " + roomName(room.id) + ": conferindo o time...", "", true);
         const team = await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null) ?? (await searchTeams(room.id, "seguranca", (percent2) => {
           estado.doing = "fase " + roomName(room.id) + ": time " + percent2 + "%";
         }, mine, { quick: true })).teams[0];
@@ -3706,13 +3903,13 @@
   });
 
   // mod/src/treino/grupo.js
-  function groupOrder(only = null, anyone = false) {
+  function groupOrder(only2 = null, anyone = false) {
     const place2 = new Map(sequence().filter((x) => x.plan).map((x, i) => [x.plan.m.id, i + 1]));
-    return learnersNow(anyone).filter((x) => !only || only.has(x.m.id)).map((x) => {
+    return learnersNow(anyone).filter((x) => !only2 || only2.has(x.m.id)).map((x) => {
       const ready = !!x.need && !x.missing;
       const xp = "falta " + shortExp(x.expLeft) + " de XP até o nível " + x.cap;
-      const at = place2.get(x.m.id);
-      return { x, ready, spare: anyone && !!estado.focus && !invest(x.m), at: at ?? Infinity, why: ready ? "já tem as cópias do tier " + (x.tier + 1) + ", " + xp : (at ? "nº " + at + " da sua sequência, " : "fora do ranking, ") + xp };
+      const at2 = place2.get(x.m.id);
+      return { x, ready, spare: anyone && !!estado.focus && !invest(x.m), at: at2 ?? Infinity, why: ready ? "já tem as cópias do tier " + (x.tier + 1) + ", " + xp : (at2 ? "nº " + at2 + " da sua sequência, " : "fora do ranking, ") + xp };
     }).sort((a, b) => Number(a.spare) - Number(b.spare) || Number(b.ready) - Number(a.ready) || a.at - b.at || a.x.expLeft - b.x.expLeft);
   }
   async function seat(room, team, m, mine) {
@@ -3733,9 +3930,9 @@
       const others = new Set(best.pecas.filter((_, j) => j !== i).map((x) => x.m.gameId));
       const line = groupOrder(null, true).map((g) => g.x.m).filter((x) => !others.has(x.gameId)).sort((a, b) => first ? Number(first.has(b.id)) - Number(first.has(a.id)) : 0).slice(0, TRY_FIRST);
       for (const next of line) {
-        const rated2 = await rateTeam(room.id, best.pecas.map((x, j) => j === i ? { ...x, m: next } : x), mine, FINAL_SEEDS, floor, cfg.masterChance);
-        if (percentOf(rated2) >= cfg.masterChance) {
-          best = rated2;
+        const rated = await rateTeam(room.id, best.pecas.map((x, j) => j === i ? { ...x, m: next } : x), mine, FINAL_SEEDS, floor, cfg.masterChance);
+        if (percentOf(rated) >= cfg.masterChance) {
+          best = rated;
           break;
         }
       }
@@ -3773,18 +3970,18 @@
     }
     return searchGroup(order2, status, mine, before, pick.room, true);
   }
-  async function searchGroup(list2, status, mine, before, only, last5) {
+  async function searchGroup(list2, status, mine, before, only2, last5) {
     if (!list2.length) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
     const ids = new Set(list2.map((x) => x.m.id));
     const ready = new Set(list2.filter((x) => x.need && !x.missing).map((x) => x.m.id));
     const stats = roomStats();
-    const rooms = (only ? [only] : huntRooms()).map((room) => {
+    const rooms = (only2 ? [only2] : huntRooms()).map((room) => {
       const seen = seenIn(room.id, stats);
       const xp = xpOf(room.id);
       return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list2.length) / room.staminaCost };
     }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
     let best = null;
-    for (const [i, x] of rooms.entries()) {
+    for (const [i, x] of inSeries(rooms)) {
       if (best && x.top * 2 <= best.gain) break;
       estado.doing = "treino em grupo: testando " + roomName(x.room.id);
       status("Testando " + roomName(x.room.id) + " (" + (i + 1) + " de até " + rooms.length + ")..." + (best ? " Melhor até agora: " + roomName(best.room.id) + ", com " + best.count + " aprendendo." : ""));
@@ -3803,7 +4000,7 @@
         if (count2 && percentOf(team) >= cfg.masterChance && !(best && best.gain >= gain)) best = { ...x, team, count: count2, gain, ids: team.criaturas.map((c) => c.id).filter((id) => ids.has(id)) };
       }
     }
-    if (!best && last5) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only ? "em " + roomName(only.id) + " " : "") + "levando " + (list2.length > 4 ? "criaturas que precisam de XP" : list2.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Configurações, Masterizar.");
+    if (!best && last5) throw new Halt("Nenhum time vence " + cfg.masterChance + "% ou mais " + (only2 ? "em " + roomName(only2.id) + " " : "") + "levando " + (list2.length > 4 ? "criaturas que precisam de XP" : list2.map((x) => speciesName(x.m)).join(", ")) + ". O mínimo muda em Configurações, Masterizar.");
     return best;
   }
   function tellChanges(before, ids) {
@@ -3873,35 +4070,36 @@
             log("Uma criatura do time saiu do deck. Vou procurar outro time.", "warn");
             break;
           }
-          const at = await floorFor(spot.room, spot.team, mine, { min: cfg.masterChance });
-          if (percentOf(at.team) < cfg.copyChance) throw new Halt("Em " + (100 + 20 * at.goal) + "% de " + roomName(spot.room.id) + " o time vence só " + percentOf(at.team) + "%. Não gastei stamina.");
-          const where2 = roomName(spot.room.id) + (at.floor ? " em " + (100 + 20 * at.floor) + "%" : "");
-          gotoRoom(spot.room.id, at.floor);
-          placeTeam(at.team, "autoplay", at.floor);
+          const at2 = await floorFor(spot.room, spot.team, mine, { min: cfg.masterChance });
+          if (percentOf(at2.team) < cfg.copyChance) throw new Halt("Em " + (100 + 20 * at2.goal) + "% de " + roomName(spot.room.id) + " o time vence só " + percentOf(at2.team) + "%. Não gastei stamina.");
+          const where2 = roomName(spot.room.id) + (at2.floor ? " em " + (100 + 20 * at2.floor) + "%" : "");
+          gotoRoom(spot.room.id, at2.floor);
+          placeTeam(at2.team, "autoplay", at2.floor);
           const names3 = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + " " + c.nivel).join(", ");
-          log((spot.known ? "Time guardado, sem recalcular. " : "") + "Treino em grupo em " + where2 + " (vence " + percentOf(at.team) + "%): " + spot.count + " ganhando ~" + big(spot.xp) + " de XP cada: " + names3 + ".", "good");
+          log((spot.known ? "Time guardado, sem recalcular. " : "") + "Treino em grupo em " + where2 + " (vence " + percentOf(at2.team) + "%): " + spot.count + " ganhando ~" + big(spot.xp) + " de XP cada: " + names3 + ".", "good");
           status("Treinando " + spot.count + " em " + where2 + ". STOP pausa.");
           estado.doing = "treino em grupo: " + where2;
-          await readyToFight(spot.room.id, at.team, mine, at.floor);
+          await readyToFight(spot.room.id, at2.team, mine, at2.floor);
           const before = { ...tally };
           const exp = levels();
           const worse = () => {
-            const s = at.floor ? null : seenIn(spot.room.id);
+            const s = at2.floor ? null : seenIn(spot.room.id);
             return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8;
           };
           if (!spot.fresh && !later?.busy) {
             later = refine(spot, mine, training, pick);
             spot.fresh = true;
           }
-          await startBattle(() => missing2() < spot.ids.length || at.floor < at.goal && reached(spot.room.id) >= at.floor || worse() || enough() || !!later?.next, battleCap() - battles2);
+          await startBattle(() => missing2() < spot.ids.length || at2.floor < at2.goal && reached(spot.room.id) >= at2.floor || worse() || enough() || !!later?.next, battleCap() - battles2);
           if (run.phase === "idle") throw new Halt("O treino não começou.");
           await sessionEnd(spot.room.staminaCost, mine);
           const fought = tally.fights - before.fights || run.runs;
           battles2 += Math.max(1, fought);
           failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
+          if (failed >= 3) forgetNotes();
           for (const m of player().monsters) if (exp.has(m.id)) total += Math.max(0, m.exp - exp.get(m.id));
-          if (at.floor && estado.floorPick === null && failed >= 3) {
-            lower(spot.room.id, at.floor);
+          if (at2.floor && estado.floorPick === null && failed >= 3) {
+            lower(spot.room.id, at2.floor);
             log("Perdi " + failed + " seguidas em " + where2 + ". Desço um andar.", "warn");
             failed = 0;
           }
@@ -3926,12 +4124,14 @@
   var learnersNow, FIRST, keyOf, needyOf, DAY, boostedNow, TRY_FIRST, BETTER2;
   var init_grupo = __esm({
     "mod/src/treino/grupo.js"() {
+      init_conta();
       init_erros();
       init_autoplay();
       init_preparo();
       init_memoria();
       init_andares();
       init_melhor_andar();
+      init_notas();
       init_times();
       init_batalhas();
       init_espaco();
@@ -3948,7 +4148,7 @@
       init_proibicoes();
       learnersNow = (anyone = false) => masteryList({ shinies: true }).filter((x) => x.expLeft && !inDaycareNow(x.m.id) && (anyone || !estado.focus || invest(x.m))).sort((a, b) => a.expLeft - b.expLeft);
       FIRST = 10;
-      keyOf = ({ key, only, room }) => key ?? (only ? "escolhidas:" + [...only].sort().join("+") + ":" + (room?.id ?? "") : "grupo");
+      keyOf = ({ key, only: only2, room }) => key ?? (only2 ? "escolhidas:" + [...only2].sort().join("+") + ":" + (room?.id ?? "") : "grupo");
       needyOf = (pick) => new Set(learnersNow().map((x) => x.m.id).filter((id) => !pick.over?.has(id)));
       DAY = 864e5;
       boostedNow = () => contextOf("daily")?.boostedMap?.roomId ?? null;
@@ -3958,10 +4158,10 @@
   });
 
   // mod/src/objetivos/subir.js
-  function climbable({ room: only = "", top = limit() } = {}) {
+  function climbable({ room: only2 = "", top = limit() } = {}) {
     if (!hasFloors()) return [];
     if (grew()) hard.clear();
-    return openRooms().filter((room) => (only ? room.id === only : mayHunt(room.id)) && reached(room.id) >= 0 && reached(room.id) < top && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1)).sort((a, b) => reached(a.id) - reached(b.id) || a.staminaCost - b.staminaCost);
+    return openRooms().filter((room) => (only2 ? room.id === only2 : mayHunt(room.id)) && reached(room.id) >= 0 && reached(room.id) < top && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1)).sort((a, b) => reached(a.id) - reached(b.id) || a.staminaCost - b.staminaCost);
   }
   async function teamFor(room, floor, mine) {
     const team = await readyTeam(room.id, mine, { floor, min: cfg.clearChance }) ?? (await searchTeams(room.id, "seguranca", () => {
@@ -4047,7 +4247,7 @@
     const worth = (t) => t.criaturas.reduce((sum, c) => sum + (learners.get(c.id) || 0), 0);
     status("Conferindo o time guardado...", 0);
     const old = await recall(key, min, mine);
-    if (old) {
+    if (old && (!id || old.team.criaturas.some((c) => c.id === id))) {
       const team = await fillGaps(room, old.team, /* @__PURE__ */ new Set([...learners.keys(), id]), mine);
       if (id || worth(team)) return { room, team, known: true, good: true };
     }
@@ -4060,8 +4260,7 @@
     }
     const seconds = Math.max(2, Math.round(cfg.teamSeconds / 2));
     let closest = null;
-    for (const opts of [{ learners }, {}]) {
-      if (opts.learners ? !learners.size : !id) continue;
+    for (const [, opts] of inSeries([{ learners }, {}].filter((x) => x.learners ? learners.size : id))) {
       const { teams } = await searchTeams(room.id, "velocidade", (percent2) => status("Procurando um time em " + roomName(room.id) + ": " + percent2 + "%", percent2), mine, { seconds, quick: true, must: m, ...opts });
       const [best] = teams.filter((t) => percentOf(t) >= min && (id || worth(t))).sort((a, b) => worth(b) - worth(a) || b.vitoria - a.vitoria);
       if (best) {
@@ -4087,6 +4286,7 @@
   var BOOSTED, boostedRoom, SPARE, learnerWorth, tooWeak;
   var init_escolhido = __esm({
     "mod/src/treino/escolhido.js"() {
+      init_conta();
       init_memoria();
       init_times();
       init_vaga_creche();
@@ -4289,8 +4489,8 @@
     const missing2 = SUPREME_RANK - t.rank;
     const prize = " Cada uma dá 1 poção " + POTION_NAMES[t.potion] + (missing2 > 0 ? "; com mais " + missing2 + " entregue(s), passa a dar Supreme." : ".");
     const spot = t.gameId && huntSpot(t.gameId);
-    const now = !t.gameId ? t.canStart ? "pegar uma task nova" : "treinar até a próxima task, em " + inTime(t.resetAt) : t.done ? "entregar a task de " + t.name : spot ? "caçar " + t.name + " (" + t.kills + " de " + t.need + ") em " + roomName(spot.room.id) : "treinar: nenhum mapa aberto tem " + t.name + ", a sua task";
-    return all + prize + " Agora: " + now + ".";
+    const now2 = !t.gameId ? t.canStart ? "pegar uma task nova" : "treinar até a próxima task, em " + inTime(t.resetAt) : t.done ? "entregar a task de " + t.name : spot ? "caçar " + t.name + " (" + t.kills + " de " + t.need + ") em " + roomName(spot.room.id) : "treinar: nenhum mapa aberto tem " + t.name + ", a sua task";
+    return all + prize + " Agora: " + now2 + ".";
   }
   function potionLeft() {
     const t = taskState();
@@ -4349,8 +4549,8 @@
       init_mapas();
       WIKI_SHARE = 60;
       ENOUGH2 = 50;
-      inTime = (at) => {
-        const min = Math.max(1, Math.ceil((at - Date.now()) / 6e4));
+      inTime = (at2) => {
+        const min = Math.max(1, Math.ceil((at2 - Date.now()) / 6e4));
         return min < 60 ? min + " min" : Math.floor(min / 60) + " h" + (min % 60 ? " " + min % 60 + " min" : "");
       };
     }
@@ -4397,19 +4597,19 @@
       if (!floor) noteMap(roomId, info);
     };
     const starts = known2 ? [setupOf(known2)] : [];
-    const search = (label, deck) => searchTeams(roomId, "seguranca", (percent2) => status(label + ": " + percent2 + "%", percent2), mine, { seconds: Math.min(floor ? FLOOR_SECONDS : SECONDS, cfg.teamSeconds), deck, floor, starts, quick: !!floor });
-    const now = known2 ?? (await search("Com o que você tem", null)).teams[0];
-    const agora = percentOf(now);
-    if (agora >= goal) return { agora, chance: agora, falta: [], time: now };
+    const search2 = (label, deck) => searchTeams(roomId, "seguranca", (percent2) => status(label + ": " + percent2 + "%", percent2), mine, { label: label + ", " + roomName(roomId), seconds: Math.min(floor ? FLOOR_SECONDS : SECONDS, cfg.teamSeconds), deck, floor, starts, quick: !!floor });
+    const now2 = known2 ?? (await search2("Com o que você tem", null)).teams[0];
+    const agora = percentOf(now2);
+    if (agora >= goal) return { agora, chance: agora, falta: [], time: now2 };
     const p = player();
     const creatures = new Map(p.monsters.filter((m) => Number.isFinite(m.exp) && !((m.tier ?? 0) > 4)).map((m) => [m.id, creatureSteps(m)]));
     const items = new Map(p.equips.map((e) => [e.id, itemSteps(e)]));
-    for (const stage of floor ? STAGES.filter((s) => !s.awaken) : STAGES) {
+    for (const [, stage] of inSeries(floor ? STAGES.filter((s) => !s.awaken) : STAGES)) {
       const deck = {
         monsters: [...p.monsters.map((m) => creatures.has(m.id) ? stage.creature(creatures.get(m.id)) : m), ...stage.extra?.() ?? []],
         equips: p.equips.map((e) => stage.item(items.get(e.id)))
       };
-      const { teams: [found] } = await search("Imaginando " + stage.name, deck);
+      const { teams: [found] } = await search2("Imaginando " + stage.name, deck);
       if (percentOf(found) < goal) continue;
       let team = found.pecas;
       let best = found;
@@ -4420,10 +4620,10 @@
           const wanted = team[i][part];
           if (step.tier === wanted.tier && step.exp === wanted.exp) break;
           const trial = team.map((x, k) => k === i ? { ...x, [part]: step } : x);
-          const rated2 = await rateTeam(roomId, trial, mine, PROOF, floor);
-          if (percentOf(rated2) >= goal) {
+          const rated = await rateTeam(roomId, trial, mine, PROOF, floor);
+          if (percentOf(rated) >= goal) {
             team = trial;
-            best = rated2;
+            best = rated;
             break;
           }
         }
@@ -4434,11 +4634,12 @@
       return result;
     }
     note({ v: agora, falta: null });
-    return { agora, chance: agora, falta: null, time: now };
+    return { agora, chance: agora, falta: null, time: now2 };
   }
   var SECONDS, FLOOR_SECONDS, NEW_GENES, PROOF, AWAKEN, awakened, itemSteps, last, STAGES;
   var init_analise = __esm({
     "mod/src/batalha/analise.js"() {
+      init_conta();
       init_motor();
       init_times();
       init_chances();
@@ -4477,9 +4678,9 @@
     if (!hasFloors()) return "Selada só cai do " + floorName(RED) + " para cima. Antes, compre a melhoria Andares: menu ⋯, Loja de melhorias.";
     const [best] = sealedSpots(id);
     if (!best) return "Nenhum mapa aberto dá esta selada. Um Gazer serve no lugar dela.";
-    const now = reached(best.room.id);
+    const now2 = reached(best.room.id);
     const per = (floor) => pct(best.share * sealedChance(floor, best.boosted));
-    return "Melhor mapa: " + roomName(best.room.id) + ", " + best.room.staminaCost + " de stamina. " + (now < 0 ? "Você ainda não venceu este mapa. " : "Você já venceu até o " + floorName(now) + ". ") + "Chance por vitória: " + per(RED) + " no " + floorName(RED) + (ceiling(best) > RED ? " e " + per(ceiling(best)) + " no " + floorName(ceiling(best)) : "") + ". " + amount + " selada(s) custam pelo menos " + big(amount * best.room.staminaCost / (best.share * sealedChance(ceiling(best), best.boosted))) + " de stamina, em média. Você tem " + sealedOf(id).length + ". Antes de lutar, simulo se o seu time aguenta.";
+    return "Melhor mapa: " + roomName(best.room.id) + ", " + best.room.staminaCost + " de stamina. " + (now2 < 0 ? "Você ainda não venceu este mapa. " : "Você já venceu até o " + floorName(now2) + ". ") + "Chance por vitória: " + per(RED) + " no " + floorName(RED) + (ceiling(best) > RED ? " e " + per(ceiling(best)) + " no " + floorName(ceiling(best)) : "") + ". " + amount + " selada(s) custam pelo menos " + big(amount * best.room.staminaCost / (best.share * sealedChance(ceiling(best), best.boosted))) + " de stamina, em média. Você tem " + sealedOf(id).length + ". Antes de lutar, simulo se o seu time aguenta.";
   }
   async function teamOn(room, floor, known2, mine, { seconds = Math.max(1, Math.round(cfg.teamSeconds / 2)), min = cfg.copyChance } = {}) {
     if (known2) {
@@ -4490,7 +4691,7 @@
     if (ready) return ready;
     const near = nearOn(room.id, floor);
     return (await searchTeams(room.id, "seguranca", () => {
-    }, mine, { seconds, quick: true, floor, starts: [...known2 ? [setupOf(known2)] : [], ...near ? [near] : []] })).teams[0] ?? null;
+    }, mine, { seconds, quick: true, again: true, floor, starts: [...known2 ? [setupOf(known2)] : [], ...near ? [near] : []] })).teams[0] ?? null;
   }
   async function findFloor(gameId, status, mine) {
     let best = null;
@@ -4636,12 +4837,12 @@
     }
     const keep2 = Object.keys(auto).filter((key) => auto[key]);
     const mine = [...NEEDS, ...extra2].filter((key) => !auto[key] && (key === "quest" || can(key)));
-    for (const key of mine) setAuto(key, true, "A caçada precisa dela.");
+    for (const key of mine) setAuto(key, true, "A caçada precisa dela.", true);
     const say2 = (text) => {
       if (estado.task) estado.task.say = text;
     };
     const ok = await runTask(job.name, (epoch) => job.run(say2, epoch), { goal, keep: keep2, left: job.left });
-    for (const key of mine) if (auto[key]) setAuto(key, false, "Estava desligada antes de começar.");
+    for (const key of mine) if (auto[key]) setAuto(key, false, "Estava desligada antes de começar.", true);
     return ok;
   }
   function farmChoices(what) {
@@ -4663,8 +4864,8 @@
     const end = task2.ended?.at ?? Infinity;
     const list2 = data.batalhas.filter((b) => b.t >= task2.began && b.t <= end);
     const sum = (key) => list2.reduce((n, b) => n + (b[key] || 0), 0);
-    const now = task2.ended?.count ?? count;
-    const diff = (key) => now[key] - task2.count[key];
+    const now2 = task2.ended?.count ?? count;
+    const diff = (key) => now2[key] - task2.count[key];
     const fell = potionsIn(list2);
     return { potionsGot: fell.amount, potionsPoints: fell.points, fights: list2.length, wins: sum("w"), stamina: sum("c"), xp: sum("x"), gold: sum("o") + diff("gold"), drops: list2.filter((b) => b.d).length, potion: diff("potion"), dice: diff("dice"), sold: diff("sold") };
   }
@@ -4716,7 +4917,7 @@
     const top = Math.min(ceiling({ room, boosted: contextOf("daily")?.boostedMap?.roomId === room.id }), reached(room.id) + 1);
     return Array.from({ length: top + 1 }, (_, i) => i);
   }
-  async function fightBoard(room, { at, amount }, status, mine, done) {
+  async function fightBoard(room, { at: at2, amount }, status, mine, done) {
     const here = () => {
       if (roomNow()?.id !== room.id) throw new Halt("O mapa aberto no jogo não é mais " + roomName(room.id) + ". Parei sem gastar stamina.");
     };
@@ -4728,7 +4929,7 @@
       const s = readState();
       if (!s?.allies) throw new Halt("Não há criatura sua no mapa. Coloque no jogo ou escolha outro tipo de time.");
       if (s.fighting || sessionActive(s)) throw new Halt("Já existe uma batalha em andamento.");
-      if (at >= 0) gotoRoom(room.id, at);
+      if (at2 >= 0) gotoRoom(room.id, at2);
       status("Lutando em " + roomName(room.id) + " com o time do mapa. STOP pausa.");
       estado.doing = "caçada: " + roomName(room.id) + ", com o time do mapa";
       await ensureStamina(s.cost ?? room.staminaCost ?? 0, mine, true);
@@ -4746,18 +4947,18 @@
     }
     return battles2;
   }
-  async function teamWith(room, { kind, ids, only, floor, min }, status, mine) {
+  async function teamWith(room, { kind, ids, only: only2, floor, min }, status, mine) {
     const musts = ids.map((id) => player().monsters.find((m) => m.id === id)).filter(Boolean);
     if (musts.length < ids.length) throw new Halt("Uma das criaturas que você escolheu não está mais no bestiário.");
     const away = musts.find((m) => inDaycareNow(m.id));
     if (away) throw new Halt(speciesName(away) + " está na creche. Quando você clicar em Caçar, eu tiro de lá.");
-    const learners = kind === "xp" && !only ? learnerWorth() : /* @__PURE__ */ new Map();
-    const key = ["meu", room.id, floor, only ? "so" : kind, ...[...ids].sort()].join(":");
+    const learners = kind === "xp" && !only2 ? learnerWorth() : /* @__PURE__ */ new Map();
+    const key = ["meu", room.id, floor, only2 ? "so" : kind, ...[...ids].sort()].join(":");
     const old = await recall(key, min, mine);
     if (old && ids.every((id) => old.team.criaturas.some((c) => c.id === id))) return learners.size ? fillGaps(room, old.team, /* @__PURE__ */ new Set([...learners.keys(), ...ids]), mine, null, floor) : old.team;
     let best = null;
-    for (const opts of learners.size ? [{ learners }, {}] : [{}]) {
-      const { teams } = await searchTeams(room.id, "velocidade", (p) => status("Montando um time com " + musts.map(speciesName).join(", ") + ": " + p + "%"), mine, { quick: true, floor, must: musts, only, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), ...opts });
+    for (const [, opts] of inSeries(learners.size ? [{ learners }, {}] : [{}])) {
+      const { teams } = await searchTeams(room.id, "velocidade", (p) => status("Montando um time com " + musts.map(speciesName).join(", ") + ": " + p + "%"), mine, { quick: true, floor, must: musts, only: only2, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), ...opts });
       for (const t of teams) if (!best || t.vitoria > best.vitoria) best = t;
       if (best && percentOf(best) >= min) break;
     }
@@ -4765,10 +4966,10 @@
     if (percentOf(best) >= min) remember(key, room.id, best, world(), { floor });
     return best;
   }
-  async function teamFor2(room, { kind, ids, only, at, min }, status, mine) {
-    const floor = at > 0 ? at : 0;
+  async function teamFor2(room, { kind, ids, only: only2, at: at2, min }, status, mine) {
+    const floor = at2 > 0 ? at2 : 0;
     const who = ids[0] ?? "";
-    if (ids.length > 1 || ids.length && (only || kind !== "xp")) return teamWith(room, { kind, ids, only, floor, min }, status, mine);
+    if (ids.length > 1 || ids.length && (only2 || kind !== "xp")) return teamWith(room, { kind, ids, only: only2, floor, min }, status, mine);
     const learners = learnerWorth();
     const xp = kind === "xp" && (who || learners.size);
     if (kind === "xp" && !xp) log("Nenhuma criatura precisa de XP agora. Uso o time que vence mais rápido.", "warn");
@@ -4785,7 +4986,7 @@
     const must = who ? player().monsters.find((m) => m.id === who) : null;
     const near = await readyTeam(room.id, mine, { floor });
     let best = near && (!must || near.criaturas.some((c) => c.id === who)) ? near : null;
-    for (const opts of xp && learners.size ? [{ learners }, {}] : [{}]) {
+    for (const [, opts] of inSeries(xp && learners.size ? [{ learners }, {}] : [{}])) {
       const { teams } = await searchTeams(room.id, "velocidade", () => {
       }, mine, { quick: true, floor, must, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), starts: near ? [setupOf(near)] : [], ...opts });
       for (const t of teams) if (!best || t.vitoria > best.vitoria) best = t;
@@ -4794,14 +4995,14 @@
     if (!best) throw new Halt("Não achei um time para " + roomName(room.id) + ".");
     return best;
   }
-  async function huntMap({ room: id, at = BEST, team: kind = "xp", who = [], only = false, amount = 0, force = false }, status, mine, done = () => false) {
+  async function huntMap({ room: id, at: at2 = BEST, team: kind = "xp", who = [], only: only2 = false, amount = 0, force = false }, status, mine, done = () => false) {
     const room = roomOf(id);
     if (!room) throw new Halt(roomName(id) + " não está aberto para você.");
-    if (kind === "mapa") return fightBoard(room, { at, amount }, status, mine, done);
+    if (kind === "mapa") return fightBoard(room, { at: at2, amount }, status, mine, done);
     const min = force ? 0 : cfg.copyChance;
     const ids = idsOf(who);
     for (const x of ids) await takeOut(x, mine);
-    const pick = { kind, ids, only, at, min };
+    const pick = { kind, ids, only: only2, at: at2, min };
     const next = async () => teamFor2(room, pick, status, mine);
     const growing2 = (t) => t.criaturas.map((c) => c.id).filter((x) => planOf(x)?.expLeft > 0);
     let team = null;
@@ -4817,7 +5018,7 @@
     };
     const first = await picker2.next();
     for (const c of first.criaturas) estado.chosen.add(c.id);
-    estado.floorPick = at >= 0 ? at : null;
+    estado.floorPick = at2 >= 0 ? at2 : null;
     forgetWeak();
     try {
       return await fightUntil({ room, team: first, done, what: "caçada", status, mine, max: amount || Infinity, min, picker: picker2, losses: force ? 15 : 5, swap: kind === "rapido" && !ids.length });
@@ -4826,14 +5027,14 @@
       estado.chosen.clear();
     }
   }
-  async function tryFloors({ room: id, team: kind, who, only = false, at }, status, mine) {
+  async function tryFloors({ room: id, team: kind, who, only: only2 = false, at: at2 }, status, mine) {
     const room = roomOf(id);
     if (!room) throw new Halt(roomName(id) + " não está aberto para você.");
     const mapa = kind === "mapa" ? rebuild(boardSetup()) : null;
     if (kind === "mapa" && !(mapa?.length && roomNow()?.id === id)) throw new Halt("Não há time seu neste mapa para testar.");
-    if (mapa && at < 0) at = contextOf("board").floor || 0;
-    const team = mapa ? await rateTeam(room.id, mapa, mine, void 0, Math.max(0, at)) : await teamFor2(room, { kind, ids: idsOf(who), only, at: Math.max(0, at), min: cfg.copyChance }, status, mine);
-    if (at > 0 || mapa) return { tries: [{ floor: at, win: percentOf(team) }], best: at, team };
+    if (mapa && at2 < 0) at2 = contextOf("board").floor || 0;
+    const team = mapa ? await rateTeam(room.id, mapa, mine, void 0, Math.max(0, at2)) : await teamFor2(room, { kind, ids: idsOf(who), only: only2, at: Math.max(0, at2), min: cfg.copyChance }, status, mine);
+    if (at2 > 0 || mapa) return { tries: [{ floor: at2, win: percentOf(team) }], best: at2, team };
     const base = await rateTeam(room.id, team.pecas, mine);
     const r = await bestFloor(room, base, mine, { min: cfg.masterChance, swap: kind === "rapido" && !idsOf(who).length, onTry: (f) => status("Testando " + (100 + 20 * f) + "%...") });
     return { tries: [{ floor: 0, win: percentOf(base) }, ...r.tries], best: r.floor, team: r.team };
@@ -4841,6 +5042,7 @@
   var LOSSES, idsOf, BEST, roomOf, startHunt;
   var init_cacada = __esm({
     "mod/src/batalha/cacada.js"() {
+      init_conta();
       init_andares();
       init_autoplay();
       init_farmar();
@@ -5167,7 +5369,7 @@
       }
       row.append(goal);
       if (typeof initialGoal === "string") goal.value = initialGoal;
-      const status = make("p", "", "Usa suas criaturas e todos os seus itens, até os já equipados.");
+      const status = make("p", "", "Com todas as suas criaturas e itens.");
       const list2 = make("div", "list teams");
       Object.assign(ui, { list: list2, status });
       const end = make("div", "end");
@@ -5176,9 +5378,9 @@
       end.append(
         tryIt,
         make("button", "btn calc", "Todos os mapas", () => calculate(null, goal.value, list2, status)),
-        make("button", "btn calc", "Mapa atual", () => searchCurrent(goal.value, list2, status))
+        make("button", "btn go calc", "Mapa atual", () => searchCurrent(goal.value, list2, status))
       );
-      body.append(row, status, list2, make("p", "off", "Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição."), end);
+      body.append(row, status, list2, make("p", "off", "Todos os mapas é só uma estimativa."), end);
     }, stopOptimizer);
     return ui;
   }
@@ -5214,102 +5416,138 @@
   var init_estilo = __esm({
     "mod/src/janelas/estilo.js"() {
       CSS = `
-  :host { all: initial; --bg: #1b1e27; --deep: #12141b; --raise: #232836; --high: #2d3447; --line: #343b4e; --text: #e8eaf0; --soft: #a3abbf; --blue: #6ea0ff; --blueline: #4a72c4; --green: #3fa35b; --greentext: #8fe0a6; --red: #cf4a3f; --redtext: #ff9a8f; --amber: #f3cb52; }
-  * { box-sizing: border-box; font: 14.5px/1.45 'Segoe UI', system-ui, 'DejaVu Sans', sans-serif; color: var(--text); scrollbar-width: thin; scrollbar-color: #4a5268 transparent; }
-  b { font-weight: 600; } p { margin: 0; } [hidden] { display: none !important; }
+  :host { all: initial; --s: none; --sd: none; --sk: none; --sgreen: none; --sblue: none; --sred: none; --f1: none; --f4: none; --fp: none; --fgreen: none; --fblue: none; --fred: none; --pixel: 'Courier New';
+    --bg: #464647; --deep: #272727; --raise: #383838; --high: #464647; --line: #1c1c1c; --text: #c0c0c0; --soft: #b2b2b2; --blue: #8fb6e0; --blueline: #1b3f5e; --green: #335b33; --greentext: #7fd47f; --red: #6a3939; --redtext: #f08a80; --amber: #e6c34a; }
+  * { box-sizing: border-box; font: 16px/1.25 var(--pixel), system-ui, sans-serif; letter-spacing: 1px; word-spacing: -3px; color: var(--text); scrollbar-width: thin; scrollbar-color: #606060 #272727; }
+  b { } p { margin: 0; } [hidden] { display: none !important; }
   img { image-rendering: pixelated; vertical-align: middle; flex: none; } .ico { width: 16px; height: 16px; object-fit: contain; }
   button { cursor: pointer; } button:disabled { cursor: default; }
   button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-  .win { position: fixed; z-index: 99990; display: flex; flex-direction: column; min-width: 260px; max-width: 100vw; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px #000b; overflow: hidden; }
-  .win.main { width: 480px; max-height: 100dvh; } .view { display: flex; min-height: 120px; flex-direction: column; flex: 0 1 auto; min-height: 0; }
-  .bar { display: flex; align-items: center; gap: 4px; flex: none; padding: 8px 8px 8px 14px; cursor: move; user-select: none; touch-action: none; border-bottom: 1px solid #2a2f3d; }
-  .bar b { flex: 1; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bar button { flex: none; min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 16px; line-height: 1; } .bar button:hover, .bar .open { background: var(--high); color: #fff; }
+  .win { position: fixed; z-index: 99990; display: flex; flex-direction: column; min-width: 260px; max-width: 100vw; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 12px 40px #000b; overflow: hidden; }
+  .win.main { width: var(--wide); max-height: 100dvh; } .view { display: flex; min-height: 120px; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+  .bar { display: flex; align-items: center; gap: 4px; flex: none; padding: 8px 8px 8px 14px; cursor: move; user-select: none; touch-action: none; border-bottom: 1px solid #2a2a2a; }
+  .bar b { flex: 1; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bar button { flex: none; min-width: 28px; height: 28px; padding: 0 6px; border: 0; background: none; color: var(--soft); font-size: 16px; line-height: 1; } .bar button:hover, .bar .open { background: var(--high); color: #fff; }
  
   .rolled > :not(.bar):not(.keep), .rolled .now .sum { display: none; }
 
-  .now { flex: none; padding: 12px 14px; background: #212635; border-bottom: 1px solid #2a2f3d; } .now .go2 { display: flex; gap: 8px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 5px 12px; background: var(--high); border: 1px solid #435072; border-radius: 7px; } .btn:hover:not(:disabled) { background: #38415a; } .btn:disabled { opacity: .5; } .btn.wide { flex: 1; }
-  .btn.go { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; } .btn.go:hover:not(:disabled) { background: #48b767; }
-  .btn.stop { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; } .btn.stop:hover { background: #e0574b; }
-  .now .btn { min-height: 42px; font-size: 15px; border-radius: 9px; }
-  .now .say { margin-top: 8px; color: var(--soft); font-size: 13.5px; min-height: 17px; } .now .say.bad { color: var(--redtext); }
+  .now { flex: none; padding: 12px 14px; background: transparent; border-bottom: 1px solid #2a2a2a; } .now .go2 { display: flex; gap: 8px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 5px 12px; background: var(--high); border: 1px solid #1c1c1c; } .btn:hover:not(:disabled) { background: var(--high); } .btn:disabled { opacity: .5; } .btn.wide { flex: 1; }
+  .btn.go { background: var(--green); border-color: var(--green); color: #fff; } .btn.go:hover:not(:disabled) { background: var(--green); }
+  .btn.stop { background: var(--red); border-color: var(--red); color: #fff; } .btn.stop:hover { background: var(--red); }
+  .now .btn { min-height: 42px; font-size: 16px; }
+  .now .say { margin-top: 8px; color: var(--soft); font-size: 14px; min-height: 17px; } .now .say.bad { color: var(--redtext); }
   .now .sum { margin: 8px 0 0; } .now .sum div { padding: 4px; }
 
   .page { flex: 0 1 auto; min-height: 0;  overflow: auto; padding-bottom: 8px; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 6px; } .link { padding: 2px 4px; border: 0; background: none; color: var(--blue); font-size: 13.5px; } .link:hover { text-decoration: underline; }
-  .pc { position: relative; margin: 0 8px 6px; background: var(--raise); border: 1px solid #2f3546; border-radius: 9px; overflow: hidden; } .pc.on { border-color: var(--green); } .pc.joined { border-color: var(--green); border-style: dashed; } .pc.open { border-color: var(--blueline); } .pc.drag { opacity: .5; border-style: dashed; }
-  .pc .row1 { display: flex; align-items: center; gap: 9px; padding: 8px 6px 8px 4px; } .pc .grip { width: 22px; height: 34px; flex: none; padding: 0; border: 0; background: none; color: #69728a; font-size: 14px; letter-spacing: -2px; cursor: grab; touch-action: none; } .pc .grip:hover { color: #fff; }
-  .pc .main2 { flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; } .pc .main2 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pc .sub { display: block; color: var(--soft); font-size: 13.5px; } .pc .sub.bad { color: var(--amber); }
-  .pc .mini { width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--soft); font-size: 14px; } .pc .mini:hover { background: var(--high); color: #fff; }
-  .pc .track { height: 3px; background: #1a1e29; } .pc .track i { display: block; height: 100%; background: var(--blueline); } .pc.on .track i { background: var(--green); }
-  .faces { display: flex; flex: none; min-width: 34px; justify-content: center; } .faces .face + .face { margin-left: -12px; } .faces .kind { display: grid; place-items: center; width: 34px; height: 34px; background: var(--deep); border-radius: 7px; } .faces .kind .ico { width: 20px; height: 20px; } .faces .more2 { display: grid; place-items: center; min-width: 26px; height: 34px; margin-left: -6px; padding: 0 4px; background: var(--high); border-radius: 7px; font-size: 12.5px; }
-  .face { width: 34px; height: 34px; object-fit: contain; border: 2px solid #6b7285; border-radius: 7px; background: var(--deep); } .face.r1 { border-color: #8b91a1; } .face.r2 { border-color: #43b35a; } .face.r3 { border-color: #4a8cf0; } .face.r4 { border-color: #a855e8; } .face.r5 { border-color: #e6b422; }
-  .cycle { display: flex; align-items: center; gap: 4px; padding: 0 10px 9px 32px; } .cycle span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 12px; background: #1b2030; color: var(--soft); font-size: 12.5px; white-space: nowrap; } .cycle .ok { color: var(--greentext); } .cycle .now2 { background: #33405f; color: #fff; box-shadow: inset 0 0 0 1px var(--blueline); } .cycle .ico { width: 12px; height: 12px; } .cycle em { color: #5b6379; font-style: normal; font-size: 12.5px; }
-  .ed { padding: 12px; background: #1f2431; border-top: 1px solid var(--line); } .fr { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 8px; margin-bottom: 9px; } .fr > span:first-child { color: var(--soft); } .fr select { width: 100%; max-width: none; } .ed .why { margin-bottom: 10px; color: var(--soft); font-size: 13.5px; } .ed .end { justify-content: flex-start; flex-wrap: wrap; } .ed .btn { font-size: 13.5px; }
-  .who { display: flex; flex-wrap: wrap; gap: 6px; } .who button { position: relative; padding: 0; border: 0; background: none; } .who .x2 { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; border-radius: 50%; background: var(--red); font-size: 12.5px; line-height: 15px; } .who .plus { width: 34px; height: 34px; border: 2px dashed #4a5268; border-radius: 7px; color: var(--soft); font-size: 18px; } .who .plus:hover { border-color: var(--blue); color: #fff; }
-  .stepper { display: inline-flex; align-items: center; gap: 6px; } .stepper button { width: 30px; height: 30px; padding: 0; border: 1px solid #435072; border-radius: 7px; background: var(--high); font-size: 16px; } .stepper input { width: 62px; text-align: center; } .stepper span { color: var(--soft); }
-  .add { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 16px); margin: 2px 8px 0; padding: 9px; border: 1px dashed #434b60; border-radius: 9px; background: none; color: #c4cbdc; } .add:hover { border-color: var(--blue); color: #fff; }
-  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 2px 8px 4px; } .kinds button { display: flex; align-items: flex-start; gap: 8px; padding: 9px; background: var(--raise); border: 1px solid #2f3546; border-radius: 9px; text-align: left; } .kinds button:hover { border-color: var(--blueline); background: #26304a; } .kinds .ico { width: 20px; height: 20px; margin-top: 1px; } .kinds b { display: block; } .kinds small { display: block; color: var(--soft); font-size: 12.5px; line-height: 1.3; }
-  .toast { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 8px 14px; background: #2b3550; font-size: 13.5px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 6px; } .link { padding: 2px 4px; border: 0; background: none; color: var(--blue); font-size: 14px; } .link:hover { text-decoration: underline; }
+  .pc { position: relative; margin: 0 8px 6px; background: var(--raise); border: 1px solid #2a2a2a; overflow: hidden; } .pc.on { border-color: var(--green); } .pc.joined { border-color: var(--green); border-style: dashed; } .pc.open { border-color: var(--blueline); } .pc.drag { opacity: .5; border-style: dashed; }
+  .pc .row1 { display: flex; align-items: center; gap: 9px; padding: 8px 6px 8px 4px; } .pc .grip { width: 22px; height: 34px; flex: none; padding: 0; border: 0; background: none; color: #808080; font-size: 16px; letter-spacing: -2px; cursor: grab; touch-action: none; } .pc .grip:hover { color: #fff; }
+  .pc .main2 { flex: 1; min-width: 0; padding: 0; border: 0; background: none; text-align: left; } .pc .main2 b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pc .sub { display: block; color: var(--soft); font-size: 14px; } .pc .sub.bad { color: var(--amber); }
+  .pc .mini { width: 28px; height: 28px; flex: none; padding: 0; border: 0; background: none; color: var(--soft); font-size: 16px; } .pc .mini:hover { background: var(--high); color: #fff; }
+  .pc .track { height: 3px; background: #000; } .pc .track i { display: block; height: 100%; background: var(--blueline); } .pc.on .track i { background: var(--green); }
+  .faces { display: flex; flex: none; min-width: 34px; justify-content: center; } .faces .face + .face { margin-left: -12px; } .faces .kind { display: grid; place-items: center; width: 34px; height: 34px; background: var(--deep); } .faces .kind .ico { width: 20px; height: 20px; } .faces .more2 { display: grid; place-items: center; min-width: 26px; height: 34px; margin-left: -6px; padding: 0 4px; background: var(--high); font-size: 14px; }
+  .face { width: 34px; height: 34px; object-fit: contain; border: 2px solid #6b7285; background: var(--deep); } .face.r1 { border-color: #8b91a1; } .face.r2 { border-color: #43b35a; } .face.r3 { border-color: #4a8cf0; } .face.r4 { border-color: #a855e8; } .face.r5 { border-color: #e6b422; }
+  .cycle { display: flex; align-items: center; gap: 4px; padding: 0 10px 9px 32px; } .cycle span { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; background: #303030; color: var(--soft); font-size: 14px; white-space: nowrap; } .cycle .ok { color: var(--greentext); } .cycle .now2 { background: var(--blueline); color: #fff; box-shadow: inset 0 0 0 1px var(--blueline); } .cycle .ico { width: 12px; height: 12px; } .cycle em { color: #707070; font-style: normal; font-size: 14px; }
+  .ed { padding: 12px; background: var(--raise); border-top: 1px solid var(--line); } .fr { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 8px; margin-bottom: 9px; } .fr > span:first-child { color: var(--soft); } .fr select { width: 100%; max-width: none; } .ed .why { margin-bottom: 10px; color: var(--soft); font-size: 14px; } .ed .end { justify-content: flex-start; flex-wrap: wrap; } .ed .btn { font-size: 14px; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px; } .who button { position: relative; padding: 0; border: 0; background: none; } .who .x2 { position: absolute; top: -5px; right: -5px; width: 16px; height: 16px; background: var(--red); font-size: 14px; line-height: 15px; } .who .plus { width: 34px; height: 34px; border: 2px dashed #555; color: var(--soft); font-size: 16px; } .who .plus:hover { border-color: var(--blue); color: #fff; }
+  .stepper { display: inline-flex; align-items: center; gap: 6px; } .stepper button { width: 30px; height: 30px; padding: 0; border: 1px solid #1c1c1c; background: var(--high); font-size: 16px; } .stepper input { width: 62px; text-align: center; } .stepper span { color: var(--soft); }
+  .add { display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% - 16px); margin: 2px 8px 0; padding: 9px; border: 1px dashed #555; background: none; color: #c0c0c0; } .add:hover { border-color: var(--blue); color: #fff; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 2px 8px 4px; } .kinds button { display: flex; align-items: flex-start; gap: 8px; padding: 9px; background: var(--raise); border: 1px solid #2a2a2a; text-align: left; } .kinds button:hover { border-color: var(--blueline); background: var(--blueline); } .kinds .ico { width: 20px; height: 20px; margin-top: 1px; } .kinds b { display: block; } .kinds small { display: block; color: var(--soft); font-size: 14px; line-height: 1.3; }
+  .toast { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; padding: 8px 14px; background: var(--blueline); font-size: 14px; }
   .empty { padding: 14px; color: var(--soft); text-align: center; }
 
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid #3b4358; border-radius: 16px; background: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid #1c1c1c; background: none; }
   .find { display: flex; gap: 8px; padding: 0 12px 8px; } .find input { flex: 1; width: auto; min-width: 0; } .find select { width: 150px; max-width: 45%; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; padding: 0 12px 10px; } .cell { position: relative; padding: 8px 3px 6px; background: var(--raise); border: 1px solid #2f3546; border-radius: 9px; text-align: center; } .cell:hover { border-color: var(--blueline); } .cell[aria-pressed=true] { border-color: var(--blue); background: #26304a; box-shadow: inset 0 0 0 1px var(--blue); } .cell .face { width: 42px; height: 42px; } .cell b { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 400; } .cell small { display: block; color: var(--soft); font-size: 12px; white-space: nowrap; } .cell .tag { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; }
-  .cell .mark { position: absolute; top: 3px; left: 5px; color: var(--amber); font-size: 12.5px; }
-  .picker { margin: 0 0 9px; padding: 8px 0 0; background: var(--deep); border: 1px solid var(--line); border-radius: 9px; } .picker .grid { max-height: 210px; overflow: auto; padding: 0 8px 8px; } .picker .find { padding: 0 8px 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 7px; padding: 0 12px 10px; } .cell { position: relative; padding: 8px 3px 6px; background: var(--raise); border: 1px solid #2a2a2a; text-align: center; } .cell:hover { border-color: var(--blueline); } .cell[aria-pressed=true] { border-color: var(--blue); background: var(--blueline); box-shadow: inset 0 0 0 1px var(--blue); } .cell .face { width: 42px; height: 42px; } .cell b { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; } .cell small { display: block; color: var(--soft); font-size: 14px; white-space: nowrap; } .cell .tag { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; }
+  .cell .mark { position: absolute; top: 3px; left: 5px; color: var(--amber); font-size: 14px; }
+  .picker { margin: 0 0 9px; padding: 8px 0 0; background: var(--deep); border: 1px solid var(--line); } .picker .grid { max-height: 210px; overflow: auto; padding: 0 8px 8px; } .picker .find { padding: 0 8px 8px; }
 
-  .logbox { flex: none; border-top: 1px solid #2a2f3d; } .logbar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 14px; border: 0; background: none; text-align: left; font-size: 13.5px; } .logbar span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--soft); font-size: 13.5px; } .logbar span { color: var(--soft); }
-  .list { width: 340px; height: 130px; overflow: auto; margin-bottom: 9px; padding: 6px 8px; background: var(--deep); border: 1px solid var(--line); border-radius: 8px; line-height: 1.5; } .log { width: 100%; height: 120px; margin: 0; border-width: 1px 0 0; border-radius: 0; user-select: text; } .log *, .log { font-size: 13.5px; } .log time { color: #69728a; } .good, .log .good { color: var(--greentext); } .bad, .log .bad { color: var(--redtext); } .warn, .log .warn { color: var(--amber); }
-  .gauges { display: flex; flex: none; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; border-top: 1px solid #2a2f3d; background: #181b23; } .gauges span { display: inline-flex; align-items: center; gap: 5px; color: #c4cbdc; font-size: 13.5px; white-space: nowrap; } .gauges .ico { width: 14px; height: 14px; } .gauges .bad { color: var(--redtext); font-weight: 600; }
+  .list { width: 340px; height: 130px; overflow: auto; margin-bottom: 9px; padding: 6px 8px; background: var(--deep); border: 1px solid var(--line); line-height: 1.5; } .good { color: var(--greentext); } .bad { color: var(--redtext); } .warn { color: var(--amber); }
+  .gauges { display: flex; flex: none; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; border-top: 1px solid #2a2a2a; background: transparent; } .gauges span { display: inline-flex; align-items: center; gap: 5px; color: #c0c0c0; font-size: 14px; white-space: nowrap; } .gauges .ico { width: 14px; height: 14px; } .gauges .bad { color: var(--redtext); }
 
-  .drop { position: fixed; z-index: 99995; width: 372px; max-width: 100vw; max-height: 90vh; overflow: auto; padding: 10px; background: #20242f; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px #000c; } .drop .head { margin: 8px 6px 4px; color: var(--soft); font-size: 12.5px; } .drop .head:first-child { margin-top: 0; } .drop .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } .drop button { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; border-radius: 7px; background: none; text-align: left; } .drop button:hover, .drop button:focus-visible { background: var(--high); }
+  .drop { position: fixed; z-index: 99995; width: 372px; max-width: 100vw; max-height: 90vh; overflow: auto; padding: 10px; background: var(--bg); border: 1px solid var(--line); box-shadow: 0 12px 40px #000c; } .drop .head { margin: 8px 6px 4px; color: var(--soft); font-size: 14px; } .drop .head:first-child { margin-top: 0; } .drop .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } .drop button { display: flex; align-items: center; gap: 9px; padding: 7px 8px; border: 0; background: none; text-align: left; } .drop button:hover, .drop button:focus-visible { background: var(--high); }
 
-  .body { max-width: 480px; max-height: calc(100vh - 60px); overflow: auto; padding: 14px; } .body > p { margin-bottom: 9px; max-width: 430px; color: #c4cbdc; } .off { color: var(--soft); } .on { color: var(--greentext); } .label { margin: 0 0 6px; color: var(--soft); }
+  .body { max-width: 480px; max-height: calc(100vh - 60px); overflow: auto; padding: 14px; } .body > p { margin-bottom: 9px; max-width: 430px; color: #c0c0c0; } .off { color: var(--soft); } .on { color: var(--greentext); } .label { margin: 0 0 6px; color: var(--soft); }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; } .row span { flex: 1; }
-  input, select { height: 30px; padding: 0 8px; background: var(--deep); border: 1px solid #435072; border-radius: 7px; } input { width: 74px; } input.text { width: 170px; } select { max-width: 260px; } option { background: var(--deep); } input[type=checkbox], input[type=radio] { width: 17px; height: 17px; flex: none; accent-color: var(--green); } input[aria-invalid=true] { border-color: var(--red); background: #3a1d1d; }
-  .end, .foot { display: flex; justify-content: flex-end; gap: 8px; align-items: center; } .foot { flex: none; padding: 10px 14px; border-top: 1px solid var(--line); } .grow { flex: 1; }
+  input, select { height: 30px; padding: 0 8px; background: var(--deep); border: 1px solid #1c1c1c; } input { width: 74px; } input.text { width: 170px; } select { max-width: 260px; } option { background: var(--deep); } input[type=checkbox], input[type=radio] { width: 17px; height: 17px; flex: none; accent-color: var(--green); } input[aria-invalid=true] { border-color: var(--red); background: #3a1d1d; }
+  .end, .foot { display: flex; justify-content: flex-end; gap: 8px; align-items: center; } .foot { flex: none; padding: 6px 14px; border-top: 1px solid var(--line); font-size: 14px; } .foot span { font-size: 14px; } .grow { flex: 1; }
   .hero, .line { display: flex; align-items: center; gap: 9px; } .hero { flex-wrap: wrap; margin-bottom: 9px; } .hero p { flex: 1; } .hero .face { width: 42px; height: 42px; } .list .line { padding: 2px 0; gap: 7px; } .list .face { width: 26px; height: 26px; border-width: 2px; }
-  .meter { display: block; height: 6px; margin: 4px 0; background: var(--deep); border-radius: 3px; overflow: hidden; } .meter i { display: block; height: 100%; background: var(--blueline); border-radius: 3px; }
-  .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 9px; } .sum div { padding: 7px 4px; text-align: center; background: var(--raise); border-radius: 8px; color: var(--soft); font-size: 12.5px; } .sum b { display: block; font-size: 14px; }
-  .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; } .tabs button { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid #3b4358; border-radius: 14px; background: none; color: #c4cbdc; font-size: 13.5px; } .tabs [aria-selected=true] { background: #33405f; border-color: var(--blueline); color: #fff; }
-  .list.steps { width: 450px; height: 340px; padding: 0 10px; } .list.wide { width: 450px; height: 210px; } .list.teams { width: 100%; min-width: 380px; height: 240px; user-select: text; } .teams .head { margin-top: 5px; } .head { font-weight: 600; } .teams .unit { padding-left: 14px; } .pickteam { display: flex; gap: 6px; padding: 5px 0; }
-  .step { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #262b39; } .step:last-child { border: 0; } .step > div { flex: 1; min-width: 0; } .step p { margin-top: 2px; color: var(--soft); font-size: 13.5px; } .step > .ico { width: 20px; height: 20px; } .step .btn { flex: none; } .step > .acts { flex: none; display: flex; flex-direction: column; gap: 5px; } .step .need { color: var(--amber); }
-  .dot { width: 10px; height: 10px; flex: none; border-radius: 50%; background: #69728a; } .dot.good { background: var(--green); } .dot.bad { background: var(--red); }
-  table { width: 100%; border-collapse: collapse; } th { position: sticky; top: -6px; padding: 5px 4px; background: var(--deep); color: var(--soft); font-size: 12.5px; font-weight: 400; text-align: right; } td { padding: 4px; text-align: right; border-top: 1px solid #262b39; font-size: 13.5px; } th:first-child, td:first-child { text-align: left; }
-  .bars div { display: grid; grid-template-columns: 62px 1fr 150px; align-items: center; gap: 6px; } .list .row { position: sticky; top: -6px; margin: -6px -8px 5px; padding: 7px 9px; background: #1f2431; }
-  .switches { width: 400px; max-width: 100%; margin-bottom: 9px; background: var(--raise); border-radius: 9px; } .switch { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-bottom: 1px solid #2f3546; } .switch:last-child { border: 0; } .switch > div { flex: 1; } .switch b { display: block; } .switch span, .switch em { display: block; color: var(--soft); font-size: 13.5px; font-style: normal; } .switch em:not(:empty) { color: var(--amber); } .switch > i { width: 30px; } .switch > .ico { width: 20px; height: 20px; }
-  .icon { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; } .icon:hover { background: var(--high); }
-  .toggle { position: relative; width: 40px; height: 22px; flex: none; padding: 0; border: 0; border-radius: 11px; background: #4a5268; } .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .12s; } .toggle[aria-checked=true] { background: var(--green); } .toggle[aria-checked=true]::after { left: 21px; }
-  .opts { display: flex; min-height: 300px; overflow: hidden; } .opts nav { display: flex; flex-direction: column; gap: 1px; flex: none; padding: 8px; overflow: auto; background: #181b23; } .opts nav button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 0; border-radius: 7px; background: none; color: #c4cbdc; text-align: left; white-space: nowrap; } .opts nav button:hover { background: var(--raise); } .opts nav [aria-selected=true] { background: var(--high); color: #fff; }
-  .opts section { width: 400px; max-height: 62vh; padding: 14px; overflow: auto; } .opts section > b { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 14px; } .opts section > p { margin-bottom: 10px; font-size: 13.5px; }
-  .here, .result { padding: 8px 11px; background: var(--raise); border-radius: 8px; } .body > .here, .result { margin-bottom: 9px; max-width: none; } .result.good, .tested.good { background: #1d3527; color: var(--greentext); } .result.bad, .tested.bad { background: #3a2323; color: var(--redtext); } .ed .tested { margin-bottom: 9px; font-size: 13.5px; }
-  .genes { width: 420px; margin-bottom: 9px; background: var(--deep); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; } .gene { display: grid; grid-template-columns: 18px 88px 1fr 24px 28px 66px; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid #262b39; background: none; text-align: left; } .gene:last-child { border: 0; } .gene:hover:not(:disabled) { background: var(--raise); } .gene b { text-align: right; } .gene .meter { margin: 0; } .gene[aria-pressed=true] { background: #3a3420; } .gene em { white-space: nowrap; color: var(--amber); font-style: normal; font-size: 13.5px; } .up { color: var(--greentext); } .down { color: var(--redtext); }
-  .dice { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 9px; width: 420px; } .dice button { padding: 6px 2px; background: var(--raise); border: 1px solid #2f3546; border-radius: 8px; font-size: 13.5px; } .dice b { display: block; font-size: 13.5px; } .dice button:disabled { opacity: .45; } .dice [aria-pressed=true] { border-color: var(--blue); background: #26304a; } .result, .list.rolls { width: 420px; } .list.rolls { height: 84px; }
+  .meter { display: block; height: 6px; margin: 4px 0; background: var(--deep); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--blueline); }
+  .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 9px; } .sum div { padding: 7px 4px; text-align: center; background: var(--raise); color: var(--soft); font-size: 14px; } .sum b { display: block; font-size: 16px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; } .tabs button { display: flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid #1c1c1c; background: none; color: #c0c0c0; font-size: 14px; } .tabs [aria-selected=true] { background: var(--blueline); border-color: var(--blueline); color: #fff; }
+  .list:empty { display: none !important; } .list.steps { width: 450px; height: auto; max-height: 380px; padding: 0 10px; } .list.wide { width: 450px; height: 210px; } .list.teams { width: 100%; min-width: 380px; height: auto; max-height: 300px; user-select: text; } .teams .head { margin-top: 5px; } .head { } .teams .unit { padding-left: 14px; } .pickteam { display: flex; gap: 6px; padding: 5px 0; }
+  .step { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #2e2e2e; } .step:last-child { border: 0; } .step > div { flex: 1; min-width: 0; } .step p { margin-top: 2px; color: var(--soft); font-size: 14px; } .step > .ico { width: 20px; height: 20px; } .step .btn { flex: none; } .step .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; } .step .needs { margin: 4px 0 2px; } .account { margin-bottom: 9px; } .step .need { color: var(--amber); }
+  .dot { width: 10px; height: 10px; flex: none; background: #808080; } .dot.good { background: var(--green); } .dot.bad { background: var(--red); }
+  table { width: 100%; border-collapse: collapse; } th { position: sticky; top: -6px; padding: 5px 4px; background: var(--deep); color: var(--soft); font-size: 14px; text-align: right; } td { padding: 4px; text-align: right; border-top: 1px solid #2e2e2e; font-size: 14px; } th:first-child, td:first-child { text-align: left; }
+  .bars div { display: grid; grid-template-columns: 62px 1fr 150px; align-items: center; gap: 6px; } .list .row { position: sticky; top: -6px; margin: -6px -8px 5px; padding: 7px 9px; background: var(--raise); }
+  .switches { width: 400px; max-width: 100%; margin-bottom: 9px; background: var(--raise); } .switch { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-bottom: 1px solid #2a2a2a; } .switch:last-child { border: 0; } .switch > div { flex: 1; } .switch b { display: block; } .switch span, .switch em { display: block; color: var(--soft); font-size: 14px; font-style: normal; } .switch em:not(:empty) { color: var(--amber); } .switch > i { width: 30px; } .switch > .ico { width: 20px; height: 20px; }
+  .icon { display: inline-grid; place-items: center; width: 30px; height: 28px; padding: 0; border: 0; background: none; } .icon:hover { background: var(--high); }
+  .toggle { position: relative; width: 40px; height: 22px; flex: none; padding: 0; border: 0; background: #555; } .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; transition: left .12s; } .toggle[aria-checked=true] { background: var(--green); } .toggle[aria-checked=true]::after { left: 21px; }
+  .opts { display: flex; min-height: 300px; overflow: hidden; } .opts nav { display: flex; flex-direction: column; gap: 1px; flex: none; padding: 8px; overflow: auto; background: transparent; } .opts nav button { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border: 0; background: none; color: #c0c0c0; text-align: left; white-space: nowrap; } .opts nav button:hover { background: var(--raise); } .opts nav [aria-selected=true] { background: var(--high); color: #fff; }
+  .opts section { width: 400px; max-height: 62vh; padding: 14px; overflow: auto; } .opts section > b { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 16px; } .opts section > p { margin-bottom: 10px; font-size: 14px; }
+  .here, .result { padding: 8px 11px; background: var(--raise); } .body > .here, .result { margin-bottom: 9px; max-width: none; } .result.good, .tested.good { background: #1d3527; color: var(--greentext); } .result.bad, .tested.bad { background: #3a2323; color: var(--redtext); } .ed .tested { margin-bottom: 9px; font-size: 14px; }
+  .genes { width: 420px; margin-bottom: 9px; background: var(--deep); border: 1px solid var(--line); overflow: hidden; } .gene { display: grid; grid-template-columns: 18px 88px 1fr 24px 28px 66px; align-items: center; gap: 6px; width: 100%; padding: 7px 10px; border: 0; border-bottom: 1px solid #2e2e2e; background: none; text-align: left; } .gene:last-child { border: 0; } .gene:hover:not(:disabled) { background: var(--raise); } .gene b { text-align: right; } .gene .meter { margin: 0; } .gene[aria-pressed=true] { background: #4a4428; } .gene em { white-space: nowrap; color: var(--amber); font-style: normal; font-size: 14px; } .up { color: var(--greentext); } .down { color: var(--redtext); }
+  .dice { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 9px; width: 420px; } .dice button { padding: 6px 2px; background: var(--raise); border: 1px solid #2a2a2a; font-size: 14px; } .dice b { display: block; font-size: 14px; } .dice button:disabled { opacity: .45; } .dice [aria-pressed=true] { border-color: var(--blue); background: var(--blueline); } .result, .list.rolls { width: 420px; } .list.rolls { height: 84px; }
 
-  .tabrow { display: flex; flex: none; gap: 2px; padding: 6px 8px 0; background: #212635; } .tab { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 6px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); white-space: nowrap; } .tab:hover { color: #fff; } .tab[aria-selected=true] { border-color: var(--green); color: #fff; font-weight: 600; }
-  .grow { flex: 1; min-width: 0; } .hint { color: var(--soft); font-size: 13.5px; } .hint.bad { color: var(--redtext); } .hint.good { color: var(--greentext); } .hint.lead { padding: 12px 14px 4px; }
-  .page.hunt { padding: 12px 14px 14px; } .mapbtn { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 13px; border: 1px solid var(--blueline); border-radius: 10px; background: var(--raise); text-align: left; } .mapbtn .ico { width: 24px; height: 24px; } .mapbtn b { display: block; font-size: 17px; } .mapbtn small { color: var(--soft); font-size: 13.5px; } .mapbtn .swap { color: var(--blue); }
-  .block { margin-top: 15px; } h4 { margin: 0 0 7px; color: #c4cbdc; font-size: 14px; font-weight: 600; } .block .hint { margin-top: 7px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 7px; } .page > .chips { padding: 12px 14px 8px; } .chip { min-height: 38px; padding: 6px 13px; border: 1px solid #435072; border-radius: 9px; background: var(--raise); } .chip:hover { border-color: var(--blue); } .chip[aria-checked=true] { border-color: var(--green); background: #24432f; color: #fff; font-weight: 600; } .chip small { display: block; color: var(--soft); font-size: 12.5px; font-weight: 400; } .chip .ico { margin-right: 6px; }
-  .falls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .falls span { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; padding: 6px 11px 6px 6px; border-radius: 9px; background: #1f2431; } .falls .face { grid-row: span 2; } .falls b { line-height: 1.2; } .falls small { color: var(--soft); font-size: 13px; line-height: 1.2; } .falls .need small { color: var(--amber); }
+  .tabrow { display: flex; flex: none; gap: 2px; padding: 6px 8px 0; background: transparent; } .tab { display: flex; flex: 1; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 6px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--soft); white-space: nowrap; } .tab:hover { color: #fff; } .tab[aria-selected=true] { border-color: var(--green); color: #fff; }
+  .grow { flex: 1; min-width: 0; } .hint { color: var(--soft); font-size: 14px; } .hint.bad { color: var(--redtext); } .hint.good { color: var(--greentext); } .hint.lead { padding: 12px 14px 4px; }
+  .page.hunt { padding: 12px 14px 14px; } .mapbtn { display: flex; align-items: center; gap: 11px; width: 100%; padding: 11px 13px; border: 1px solid var(--blueline); background: var(--raise); text-align: left; } .mapbtn .ico { width: 24px; height: 24px; } .mapbtn b { display: block; font-size: 16px; } .mapbtn small { color: var(--soft); font-size: 14px; } .mapbtn .swap { color: var(--blue); }
+  .block { margin-top: 15px; } h4 { margin: 0 0 7px; color: #c0c0c0; font-size: 16px; } .block .hint { margin-top: 7px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; } .page > .chips { padding: 12px 14px 8px; } .chip { min-height: 38px; padding: 6px 13px; border: 1px solid #1c1c1c; background: var(--raise); } .chip:hover { border-color: var(--blue); } .chip[aria-checked=true] { border-color: var(--green); background: var(--blueline); color: #fff; } .chip small { display: block; color: var(--soft); font-size: 14px; } .chip .ico { margin-right: 6px; }
+  .falls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .falls span { display: grid; grid-template-columns: auto 1fr; column-gap: 9px; align-items: center; padding: 6px 11px 6px 6px; background: var(--raise); } .falls .face { grid-row: span 2; } .falls b { line-height: 1.2; } .falls small { color: var(--soft); font-size: 14px; line-height: 1.2; } .falls .need small { color: var(--amber); }
   .fixed { display: flex; align-items: center; gap: 9px; margin-top: 8px; } .block .stepper { margin-top: 9px; } .block .stepper input { width: 90px; } .testrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; } .tested { margin-top: 8px; }
-  .rooms { margin-top: 9px; } .rooms .grid { display: block; max-height: none; } .rooms .cell { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 11px; width: 100%; margin-bottom: 5px; padding: 7px 10px; text-align: left; } .rooms .cell .faces { grid-row: span 2; min-width: 96px; justify-content: flex-start; } .rooms .cell b { margin: 0; font-size: 14.5px; font-weight: 600; } .rooms .cell small { font-size: 13px; } .rooms .cell .face { width: 34px; height: 34px; }
-  .herd { padding: 0 8px 8px; } .hr { margin-bottom: 6px; border: 1px solid #2f3546; border-radius: 10px; background: var(--raise); } .hr.open { border-color: var(--blueline); } .hr.ready { border-color: var(--green); } .hline { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 11px; border: 0; background: none; text-align: left; } .hline .face { width: 44px; height: 44px; } .hline b { display: block; font-size: 15px; } .hline > small { color: var(--soft); font-size: 13px; text-align: right; white-space: pre; } .badge { margin-left: 8px; padding: 1px 7px; border-radius: 9px; background: #33405f; font-size: 12.5px; font-style: normal; font-weight: 400; }
-  .needs { display: flex; flex-wrap: wrap; gap: 3px 13px; } .needs i { display: inline-flex; align-items: center; gap: 5px; color: #c4cbdc; font-size: 13px; font-style: normal; } .needs .ok { color: var(--greentext); } .needs .ico { width: 13px; height: 13px; } .more3 { padding: 2px 11px 11px; } .more3 .hint { margin-bottom: 9px; } .more3 .acts2 { display: flex; flex-wrap: wrap; gap: 7px; }
-  .rule h4, .more4 { margin: 12px 0 4px; } .rule .hint { margin: 7px 0; } .bar .gear { font-size: 17px; } .bans { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; } .ban { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; line-height: 1.25; } .ban span { min-width: 0; } .dye { flex: none; width: 12px; height: 12px; border-radius: 3px; background: #8b91a1; } .dye.r2 { background: #43b35a; } .dye.r3 { background: #4a8cf0; } .dye.r4 { background: #a855e8; } .dye.r5 { background: #e6b422; } .names { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .names .face { width: 22px; height: 22px; border-width: 1px; } .x3 { color: var(--redtext); } .icon { border: 0; background: none; }
+  .rooms { margin-top: 9px; } .rooms .grid { display: block; max-height: none; } .rooms .cell { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 11px; width: 100%; margin-bottom: 5px; padding: 7px 10px; text-align: left; } .rooms .cell .faces { grid-row: span 2; min-width: 96px; justify-content: flex-start; } .rooms .cell b { margin: 0; font-size: 16px; } .rooms .cell small { font-size: 14px; } .rooms .cell .face { width: 34px; height: 34px; }
+  .herd { padding: 0 8px 8px; } .hr { margin-bottom: 6px; border: 1px solid #2a2a2a; background: var(--raise); } .hr.open { border-color: var(--blueline); } .hr.ready { border-color: var(--green); } .hline { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 11px; border: 0; background: none; text-align: left; } .hline .face { width: 44px; height: 44px; } .hline b { display: block; font-size: 16px; } .hline > small { color: var(--soft); font-size: 14px; text-align: right; white-space: pre; } .badge { margin-left: 8px; padding: 1px 7px; background: var(--blueline); font-size: 14px; font-style: normal; }
+  .opts .back, .logicon { display: none !important; } .letter { min-width: 52px; text-align: center; } .needs { display: flex; flex-wrap: wrap; gap: 3px 13px; } .needs i { display: inline-flex; align-items: center; gap: 5px; color: #c0c0c0; font-size: 14px; font-style: normal; } .needs .ok { color: var(--greentext); } .needs .ico { width: 13px; height: 13px; } .more3 { padding: 2px 11px 11px; } .more3 .hint { margin-bottom: 9px; } .more3 .acts2 { display: flex; flex-wrap: wrap; gap: 7px; }
+  .rule h4, .more4 { margin: 12px 0 4px; } .rule .hint { margin: 7px 0; } .bar .gear { font-size: 16px; } .bans { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; margin: 6px 0; } .ban { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; line-height: 1.25; } .ban span { min-width: 0; } .dye { flex: none; width: 12px; height: 12px; background: #8b91a1; } .dye.r2 { background: #43b35a; } .dye.r3 { background: #4a8cf0; } .dye.r4 { background: #a855e8; } .dye.r5 { background: #e6b422; } .names { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .names .face { width: 22px; height: 22px; border-width: 1px; } .x3 { color: var(--redtext); } .icon { border: 0; background: none; }
 
-  .seats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; padding: 6px 4px; border: 1px solid #435072; border-radius: 9px; background: var(--raise); } .seat:hover { border-color: var(--blue); } .seat small { max-width: 100%; overflow: hidden; color: var(--soft); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; } .seat i { position: absolute; top: 1px; right: 6px; color: var(--redtext); font-style: normal; } .seat.plus { justify-content: center; border-style: dashed; } .seat.plus b { color: var(--blue); font-size: 22px; line-height: 1.2; }
-  .twins { margin-top: 13px; padding-top: 10px; border-top: 1px solid #2f3546; } .twin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; } .twin .face { width: 34px; height: 34px; } .twin .ban { flex: 1 0 100%; color: var(--soft); font-size: 13.5px; } .badge.warn { background: #4a3a12; color: var(--amber); }
-  @media (max-width: 640px) {
-    .win, .win.main { left: 0 !important; width: 100% !important; min-width: 0; border-width: 1px 0 0; border-radius: 14px 14px 0 0; }
-    .win:not(.main) { top: 0 !important; border-radius: 0; max-height: 100dvh; }
-    .win.main { max-height: 52dvh; } .win.main.rolled { max-height: none; } .page { flex: 1 1 auto; } .gauges, .win:not(.showlog) .logbox { display: none; } .now { padding: 8px 12px; } .now .btn { min-height: 40px; } .now .say { margin-top: 4px; } .now .sum { display: none; } .view { min-height: 0; } .chip { min-height: 42px; }
-    .bar button { min-width: 38px; height: 36px; } .tab { min-height: 42px; } .tab .ico { display: none; } .bans { grid-template-columns: 1fr; } .ban { min-height: 40px; } .pc .mini { width: 36px; height: 40px; } .pc .grip { width: 30px; height: 44px; } .btn { min-height: 40px; } .kinds { grid-template-columns: 1fr; } .link { padding: 8px 4px; font-size: 13px; } .pill, .tabs button { padding: 8px 13px; border-radius: 18px; } .who .plus, .who .face { width: 42px; height: 42px; } .stepper button { width: 40px; height: 40px; }
-    input, select, input.text { height: 40px; font-size: 16px; } input[type=checkbox], input[type=radio] { width: 22px; height: 22px; } .toggle { width: 50px; height: 28px; border-radius: 14px; } .toggle::after { width: 22px; height: 22px; } .toggle[aria-checked=true]::after { left: 25px; }
-    .drop { left: 0 !important; width: 100vw; border-radius: 14px 14px 0 0; } .drop button { padding: 11px 8px; } .cycle { flex-wrap: wrap; padding-left: 40px; } .cycle em { display: none; }
-    .body { max-width: none; max-height: calc(100dvh - 54px); } .body > p { max-width: none; } .list, .list.wide, .list.steps, .list.teams, .list.rolls, .genes, .dice, .result, .switches, .opts section { width: 100%; min-width: 0; } .list:not(.log):not(.rolls) { height: auto; max-height: 56vh; min-height: 90px; } .log { height: 130px; }
-    .opts { flex-direction: column; max-height: calc(100dvh - 120px); overflow: auto; } .opts nav { flex-flow: row wrap; } .opts nav button { padding: 9px 10px; } .foot, .end { flex-wrap: wrap; } .gene { grid-template-columns: 18px 78px 1fr 22px 22px 64px; padding: 10px 6px; } .step { flex-wrap: wrap; } .step > div:not(.acts) { flex: 1 0 70%; } .step .btn { margin-left: auto; } .sum { grid-template-columns: 1fr 1fr; } .now .sum { grid-template-columns: repeat(4, 1fr); } .bars div { grid-template-columns: 62px 1fr; } .bars div > span:last-child { grid-column: 1 / -1; }
+  .seats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; padding: 6px 4px; border: 1px solid #1c1c1c; background: var(--raise); } .seat:hover { border-color: var(--blue); } .seat small { max-width: 100%; overflow: hidden; color: var(--soft); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; } .seat i { position: absolute; top: 1px; right: 6px; color: var(--redtext); font-style: normal; } .seat.plus { justify-content: center; border-style: dashed; } .seat.plus b { color: var(--blue); font-size: 22px; line-height: 1.2; }
+  .twins { margin-top: 13px; padding-top: 10px; border-top: 1px solid #2a2a2a; } .twin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; } .twin .face { width: 34px; height: 34px; } .twin .ban { flex: 1 0 100%; color: var(--soft); font-size: 14px; } .badge.warn { background: #4a3a12; color: var(--amber); }
+  .nub { display: none; }
+
+  /* A pele do jogo: painel de pedra, botão em relevo e campo afundado. */
+  b, h4, .head { color: #fff; } .hint, .off, small { color: #b2b2b2; }
+  .win { border: 4px solid #2c2c2c; border-image: var(--f4); background: var(--s) var(--bg); box-shadow: 0 6px 24px #000c; } .win, .bar, .btn, .tab, .chip, .ico { image-rendering: pixelated; }
+  .bar { padding: 3px 3px 3px 8px; border: 0; background: var(--sd) var(--raise); } .bar b { color: #a8a8a8; } .bar button { border: 1px solid #222; border-image: var(--f1); background: var(--s) var(--bg); color: #c0c0c0; } .bar button:hover, .bar .open { background: var(--s) var(--bg); filter: brightness(1.25); }
+  .tabrow { padding: 4px 4px 0; gap: 3px; background: none; } .tab { border: 1px solid #222; border-image: var(--f1); background: var(--sd) var(--raise); color: #a8a8a8; } .tab[aria-selected=true] { border: 1px solid #0e2a40; border-image: var(--fblue); background: var(--sblue) var(--blueline); color: #fff; }
+  .now, .gauges, .foot { background: none; border-color: #2a2a2a; }
+  .btn, .chip, .pill, .tabs button, .stepper button, .add, .kinds button, .mapbtn, .seat, .cell, .who .plus, .dice button, .opts nav button, .faces .more2 { border: 1px solid #222; border-image: var(--f1); background: var(--s) var(--bg); } .btn:hover:not(:disabled), .chip:hover, .pill:hover, .tabs button:hover, .stepper button:hover, .add:hover, .kinds button:hover, .mapbtn:hover, .seat:hover, .cell:hover, .opts nav button:hover, .drop button:hover { filter: brightness(1.15); } .btn:active:not(:disabled), .chip:active, .stepper button:active { border-image: var(--fp); }
+  .btn.go, .btn.go:hover:not(:disabled) { border: 1px solid #1d3a1d; border-image: var(--fgreen); background: var(--sgreen) var(--green); color: #fff; } .btn.stop, .btn.stop:hover, .nub .nubstop { border: 1px solid #431f1f; border-image: var(--fred); background: var(--sred) var(--red); color: #fff; } .btn:disabled { filter: grayscale(.6); opacity: .65; }
+  .chip[aria-checked=true], .tabs [aria-selected=true], .cell[aria-pressed=true], .dice [aria-pressed=true], .opts nav [aria-selected=true] { border: 1px solid #0e2a40; border-image: var(--fblue); background: var(--sblue) var(--blueline); color: #fff; box-shadow: none; } .chip[aria-checked=true] small { color: #c0c0c0; }
+  .pc, .hr, .switches, .sum div, .result, .here, .falls span, .account { border: 1px solid #222; border-image: var(--f1); background: var(--sd) var(--raise); } .pc.on, .hr.ready, .pc.joined { border-image: var(--fgreen); } .pc.open, .hr.open { border-image: var(--fblue); }
+  .list, .picker, .genes, input, select { border: 1px solid #1a1a1a; border-image: var(--fp); background: var(--sk) var(--deep); } .ed { background: var(--sk) var(--deep); } .account { padding: 6px 8px; } input[aria-invalid=true] { background: #5a2626; } option { background: #272727; } input::placeholder { color: #808080; }
+  input[type=checkbox] { appearance: none; margin: 0; padding: 0; cursor: pointer; } input[type=checkbox]:checked { background: url(/assets/icons/yes.png) center / 78% no-repeat, var(--sk) var(--deep); image-rendering: pixelated; }
+  .toggle { border: 1px solid #1a1a1a; border-image: var(--fp); background: var(--sk) var(--deep); } .toggle::after { top: 0; left: 0; width: 20px; height: 20px; border: 1px solid #222; border-image: var(--f1); background: var(--s) #707070; filter: brightness(1.5); } .toggle[aria-checked=true] { background: var(--sgreen) var(--green); } .toggle[aria-checked=true]::after { left: 18px; }
+  .meter, .pc .track { background: #000; } .meter i, .pc .track i, .pc.on .track i { background: #eab308; } .meter.calc { height: 6px; margin: 5px 0 0; }
+  .drop { padding: 6px; border: 4px solid #2c2c2c; border-image: var(--f4); background: var(--s) var(--bg); } .drop .head { color: #a8a8a8; } .drop button:hover { background: var(--sd) var(--raise); }
+  .face { background: var(--sk) var(--deep); } .badge { background: var(--sblue) var(--blueline); } .badge.warn { background: #5b4c17; } .toast { background: var(--sblue) var(--blueline); } .result.good, .tested.good { background: var(--sgreen) var(--green); color: #fff; } .result.bad, .tested.bad { background: var(--sred) var(--red); color: #fff; } .tested { padding: 7px 10px; }
+  .corner { position: fixed; bottom: 6px; right: 6px; z-index: 99880; display: flex; align-items: center; gap: 7px; max-width: min(460px, 46vw); padding: 5px 9px; border: 1px solid #1a1a1a; border-image: var(--f1); background: #161616e0; text-align: left; } .corner .ico { width: 14px; height: 14px; } .corner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #c0c0c0; } .corner b { font-size: 14px; } .corner b:empty { display: none; } .corner > i { position: absolute; bottom: 0; left: 0; height: 3px; background: #eab308; } .corner.good span { color: var(--greentext); } .corner.warn span { color: var(--amber); } .corner.bad span { color: var(--redtext); } .corner.calc span { color: #fff; }
+  .logpage { width: 460px; max-width: 100%; } .logpage .chips { padding-bottom: 9px; } .diary { height: 380px; overflow: auto; border: 1px solid #1a1a1a; border-image: var(--fp); background: var(--sk) var(--deep); user-select: text; overscroll-behavior: contain; }
+  .diary > div { display: flex; gap: 9px; padding: 7px 9px; border-bottom: 1px solid #353535; } .diary > div * { color: inherit; } .diary span { min-width: 0; overflow-wrap: anywhere; } .diary > div > time { flex: none; color: #808080; font-size: 14px; line-height: 20px; }
+  @media (max-width: 640px), (max-height: 500px) {
+    .win, .win.main { top: auto !important; bottom: 0; left: 0 !important; width: 100% !important; min-width: 0; height: var(--tall); max-height: 100dvh; border-width: 1px 0 0; } .win.ask { height: auto; max-height: var(--tall); }
+    .win.main.rolled { display: none; } .win .bar { cursor: default; }
+    .win.main .bar { position: absolute; top: 0; right: 0; z-index: 1; gap: 0; padding: 5px 5px 0 0; border: 0; } .win.main .bar b { display: none; } .win.main .tabrow { padding: 4px 130px 0 4px; gap: 0; } .win.main .bar .roll { min-width: 46px; color: #fff; font-size: 0; } .win.main .bar .roll::after { content: '»'; font-size: 22px; }
+    .win.main.rolled ~ .nub { position: fixed; z-index: 99890; right: 0; display: flex; flex-direction: column; width: 46px; border: 2px solid #1c1c1c; border-right: 0; background: var(--s) var(--bg); box-shadow: 0 4px 16px #000a; overflow: hidden; touch-action: none; user-select: none; } .nub.left { right: auto !important; left: 0; border-width: 1px 1px 1px 0 !important; border-right: 1px solid #1c1c1c !important; } .nub.on { border-color: var(--green) !important; } .nub.bad { border-color: var(--red) !important; }
+    .nub button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 52px; padding: 4px 0; border: 0; background: none; touch-action: none; } .nub .ico { width: 22px; height: 22px; } .nub b { color: var(--soft); font-size: 14px; line-height: 1; } .nub.on b { color: var(--greentext); } .nub.bad b { color: var(--redtext); font-size: 16px; } .nub .nubstop { min-height: 44px; background: var(--red); color: #fff; font-size: 16px; }
+    .gauges { display: none; } .logicon { display: inline-flex !important; flex: none; width: 46px; } .now { padding: 8px 12px; } .now .btn { min-height: 42px; } .now .say { margin-top: 5px; } .now .sum { display: none; } .now.idle .say, .now.bare { display: none; }
+    .view { flex: 1; } .page { flex: 1 1 auto; overscroll-behavior: contain; } .chip { min-height: 42px; }
+    .bar button { min-width: 38px; height: 38px; } .tab { min-height: 42px; padding: 0 4px; } .tab .ico { display: none; } .bans { grid-template-columns: 1fr; } .ban { min-height: 42px; } .pc .mini { width: 36px; height: 40px; } .pc .grip { width: 30px; height: 44px; } .btn { min-height: 40px; } .kinds { grid-template-columns: 1fr; } .link { padding: 8px 4px; font-size: 16px; } .pill, .tabs button { padding: 8px 13px; } .who .plus, .who .face { width: 42px; height: 42px; } .stepper button { width: 42px; height: 42px; }
+    .row select { flex: 1 1 50%; min-width: 0; } .row span { min-width: 0; } input, select, input.text { height: 40px; font-size: 16px; } input[type=checkbox], input[type=radio] { width: 22px; height: 22px; } .toggle { width: 50px; height: 28px; } .toggle::after { width: 22px; height: 22px; } .toggle[aria-checked=true]::after { left: 25px; }
+    .drop { top: auto !important; bottom: 0; left: 0 !important; width: 100vw; max-height: 80dvh; } .drop button { min-height: 44px; padding: 8px; } .cycle { flex-wrap: wrap; padding-left: 40px; } .cycle em { display: none; }
+    /* Uma rolagem só por janela, e o botão sempre à vista no pé. */
+    .body { flex: 1; max-width: none; max-height: none; min-height: 0; overscroll-behavior: contain; } .body > p { max-width: none; } .list, .list.wide, .list.steps, .list.teams, .list.rolls, .genes, .dice, .result, .switches { width: 100%; min-width: 0; height: auto; max-height: none; } .list .row, th { position: static; }
+    .body > .end { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--bg); } .body > .end .btn { flex: 1; padding: 5px 8px; } .end .grow { flex: 1 1 100%; }  .end { flex-wrap: wrap; } .ed .end { flex-wrap: wrap; }
+    .opts { flex: 1; flex-direction: column; min-height: 0; } .opts nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px; background: none; } .opts nav button, .opts nav [aria-selected=true] { min-height: 46px; padding: 6px 10px; background: var(--raise); color: var(--text); font-size: 16px; white-space: normal; line-height: 1.2; } .opts section { width: 100%; max-height: none; flex: 1; min-height: 0; overscroll-behavior: contain; } .opts:not(.inside) section, .opts.inside nav, .opts:not(.inside) + .foot { display: none; }
+    .opts section > b { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 8px; padding: 6px 14px 6px 6px; background: var(--raise); font-size: 16px; } .opts .back { display: inline-block !important; width: 42px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; }
+    .gene { grid-template-columns: 16px minmax(0, 84px) minmax(20px, 1fr) 20px 20px auto; gap: 5px; padding: 10px 6px; } .gene span { min-width: 0; overflow-wrap: anywhere; } .dice { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } .sum { grid-template-columns: 1fr 1fr; } .bars div { grid-template-columns: 62px 1fr; } .bars div > span:last-child { grid-column: 1 / -1; }
+    .logpage { display: flex; flex-direction: column; width: 100%; padding: 8px 6px 6px !important; } .logpage .chips { flex: none; } .logpage .diary { flex: 1; height: auto; min-height: 0; }
+    .corner { bottom: 4px; left: 4px; right: auto; max-width: calc(100vw - 8px); min-height: 34px; } .corner span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .win.main:not(.rolled) ~ .corner { bottom: calc(var(--tall) + 4px); }
+  }
+  /* Deitado: o painel fica na direita, na altura toda, e o jogo à esquerda. */
+  @media (max-height: 500px) and (min-width: 560px) {
+    .win, .win.main, .win.ask { top: 0 !important; left: auto !important; right: 0; width: var(--side) !important; min-width: 330px; max-height: none; height: 100dvh; border-width: 0 0 0 1px; } .drop { left: auto !important; right: 0; width: max(330px, var(--side)); max-height: 100dvh; }
+    .win.main:not(.rolled) ~ .corner { bottom: 4px; max-width: calc(100vw - max(330px, var(--side)) - 10px); } .win.main .tab { min-height: 38px; } .now { padding: 6px 10px; } .now .btn { min-height: 38px; }
   }`;
     }
   });
@@ -5317,25 +5555,38 @@
   // mod/src/janelas/tamanho.js
   function applySize() {
     const k = scale();
-    style.textContent = CSS.replace(/(\d*\.?\d+)px/g, (all, n) => n === "640" ? all : Math.round(n * k * 100) / 100 + "px");
+    style.textContent = CSS.replace(/(\d*\.?\d+)px/g, (all, n) => ["640", "500", "560"].includes(n) ? all : Math.round(n * k * 100) / 100 + "px");
+    const size = PANELS[cfg.panel] ? cfg.panel : 1;
+    for (const [name, value] of [["--tall", TALL[size]], ["--side", SIDE[size]], ["--wide", Math.round(WIDE[size] * k) + "px"]]) host.style.setProperty(name, value);
     if (!style.isConnected) root.prepend(style);
   }
   function resize(by) {
+    const next = auto2() + (cfg.textSize + by) * STEP;
+    if (next > 2.01 || next < 0.79) return;
     cfg.textSize += by;
-    if (auto2() + cfg.textSize * STEP > 2 || auto2() + cfg.textSize * STEP < 0.8) cfg.textSize -= by;
     saveConfig();
     applySize();
   }
-  var STEP, auto2, scale, style;
+  function setPanel(size) {
+    cfg.panel = size;
+    saveConfig();
+    applySize();
+  }
+  var STEP, auto2, scale, PANELS, TALL, SIDE, WIDE, style, letter;
   var init_tamanho = __esm({
     "mod/src/janelas/tamanho.js"() {
       init_base();
       init_estilo();
       init_config();
       STEP = 0.1;
-      auto2 = () => innerWidth <= 640 ? 1 : innerWidth >= 3400 ? 1.5 : innerWidth >= 2400 ? 1.25 : innerWidth >= 1800 ? 1.1 : 1;
+      auto2 = () => small() ? 1 : innerWidth >= 3400 ? 1.5 : innerWidth >= 2400 ? 1.25 : 1;
       scale = () => Math.min(2, Math.max(0.8, auto2() + cfg.textSize * STEP));
+      PANELS = ["Pequeno", "Médio", "Grande"];
+      TALL = ["50dvh", "68dvh", "90dvh"];
+      SIDE = ["38vw", "46vw", "60vw"];
+      WIDE = [400, 480, 600];
       style = document.createElement("style");
+      letter = () => Math.round(scale() / auto2() * 100);
     }
   });
 
@@ -5388,12 +5639,17 @@
     box.append(make("button", "link", label, add));
     return box;
   }
-  function ruleBlock(action) {
+  function ruleBlock(action, saved2) {
     const rule = BANS[action];
     const box = make("div", "rule");
-    const now = () => ({ on: !rule.allow || !!cfg[rule.allow], marks: new Map(rule.list.map(([key]) => [key, banned(action, key)])), species: splitNames(cfg.sellNever), rooms: [...offRooms()] });
-    let draft = now();
+    const now2 = () => ({ on: !rule.allow || !!cfg[rule.allow], marks: new Map(rule.list.map(([key]) => [key, banned(action, key)])), species: splitNames(cfg.sellNever), rooms: [...offRooms()] });
+    const draft = now2();
     let picking3 = false;
+    const commit = () => {
+      save();
+      draw();
+      saved2();
+    };
     const toggle = () => {
       picking3 = !picking3;
       draw();
@@ -5403,7 +5659,7 @@
       const set = (list2) => {
         draft.species = list2;
         picking3 = false;
-        draw();
+        commit();
       };
       const nodes = [names(draft.species.map((n) => {
         const x = own.find(([, name]) => name.toLowerCase() === n);
@@ -5416,7 +5672,7 @@
       const set = (list2) => {
         draft.rooms = list2;
         picking3 = false;
-        draw();
+        commit();
       };
       const nodes = [names(draft.rooms.map((id) => [id, null, roomName(id)]), (id) => set(draft.rooms.filter((y) => y !== id)), toggle, "+ Nunca ir a um mapa")];
       if (picking3) nodes.push(picker(openRooms().filter((r) => !draft.rooms.includes(r.id)).map((r) => ({ key: r.id, node: ico("map"), name: roomName(r.id), small: r.staminaCost + " stamina" })), (id) => set([...draft.rooms, id]), "Procurar mapa"));
@@ -5428,7 +5684,7 @@
         const row = make("div", "row");
         const t = make("button", "toggle", null, () => {
           draft.on = !draft.on;
-          draw();
+          commit();
         });
         t.setAttribute("role", "switch");
         t.setAttribute("aria-checked", String(draft.on));
@@ -5442,7 +5698,11 @@
           const label = make("label", "ban");
           const check = make("input");
           Object.assign(check, { type: "checkbox", checked: draft.marks.get(key), name: action + "-" + key });
-          check.addEventListener("change", () => draft.marks.set(key, check.checked));
+          check.addEventListener("change", () => {
+            draft.marks.set(key, check.checked);
+            save();
+            saved2();
+          });
           label.append(check, ...color ? [make("i", "dye r" + color)] : [], make("span", "", text));
           list2.append(label);
         }
@@ -5451,23 +5711,22 @@
       }
       box.replaceChildren(...nodes);
     }
-    draw();
-    return {
-      node: box,
-      save() {
-        if (rule.allow) {
-          cfg[rule.allow] = Number(draft.on);
-          if (!draft.on && auto[action]) setAuto(action, false, "Você proibiu nas Configurações.");
-        }
-        for (const [key, on] of draft.marks) if (on !== banned(action, key)) setBan(action, key, on);
-        if (rule.species) cfg.sellNever = draft.species.join(", ");
-        if (rule.rooms) cfg.noRooms = draft.rooms.join(",");
-      },
-      reset() {
-        draft = { ...draft, on: action !== "squeeze", marks: new Map(rule.list.map(([key, , on]) => [key, !!on])) };
-        draw();
+    function save() {
+      if (rule.allow) {
+        cfg[rule.allow] = Number(draft.on);
+        if (!draft.on && auto[action]) setAuto(action, false, "Você proibiu nas Configurações.");
       }
-    };
+      for (const [key, on] of draft.marks) if (on !== banned(action, key)) setBan(action, key, on);
+      if (rule.species) cfg.sellNever = draft.species.join(", ");
+      if (rule.rooms) cfg.noRooms = draft.rooms.join(",");
+      saveConfig();
+    }
+    draw();
+    return { node: box, reset() {
+      draft.on = action !== "squeeze";
+      draft.marks = new Map(rule.list.map(([key, , on]) => [key, !!on]));
+      commit();
+    } };
   }
   var init_regras2 = __esm({
     "mod/src/janelas/regras.js"() {
@@ -5482,30 +5741,77 @@
   });
 
   // mod/src/janelas/configuracoes.js
-  function openSettings(first = "sell") {
+  function screenBlock() {
+    const box = make("div");
+    const draw = () => {
+      const sizes = make("div", "chips");
+      for (const [i, name] of PANELS.entries()) {
+        const b = make("button", "chip", name, () => {
+          setPanel(i);
+          draw();
+        });
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", String(cfg.panel === i));
+        sizes.append(b);
+      }
+      const text = make("div", "stepper");
+      const step = (sign, label, by) => {
+        const b = make("button", "", sign, () => {
+          resize(by);
+          draw();
+        });
+        b.setAttribute("aria-label", label);
+        return b;
+      };
+      text.append(step("–", "Letra menor", -1), make("b", "letter", letter() + "%"), step("+", "Letra maior", 1));
+      box.replaceChildren(make("h4", "", "Painel"), sizes, make("h4", "more4", "Letra"), text);
+    };
+    draw();
+    return { node: box, reset() {
+      setPanel(1);
+      resize(-cfg.textSize);
+      draw();
+    } };
+  }
+  function openSettings(first = "") {
     closeWindow("settings");
     const win = openWindow("settings", "Configurações");
     const area = make("div", "opts");
     const nav = make("nav");
-    const inputs = [];
-    const texts = [];
-    const toggles = [];
-    const rules = [];
+    const state = make("span", "grow off", "Salva sozinho.");
+    const saved2 = () => {
+      state.textContent = "✓ Salvo";
+      state.className = "grow on";
+      notify("mudou");
+    };
     const pages = {};
+    let shown2 = "";
     const show = (key) => {
-      for (const [k, page4] of Object.entries(pages)) page4.section.hidden = k !== key;
-      for (const [k, page4] of Object.entries(pages)) page4.tab.setAttribute("aria-selected", String(k === key));
+      shown2 = key || "sell";
+      area.classList.toggle("inside", !!key);
+      for (const [k, page4] of Object.entries(pages)) {
+        page4.section.hidden = k !== shown2;
+        page4.tab.setAttribute("aria-selected", String(k === shown2));
+      }
     };
     area.append(nav);
     for (const [key, icon, name, note, textField, autoKey, rule] of SECTIONS) {
       const section = make("section");
+      const resets = [];
       const head = make("b");
-      head.append(ico(icon), name);
+      const back = make("button", "back", "‹", () => show(""));
+      back.setAttribute("aria-label", "Todas as configurações");
+      head.append(back, ico(icon), name);
       section.append(head);
       if (note) section.append(make("p", "off", note));
+      if (key === "screen") {
+        const r = screenBlock();
+        resets.push(r.reset);
+        section.append(r.node);
+      }
       if (rule) {
-        const r = ruleBlock(rule);
-        rules.push({ key, ...r });
+        const r = ruleBlock(rule, saved2);
+        resets.push(r.reset);
         section.append(r.node);
       }
       if (rule && (autoKey || FIELDS[key])) section.append(make("h4", "more4", "Ajustes"));
@@ -5513,9 +5819,13 @@
         const row = make("label", "row");
         const box = make("input");
         Object.assign(box, { type: "checkbox", checked: auto[autoKey], name: "auto-" + autoKey });
+        box.addEventListener("change", () => {
+          setAuto(autoKey, box.checked);
+          box.checked = auto[autoKey];
+          saved2();
+        });
         row.append(make("span", "", "Deixar ligado mesmo sem caçar"), box);
         section.append(row);
-        toggles.push({ key: autoKey, box, was: auto[autoKey] });
       }
       for (const [field2, label, fallback, min, max] of FIELDS[key] ?? []) {
         const row = make("label", "row");
@@ -5530,59 +5840,54 @@
         input.name = field2;
         input.value = cfg[field2];
         input.title = "De " + min + " a " + max + ". Padrão: " + fallback + ".";
+        const put = (n) => {
+          cfg[field2] = n;
+          saveConfig();
+          saved2();
+        };
+        input.addEventListener("change", () => {
+          const n = Number(input.value);
+          const ok = input.value !== "" && Number.isInteger(n) && n >= min && n <= max;
+          input.setAttribute("aria-invalid", String(!ok));
+          if (ok) return put(n);
+          state.textContent = "Não salvei: use de " + min + " a " + max + ".";
+          state.className = "grow bad";
+        });
+        resets.push(() => {
+          input.value = fallback;
+          input.removeAttribute("aria-invalid");
+          put(fallback);
+        });
         row.append(make("span", "", label), input);
         section.append(row);
-        inputs.push({ name: field2, input, min, max, fallback, key });
       }
       if (textField) {
         const row = make("label", "row");
         const text = make("input", "text");
         Object.assign(text, { value: cfg[textField[0]], placeholder: "ex.: Dragon, Rat", name: textField[0] });
+        text.addEventListener("change", () => {
+          cfg[textField[0]] = text.value;
+          saveConfig();
+          saved2();
+        });
         row.append(make("span", "", textField[1]), text);
         section.append(row);
-        texts.push({ name: textField[0], text });
       }
       if (key === "team") section.append(button("btn", "autosetup", "Esquecer os times calculados", () => {
         forgetAll();
         log("Esqueci os times guardados. Na próxima vez, procuro tudo de novo.");
+        saved2();
       }));
       const tab = button("", icon, name, () => show(key));
       nav.append(tab);
       area.append(section);
-      pages[key] = { section, tab };
+      pages[key] = { section, tab, reset: () => resets.forEach((r) => r()) };
     }
     const foot = make("div", "foot");
-    foot.append(
-      make("button", "btn", "Padrão desta aba", () => {
-        for (const x of inputs) if (!pages[x.key].section.hidden) {
-          x.input.value = x.fallback;
-          x.input.removeAttribute("aria-invalid");
-        }
-        for (const r of rules) if (!pages[r.key].section.hidden) r.reset();
-      }),
-      make("button", "btn", "Cancelar", () => closeWindow("settings")),
-      button("btn", "yes", "Salvar", () => {
-        let wrong = null;
-        for (const x of inputs) {
-          const n = Number(x.input.value);
-          const ok = x.input.value !== "" && Number.isInteger(n) && n >= x.min && n <= x.max;
-          x.input.setAttribute("aria-invalid", String(!ok));
-          if (!ok && !wrong) wrong = x;
-        }
-        if (wrong) {
-          show(wrong.key);
-          return log("Valor fora do permitido (de " + wrong.min + " a " + wrong.max + "), marcado em vermelho.", "bad");
-        }
-        for (const { name, input } of inputs) cfg[name] = Number(input.value);
-        for (const { name, text } of texts) cfg[name] = text.value;
-        for (const r of rules) r.save();
-        saveConfig();
-        closeWindow("settings");
-        log("Configuração salva.");
-        notify("mudou");
-        for (const { key, box, was } of toggles) if (box.checked !== was) setAuto(key, box.checked);
-      })
-    );
+    foot.append(state, make("button", "link", "Voltar ao padrão", () => {
+      pages[shown2].reset();
+      saved2();
+    }));
     win.append(area, foot);
     show(first);
     beside(win);
@@ -5594,6 +5899,7 @@
       init_memoria();
       init_regras2();
       init_base();
+      init_tamanho();
       init_config();
       init_constantes();
       init_estado();
@@ -5612,7 +5918,8 @@
         ["clear", "map", "Zerar e subir mapas", null],
         ["account", "quest", "Fila", null],
         ["shiny", "shiny-star", "Caça a shiny", "Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro."],
-        ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."]
+        ["team", "autosetup", "Melhor time", "Mais tempo acha times melhores."],
+        ["screen", "upgrades", "Tamanho da tela", null]
       ];
     }
   });
@@ -5624,7 +5931,7 @@
       for (const [key, icon, section, why] of AUTOS) {
         const row = make("div", "switch");
         const text = make("div");
-        text.append(make("b", "", AUTO_NAMES[key]), make("span", "", why()), make("em", "ban"));
+        text.append(make("b", "", AUTO_NAMES[key]), make("span", "", why()), make("em"));
         const toggle = make("button", "toggle", null, () => {
           setAuto(key, !auto[key]);
         });
@@ -5636,7 +5943,7 @@
         row.append(ico(icon), text, adjust, toggle);
         box.append(row);
       }
-      body.append(make("p", "off", "Caçando ou com a fila, o bot liga sozinho o que precisa. Aqui você deixa ligado por conta própria."), box, button("btn", "yes", "O que o bot nunca faz", () => openSettings()));
+      body.append(make("p", "off", "Caçando, o bot liga sozinho o que precisa. Aqui você deixa ligado sempre."), box);
     });
     showAutos();
   }
@@ -5659,13 +5966,13 @@
       init_proibicoes();
       init_regras();
       AUTOS = [
-        ["potion", "stamina3", "potion", () => "Bebe quando a stamina fica abaixo de " + cfg.potionBelow + ", até " + cfg.potionLimit + " por vez."],
-        ["sell", "goldpile", "sell", () => "Quando enche, vende da pior cor para a melhor até ter " + cfg.freeSlots + " vagas. Respeita as suas regras."],
-        ["evolve", "up", "master", () => "Sobe o tier de quem está pronta, consumindo as cópias."],
+        ["potion", "stamina3", "potion", () => "Bebe com a stamina abaixo de " + cfg.potionBelow + "."],
+        ["sell", "goldpile", "sell", () => "Quando enche, vende as piores até ter " + cfg.freeSlots + " vagas."],
+        ["evolve", "up", "master", () => "Sobe o tier de quem está pronta."],
         ["care", "daycare", "care", () => "Confirma os níveis para a creche não travar."],
         ["fuse", "summonscroll3", "fuse", () => "Junta os pergaminhos iguais."],
         ["open", "summonscroll5", "scroll", () => "Abre: " + ([1, 2, 3, 4, 5].filter((t) => !banned("open", "tipo" + t)).map((t) => SCROLL_NAMES[t]).join(", ") || "nenhum") + "."],
-        ["quest", "quest", "potion", () => "Pega as recompensas prontas e troca a task de caça."]
+        ["quest", "quest", "potion", () => "Pega as recompensas e troca a task."]
       ];
     }
   });
@@ -5825,14 +6132,14 @@
   }
   function floorBlock(room, x) {
     const list2 = floorsOf(room);
-    const now = test?.sign === signOf(x) || test?.sign === signOf({ ...x, at: BEST }) ? test : null;
+    const now2 = test?.sign === signOf(x) || test?.sign === signOf({ ...x, at: BEST }) ? test : null;
     const win = (f) => {
-      const t = now?.tries.find((y) => y.floor === f);
+      const t = now2?.tries.find((y) => y.floor === f);
       return t ? "vence " + t.win + "%" : "";
     };
     const top = list2.at(-1);
     const tip = !hasFloors() ? "Para passar de 100%, compre a melhoria Andares em ⋯ > Loja de melhorias." : room.id === boostedId() ? "Boosted hoje: o jogo não deixa abrir andar novo nele." : reached(room.id) < 0 ? "Vença este mapa uma vez para abrir os 120%." : top < 15 ? percent(Math.min(15, top + 1)) + " abre quando você vencer " + percent(top) + "." : "";
-    return block("Dificuldade", chips("Dificuldade", [[BEST, x.team === "mapa" ? "A que está no jogo" : "A que mais rende", now?.best >= 0 ? percent(now.best) : ""], ...list2.map((f) => [f, percent(f), win(f)])], x.at, (at) => change({ huntAt: at })), ...tip ? [make("p", "hint", tip)] : []);
+    return block("Dificuldade", chips("Dificuldade", [[BEST, x.team === "mapa" ? "A que está no jogo" : "A que mais rende", now2?.best >= 0 ? percent(now2.best) : ""], ...list2.map((f) => [f, percent(f), win(f)])], x.at, (at2) => change({ huntAt: at2 })), ...tip ? [make("p", "hint", tip)] : []);
   }
   function teamBlock(x) {
     const mapa = roomNow()?.id === x.room && boardSetup().length;
@@ -5840,7 +6147,7 @@
     if (x.team !== "mapa") {
       const room = huntRoom();
       const team = chosen();
-      const size2 = roomSize(room);
+      const size = roomSize(room);
       const row = make("div", "seats");
       for (const m of team) {
         const seat2 = make("button", "seat", null, () => setChosen(team.filter((y) => y.id !== m.id)));
@@ -5848,14 +6155,14 @@
         seat2.append(face(m.gameId, genesOf(m), m.shiny), make("small", "", speciesName(m)), make("i", "", "×"));
         row.append(seat2);
       }
-      if (team.length < size2) {
+      if (team.length < size) {
         const add = make("button", "seat plus", null, () => {
           picking = picking === "time" ? "" : "time";
           notify("mudou");
           if (picking) setTimeout(() => page.querySelector(".picker")?.scrollIntoView({ block: "nearest" }));
         });
         add.setAttribute("aria-expanded", String(picking === "time"));
-        add.append(make("b", "", picking === "time" ? "✓" : "+"), make("small", "", picking === "time" ? "Pronto" : team.length ? "Pôr outra" : "Pôr criatura"));
+        add.append(make("b", "", picking === "time" ? "✓" : "+"), make("small", "", picking === "time" ? "Pronto" : team.length ? "Pôr outra" : "Pôr"));
         row.append(add);
       }
       nodes.push(row);
@@ -5867,7 +6174,7 @@
         box.addEventListener("change", () => change({ huntOnly: Number(box.checked) }));
         label.append(box, make("span", "", "Só estas, sem completar o time"));
         nodes.push(label);
-        if (team.length > size2) nodes.push(make("p", "hint bad", "Neste mapa cabem " + size2 + ". Tire " + (team.length - size2) + "."));
+        if (team.length > size) nodes.push(make("p", "hint bad", "Neste mapa cabem " + size + ". Tire " + (team.length - size) + "."));
       }
       nodes.push(make("p", "hint", team.length ? "O bot acha a posição e os itens" + (cfg.huntOnly ? "." : " e completa as vagas que sobram.") : "Ponha quem você quiser, até as fracas. Sem escolher, o bot monta sozinho."));
     }
@@ -5905,7 +6212,7 @@
     const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.matches("input:not([type=checkbox])");
     if (typing && drawn && !estado.busy) return;
     drawn = sign;
-    const at = page.scrollTop;
+    const at2 = page.scrollTop;
     const pick = make("button", "mapbtn", null, () => {
       picking = picking === "mapa" ? "" : "mapa";
       notify("mudou");
@@ -5918,14 +6225,14 @@
     if (picking === "mapa" || !room) nodes.push(mapPicker());
     if (room && picking !== "mapa") {
       nodes.push(drops(room), floorBlock(room, x), teamBlock(x), amountBlock(x));
-      const now = test && test.sign === signOf(x) ? test : null;
+      const now2 = test && test.sign === signOf(x) ? test : null;
       const row = make("div", "testrow");
       const go = button("btn", "fight", "Ver a chance antes", runTest);
       go.disabled = estado.busy;
       row.append(go, make("span", "hint", "Não gasta stamina."));
-      if (now?.low) row.append(button("btn", null, "Caçar mesmo assim", () => goHunt(true)));
+      if (now2?.low) row.append(button("btn", null, "Caçar mesmo assim", () => goHunt(true)));
       nodes.push(row);
-      if (now) nodes.push(make("p", "hint tested" + (now.busy ? "" : now.low || !now.tries.length ? " bad" : " good"), now.text));
+      if (now2) nodes.push(make("p", "hint tested" + (now2.busy ? "" : now2.low || !now2.tries.length ? " bad" : " good"), now2.text));
     }
     page.replaceChildren(...nodes);
     if (sought) {
@@ -5935,7 +6242,7 @@
         find2.dispatchEvent(new Event("input"));
       }
     }
-    page.scrollTop = at;
+    page.scrollTop = at2;
   }
   var page, drawn, picking, test, safe, plans, boostedId, percent, chosen, setChosen, roomSize, huntRoom, pickOf, signOf, huntLabel, canHunt, change, block;
   var init_cacar = __esm({
@@ -5983,8 +6290,8 @@
       huntRoom = () => !player() ? null : roomOf(cfg.huntRoom) ?? roomOf(roomNow()?.id) ?? null;
       pickOf = () => {
         const room = huntRoom();
-        const at = room && floorsOf(room).includes(cfg.huntAt) ? cfg.huntAt : BEST;
-        return room && { room: room.id, at, team: cfg.huntTeam, who: cfg.huntTeam === "mapa" ? [] : chosen().map((m) => m.id), only: cfg.huntTeam !== "mapa" && !!cfg.huntOnly && chosen().length > 0, amount: cfg.huntAmount };
+        const at2 = room && floorsOf(room).includes(cfg.huntAt) ? cfg.huntAt : BEST;
+        return room && { room: room.id, at: at2, team: cfg.huntTeam, who: cfg.huntTeam === "mapa" ? [] : chosen().map((m) => m.id), only: cfg.huntTeam !== "mapa" && !!cfg.huntOnly && chosen().length > 0, amount: cfg.huntAmount };
       };
       signOf = (x) => JSON.stringify([x.room, x.at, x.team, x.who, x.only]);
       huntLabel = () => {
@@ -6030,23 +6337,23 @@
     return steps;
   }
   function dropStep(id, { forget = false } = {}) {
-    const at = plan2.steps.findIndex((s) => s.id === id);
-    if (at < 0) return null;
-    const [step] = plan2.steps.splice(at, 1);
+    const at2 = plan2.steps.findIndex((s) => s.id === id);
+    if (at2 < 0) return null;
+    const [step] = plan2.steps.splice(at2, 1);
     const key = kindKey(step);
     if (forget && !plan2.gone.includes(key)) plan2.gone.push(key);
     savePlan();
-    return { step, at, key };
+    return { step, at: at2, key };
   }
-  function putBack({ step, at, key }) {
-    plan2.steps.splice(Math.min(at, plan2.steps.length), 0, step);
+  function putBack({ step, at: at2, key }) {
+    plan2.steps.splice(Math.min(at2, plan2.steps.length), 0, step);
     plan2.gone = plan2.gone.filter((k) => k !== key);
     savePlan();
   }
   function moveStep(id, to) {
-    const at = plan2.steps.findIndex((s) => s.id === id);
-    if (at < 0 || to < 0 || to >= plan2.steps.length || at === to) return;
-    plan2.steps.splice(to, 0, ...plan2.steps.splice(at, 1));
+    const at2 = plan2.steps.findIndex((s) => s.id === id);
+    if (at2 < 0 || to < 0 || to >= plan2.steps.length || at2 === to) return;
+    plan2.steps.splice(to, 0, ...plan2.steps.splice(at2, 1));
     savePlan();
   }
   function editStep(id, change2) {
@@ -6099,7 +6406,7 @@
     const old = await recall(keyOf3(plan3), forExp ? cfg.masterChance : cfg.copyChance, mine);
     if (!old || !mayHunt(old.room.id) || old.sign !== signOf3(plan3) || Date.now() - (old.info.since ?? 0) > DAY3 || forExp && !old.team.criaturas.some((c) => c.id === plan3.m.id)) return null;
     const needy = new Set(masteryList({ shinies: true }).filter((x) => x.expLeft).map((x) => x.m.id));
-    log("Time guardado para " + speciesName(plan3.m) + " em " + roomName(old.room.id) + ", sem recalcular.");
+    log("Time guardado para " + speciesName(plan3.m) + " em " + roomName(old.room.id) + ", sem recalcular.", "", true);
     return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan3.m.id && needy.has(c.id)).map((c) => c.nome) };
   }
   async function chosenTraining(room, plan3, status, mine) {
@@ -6107,7 +6414,7 @@
     if (!spot.good) throw new Stuck(tooWeak(spot));
     const learners = learnerWorth();
     const along = spot.team.criaturas.filter((c) => c.id !== plan3.m.id && learners.has(c.id));
-    if (spot.known) log("Time guardado para " + speciesName(plan3.m) + " em " + roomName(room.id) + ", sem recalcular.");
+    if (spot.known) log("Time guardado para " + speciesName(plan3.m) + " em " + roomName(room.id) + ", sem recalcular.", "", true);
     return { room, team: spot.team, forExp: true, same: dropSpots(plan3.m.gameId).some((x) => x.room.id === room.id), along: along.map((c) => c.nome), alongIds: along.map((c) => c.id) };
   }
   async function pickTraining(plan3, status, mine, where2) {
@@ -6146,7 +6453,7 @@
     if (!rooms.length) throw new Stuck("Nenhum mapa aberto dá " + name + "." + lockedText(plan3));
     const learners = learnerWorth();
     let closest = null;
-    for (const [i, { room, same: same2 }] of rooms.entries()) {
+    for (const [i, { room, same: same2 }] of inSeries(rooms)) {
       estado.doing = "treino: testando " + roomName(room.id);
       status("Testando " + roomName(room.id) + " (" + (i + 1) + " de " + rooms.length + ")...");
       const ready = await readyFor(room, forExp ? m : null, learners, mine);
@@ -6172,24 +6479,24 @@
     const latest = planOf(id);
     if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
     const name = speciesName(latest.m);
-    const at = await floorFor(room, base, mine, { min: forExp ? cfg.masterChance : cfg.copyChance, swap: !forExp });
-    const { team } = at;
-    if (percentOf(team) < Math.min(cfg.masterChance, cfg.copyChance)) throw new Stuck("Em " + (100 + 20 * at.goal) + "% de " + roomName(room.id) + " o time vence só " + percentOf(team) + "%. Não gastei stamina.");
-    gotoRoom(room.id, at.floor);
-    placeTeam(team, "autoplay", at.floor);
-    const where2 = roomName(room.id) + (at.floor ? " em " + (100 + 20 * at.floor) + "%" : "");
+    const at2 = await floorFor(room, base, mine, { min: forExp ? cfg.masterChance : cfg.copyChance, swap: !forExp });
+    const { team } = at2;
+    if (percentOf(team) < Math.min(cfg.masterChance, cfg.copyChance)) throw new Stuck("Em " + (100 + 20 * at2.goal) + "% de " + roomName(room.id) + " o time vence só " + percentOf(team) + "%. Não gastei stamina.");
+    gotoRoom(room.id, at2.floor);
+    placeTeam(team, "autoplay", at2.floor);
+    const where2 = roomName(room.id) + (at2.floor ? " em " + (100 + 20 * at2.floor) + "%" : "");
     const others = along.length ? " As outras vagas treinam " + along.join(", ") + "." : "";
     log((forExp ? "Treinando " + name : "Caçando cópias de " + name) + " em " + where2 + " (vence " + percentOf(team) + "%)" + (forExp && same2 ? ", onde ela também cai" : "") + "." + (forExp && latest.missing && copyTiers().length ? " Dados só depois do nível " + latest.cap + ", para fechar as " + latest.missing + " cópia(s) " + RARITY_NAMES[latest.rarity] + " que faltarem." : "") + (forExp ? "" : " Ela já está no nível " + latest.cap + ", o máximo do tier, e não ganharia XP agora.") + others, "good");
     status("Treinando em " + where2 + ". STOP pausa.");
     estado.doing = "treino de " + name + ": " + where2;
-    await readyToFight(room.id, team, mine, at.floor);
+    await readyToFight(room.id, team, mine, at2.floor);
     await startBattle(() => {
-      if (enough() || at.floor < at.goal && reached(room.id) >= at.floor) return true;
-      const now = planOf(id);
+      if (enough() || at2.floor < at2.goal && reached(room.id) >= at2.floor) return true;
+      const now2 = planOf(id);
       if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true;
-      return !now || (forExp ? now.expLeft === 0 : bodiesMissing(now) === 0 || bestiary()?.full);
+      return !now2 || (forExp ? now2.expLeft === 0 : bodiesMissing(now2) === 0 || bestiary()?.full);
     }, max);
-    return at;
+    return at2;
   }
   async function masterFully(id, status, mine, where2 = "", { enough = () => false, max = battleCap() } = {}) {
     try {
@@ -6258,17 +6565,17 @@
         continue;
       }
       const before = { ...tally };
-      const at = await beginTraining(plan3.m.id, spot, status, mine, max - battles2, enough);
-      if (!at) continue;
+      const at2 = await beginTraining(plan3.m.id, spot, status, mine, max - battles2, enough);
+      if (!at2) continue;
       if (run.phase === "idle") throw new Halt("O treino não começou.");
       await sessionEnd(spot.room.staminaCost, mine);
       const fought = tally.fights - before.fights || run.runs;
       const won = tally.fights > before.fights ? tally.wins - before.wins : run.runs;
       battles2 += Math.max(1, fought);
       failed = won ? 0 : failed + Math.max(1, fought);
-      if (at.floor && estado.floorPick === null && failed >= 3) {
-        lower(spot.room.id, at.floor);
-        log("Perdi " + failed + " seguidas em " + (100 + 20 * at.floor) + "%. Desço um andar.", "warn");
+      if (at2.floor && estado.floorPick === null && failed >= 3) {
+        lower(spot.room.id, at2.floor);
+        log("Perdi " + failed + " seguidas em " + (100 + 20 * at2.floor) + "%. Desço um andar.", "warn");
         failed = 0;
       }
       if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
@@ -6277,6 +6584,7 @@
   var DAY3, keyOf3, signOf3;
   var init_treino = __esm({
     "mod/src/treino/treino.js"() {
+      init_conta();
       init_erros();
       init_autoplay();
       init_preparo();
@@ -6388,15 +6696,15 @@
             const end = s.until ? "até o tier " + s.until : "até o tier 4 nível 50";
             if (x.done || s.until && x.tier >= s.until) return { text: "pronta: tier " + x.tier + ", nível " + x.level, done: true, part: 1 };
             const need = x.need - x.missing;
-            const now = x.ready ? "tier" : x.expLeft ? "xp" : "copias";
+            const now2 = x.ready ? "tier" : x.expLeft ? "xp" : "copias";
             return {
-              text: join(now === "xp" ? "falta " + shortExp(x.expLeft) + " de XP" : now === "copias" ? "falta" + (x.missing > 1 ? "m " : " ") + x.missing + " cópia" + (x.missing > 1 ? "s " : " ") + RARITY_NAMES[x.rarity] + (x.missing > 1 ? "s" : "") : "pronta para subir", end, where(s), s.at >= 0 && "em " + (100 + 20 * s.at) + "%", s.dice && "usa dados"),
+              text: join(now2 === "xp" ? "falta " + shortExp(x.expLeft) + " de XP" : now2 === "copias" ? "falta" + (x.missing > 1 ? "m " : " ") + x.missing + " cópia" + (x.missing > 1 ? "s " : " ") + RARITY_NAMES[x.rarity] + (x.missing > 1 ? "s" : "") : "pronta para subir", end, where(s), s.at >= 0 && "em " + (100 + 20 * s.at) + "%", s.dice && "usa dados"),
               part: (x.tier * 10 + Math.min(10, 10 * x.level / x.cap)) / 50,
               // O ciclo deste tier: as cópias caem enquanto ela upa; com os dois prontos, sobe e recomeça.
               cycle: [
-                { key: "copias", icon: "creature", name: x.tier < 4 ? "Caçar " + need + "/" + x.need + " " + RARITY_NAMES[x.rarity] + "s" : "Cópias", ok: !x.missing, now: now === "copias" },
-                { key: "xp", icon: "up", name: "Upar " + x.level + "/" + x.cap, ok: !x.expLeft, now: now === "xp" },
-                { key: "tier", icon: "star-tier-" + Math.max(1, Math.min(4, x.tier + 1)), name: x.tier < 4 ? "Subir ao tier " + (x.tier + 1) : "Tier 4", ok: x.tier >= 4, now: now === "tier" }
+                { key: "copias", icon: "creature", name: x.tier < 4 ? "Caçar " + need + "/" + x.need + " " + RARITY_NAMES[x.rarity] + "s" : "Cópias", ok: !x.missing, now: now2 === "copias" },
+                { key: "xp", icon: "up", name: "Upar " + x.level + "/" + x.cap, ok: !x.expLeft, now: now2 === "xp" },
+                { key: "tier", icon: "star-tier-" + Math.max(1, Math.min(4, x.tier + 1)), name: x.tier < 4 ? "Subir ao tier " + (x.tier + 1) : "Tier 4", ok: x.tier >= 4, now: now2 === "tier" }
               ]
             };
           },
@@ -6425,10 +6733,10 @@
             return { text: join(near ? speciesName(near.m) + " " + near.level + "/" + goalOf(s, near) : "todas no nível", s.until ? "até o nível " + s.until + (over ? " ou o máximo do tier" : "") : "até o máximo do tier", where(s)), done: !left.length, part };
           },
           async run(s, { status, mine, enough }) {
-            const only = new Set(growing(s).map((x) => x.m.id));
-            const reached2 = () => !!s.until && [...only].map(planOf).some((x) => x?.expLeft > 0 && x.level >= goalOf(s, x));
-            const over = new Set(s.who.filter((id) => !only.has(id)));
-            await trainGroup(status, mine, () => enough() || reached2(), { only, over, room: roomFor(s.room), key: "passo:" + [...s.who].sort().join("+") + ":" + s.room });
+            const only2 = new Set(growing(s).map((x) => x.m.id));
+            const reached2 = () => !!s.until && [...only2].map(planOf).some((x) => x?.expLeft > 0 && x.level >= goalOf(s, x));
+            const over = new Set(s.who.filter((id) => !only2.has(id)));
+            await trainGroup(status, mine, () => enough() || reached2(), { only: only2, over, room: roomFor(s.room), key: "passo:" + [...s.who].sort().join("+") + ":" + s.room });
           }
         },
         mapa: {
@@ -6565,13 +6873,13 @@
       ...m.expLeft ? [{ ids: [m.m.id] }] : []
     ];
   }
-  async function teamIn(room, must, ids, mine, search, min) {
+  async function teamIn(room, must, ids, mine, search2, min) {
     const learners = new Set([...ids].filter((id) => !inDaycareNow(id)));
     const base = await readyTeam(room.id, mine, { min });
     const seated = base && (must ? await seat(room, base, must, mine) : base);
     if (seated) return learners.size && percentOf(seated) >= cfg.masterChance ? fillGaps(room, seated, learners, mine, learners) : seated;
     const key = "junto:" + room.id + ":" + (must?.id ?? "");
-    if (!search || hopeless(room.id, min) || gaveUp(key, "")) return null;
+    if (!search2 || hopeless(room.id, min) || gaveUp(key, "")) return null;
     const { teams } = await searchTeams(room.id, "velocidade", () => {
     }, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, must, learners: learners.size ? new Map([...learners].map((id) => [id, 1])) : null });
     const [best] = teams.filter((t) => percentOf(t) >= min);
@@ -6584,9 +6892,9 @@
     const wants = steps.flatMap((step) => wantsOf(step).map((x) => ({ ...x, step })));
     const first = wants.filter((x) => x.step === main);
     if (!first.length || main.dice && !planOf(main.who[0])?.expLeft) return null;
-    const only = main.room ? roomFor(main.room) : null;
+    const only2 = main.room ? roomFor(main.room) : null;
     const fits = (step, room) => step === main || !step.room || roomFor(step.room)?.id === room.id;
-    const rooms = (only ? [only] : huntRooms()).filter((r) => !banned2.has(r.id));
+    const rooms = (only2 ? [only2] : huntRooms()).filter((r) => !banned2.has(r.id));
     const ids = new Set(wants.flatMap((x) => x.ids ?? []));
     const mine1 = first.find((x) => x.ids);
     const must = main.do === "masterizar" && mine1 ? planOf(main.who[0]).m : null;
@@ -6599,21 +6907,33 @@
     const share = (x, r) => tops.get(x) && fits(x.step, r) ? (x.rate.get(r.id) || 0) / tops.get(x) : 0;
     const worth = (r, learning) => wants.reduce((sum, x) => sum + (x.rate ? x.w * share(x, r) : 0), 0) + (ids.size && manyTop ? xpRate.get(r.id) * learning / manyTop : 0);
     const mainPart = (r) => Math.max(...first.map((x) => x.rate ? share(x, r) : xpTop ? xpRate.get(r.id) / xpTop : 0));
-    const list2 = rooms.map((room) => ({ room, top: worth(room, seats(room)) * (last3 === room.id ? STAY : 1), part: mainPart(room) })).filter((x) => x.part >= MAIN_LEAST).sort((a, b) => b.top - a.top).slice(0, ROOMS_TRIED2);
-    let best = null;
-    for (const [i, { room, top }] of list2.entries()) {
-      if (best && best.gain >= top) break;
-      status("Vendo o que dá para juntar em " + roomName(room.id) + "...");
-      const team = await teamIn(room, must, ids, mine, i < 2 || !best, mine1 ? cfg.masterChance : cfg.copyChance);
-      if (!team) continue;
+    const key = "junta:" + main.id;
+    const sign = stageOf(steps) + ids.size;
+    const force = sign + "/" + forceNow();
+    if (gaveUp(key, force)) return null;
+    const min = mine1 ? cfg.masterChance : cfg.copyChance;
+    const look = (room, team) => {
       const inTeam = new Set(team.criaturas.map((c) => c.id));
       const learning = [...ids].filter((id) => inTeam.has(id)).length;
       const served = wants.filter((x) => x.rate ? share(x, room) > 0 : x.ids.some((id) => inTeam.has(id)));
-      if (!served.some((x) => x.step === main)) continue;
-      const gain = team.vitoria * worth(room, learning) * (last3 === room.id ? STAY : 1);
-      if (!best || gain > best.gain) best = { room, team, served, learning, gain, floor: 0 };
+      return served.some((x) => x.step === main) && (!must || inTeam.has(must.id)) ? { room, team, served, learning, gain: team.vitoria * worth(room, learning) * (last3 === room.id ? STAY : 1), floor: 0 } : null;
+    };
+    const old = await recall(key, min, mine);
+    const again = old && old.sign === sign && rooms.some((r) => r.id === old.room.id) ? look(old.room, old.team) : null;
+    const list2 = again ? [] : rooms.map((room) => ({ room, top: worth(room, seats(room)) * (last3 === room.id ? STAY : 1), part: mainPart(room) })).filter((x) => x.part >= MAIN_LEAST).sort((a, b) => b.top - a.top).slice(0, ROOMS_TRIED2);
+    let best = again;
+    for (const [i, { room, top }] of inSeries(list2)) {
+      if (best && best.gain >= top) break;
+      status("Vendo o que dá para juntar em " + roomName(room.id) + "...");
+      const team = await teamIn(room, must, ids, mine, i < 2 || !best, min);
+      const next = team && look(room, team);
+      if (next && (!best || next.gain > best.gain)) best = next;
     }
-    if (!best) return null;
+    if (!best) {
+      giveUp(key, main.room || (rooms[0]?.id ?? ""), force);
+      return null;
+    }
+    if (!again) remember(key, best.room.id, best.team, sign);
     const climb = climbTo(steps, best.room);
     if (climb && (climb.next < RED || !best.served.some((x) => x.drop))) {
       const higher = await rateTeam(best.room.id, best.team.pecas, mine, void 0, climb.next, cfg.masterChance);
@@ -6678,6 +6998,7 @@
   var JOINS, ROOMS_TRIED2, MAIN_LEAST, LATER, STAY, boostedId2, perStamina, foesOf, stageOf, climbTo, banned2, last3, list, forgetBanned;
   var init_combinar = __esm({
     "mod/src/plano/combinar.js"() {
+      init_conta();
       init_andares();
       init_farmar();
       init_memoria();
@@ -6830,7 +7151,7 @@
       init_jogo();
       init_servidor();
       init_maestria();
-      init_conta();
+      init_conta2();
       GENE_RUNES = { hp: "runeHp", ad: "runeAd", ap: "runeAp", armor: "runeAr", magicResist: "runeMr" };
       STONES = [0, 1e4, 2e4, 5e4, 1e5, 5e5];
       RUNE_COST = 480;
@@ -6847,8 +7168,8 @@
   // mod/src/plano/sugerir.js
   function worthList() {
     const row = sequence().filter((x) => x.plan);
-    const at = new Map(row.map((x, i) => [x.plan.m.id, { place: i, rank: x.place, blocked: x.blocked }]));
-    const all = masteryList({ shinies: true }).map((x) => ({ x, ...at.get(x.m.id) ?? { place: 999, rank: 0, blocked: false } })).sort((a, b) => Number(!!b.x.m.shiny) - Number(!!a.x.m.shiny) || a.place - b.place);
+    const at2 = new Map(row.map((x, i) => [x.plan.m.id, { place: i, rank: x.place, blocked: x.blocked }]));
+    const all = masteryList({ shinies: true }).map((x) => ({ x, ...at2.get(x.m.id) ?? { place: 999, rank: 0, blocked: false } })).sort((a, b) => Number(!!b.x.m.shiny) - Number(!!a.x.m.shiny) || a.place - b.place);
     const good = all.filter(({ x }) => invest(x.m));
     return good.length ? good : all.slice(0, MASTER);
   }
@@ -7201,13 +7522,13 @@
       go.disabled = true;
       text.hidden = false;
       text.className = "here tested";
-      const tell = (s) => {
+      const tell2 = (s) => {
         text.textContent = s;
       };
       let result = { ok: false, text: "Não deu para testar agora." };
       await runTask("Testar o time", async (mine) => {
         try {
-          const reply = step.do === "selada" ? await trySealed(step.game, tell, mine) : step.do === "cacar" ? await tryLocal(roomFor(step.room), tell, mine) : await tryPicked({ where: step.room, id: step.who[0] }, tell, mine);
+          const reply = step.do === "selada" ? await trySealed(step.game, tell2, mine) : step.do === "cacar" ? await tryLocal(roomFor(step.room), tell2, mine) : await tryPicked({ where: step.room, id: step.who[0] }, tell2, mine);
           result = { ok: !/abaixo do mínimo|o mínimo é/.test(reply), text: reply };
         } catch (error) {
           if (!(error instanceof Halt)) throw error;
@@ -7232,17 +7553,17 @@
       if (picking2 === step.id && key === "game") box.append(gamePicker(step));
     }
     if (!type.fields.length) box.append(make("p", "why", type.why));
-    const more2 = NOTES[step.do]?.(step);
+    const more2 = NOTES2[step.do]?.(step);
     if (more2) box.append(make("p", "why", more2));
     box.append(...testField(step));
-    const at = plan2.steps.indexOf(step);
+    const at2 = plan2.steps.indexOf(step);
     const end = make("div", "end");
     const move = (text, to, off) => {
       const b = make("button", "btn", text, () => moveStep(step.id, to));
       b.disabled = off;
       return b;
     };
-    end.append(move("Fazer primeiro", 0, at === 0), move("↑ Subir", at - 1, at === 0), move("↓ Descer", at + 1, at === plan2.steps.length - 1));
+    end.append(move("Fazer primeiro", 0, at2 === 0), move("↑ Subir", at2 - 1, at2 === 0), move("↓ Descer", at2 + 1, at2 === plan2.steps.length - 1));
     box.append(end);
     return box;
   }
@@ -7352,7 +7673,7 @@
     const sign = JSON.stringify([plan2.steps.map((s) => ({ ...s, got: 0 })), open, picking2, adding, estado.busy]);
     if (sign !== drawn2) {
       drawn2 = sign;
-      const at = page2.scrollTop;
+      const at2 = page2.scrollTop;
       const top = make("div", "top");
       top.append(make("b", "", "Sua fila"), make("button", "link", "Sugerir um passo", () => {
         let step = null;
@@ -7371,7 +7692,7 @@
         notify("plano");
       });
       page2.replaceChildren(top, list2, ...plan2.steps.length ? [] : [make("p", "empty", "A fila está vazia, e o bot não põe nada sozinho. Serve para deixar várias coisas em ordem. Para só caçar num mapa, use a aba Caçar.")], add, ...adding ? [kinds()] : []);
-      page2.scrollTop = at;
+      page2.scrollTop = at2;
       if (adding) reveal(".kinds");
       else if (open !== shown) reveal(".pc.open");
       shown = open;
@@ -7396,7 +7717,7 @@
     }));
     return bar;
   }
-  var UNDO_MS, FACES, open, picking2, adding, toast, tests, clearToast, say, mon, dragging, field, FIELDS2, NOTES, MAIN, more, page2, drawn2, running, shown, tidyPlan;
+  var UNDO_MS, FACES, open, picking2, adding, toast, tests, clearToast, say, mon, dragging, field, FIELDS2, NOTES2, MAIN, more, page2, drawn2, running, shown, tidyPlan;
   var init_plano2 = __esm({
     "mod/src/janelas/plano.js"() {
       init_cacada();
@@ -7465,8 +7786,8 @@
           return field("Parar no", select("until", [[0, "Máximo do tier de cada uma"], ...levels.map((n) => [n, "Nível " + n])], step.until, (n) => editStep(step.id, { until: Number(n) })));
         },
         tier: (step) => {
-          const now = planOf(step.who[0])?.tier ?? 0;
-          return field("Parar no", select("until", [[0, "Completa: tier 4, nível 50"], ...[1, 2, 3, 4].filter((t) => t > now).map((t) => [t, "Tier " + t])], step.until, (t) => editStep(step.id, { until: Number(t) })));
+          const now2 = planOf(step.who[0])?.tier ?? 0;
+          return field("Parar no", select("until", [[0, "Completa: tier 4, nível 50"], ...[1, 2, 3, 4].filter((t) => t > now2).map((t) => [t, "Tier " + t])], step.until, (t) => editStep(step.id, { until: Number(t) })));
         },
         floor: (step) => field("Parar no", select("until", [[0, "Até onde vencer (" + cfg.climbTo + ")"], ...Array.from({ length: TOP }, (_, i) => [i + 1, floorName(i + 1).replace("andar", "Andar")])], step.until, (n) => editStep(step.id, { until: Number(n) }))),
         at: (step) => {
@@ -7499,7 +7820,7 @@
           return field("Dados", box, make("small", "off", step.dice ? "Só quando o nível já está no máximo e as repetidas bastam. Você tem " + have2 + "." : "Espera a cópia cair na cor certa."));
         }
       };
-      NOTES = {
+      NOTES2 = {
         masterizar(step) {
           const x = planOf(step.who[0]);
           if (!x || x.done) return "";
@@ -7580,7 +7901,7 @@
       init_batalhas();
       init_jogo();
       init_servidor();
-      init_conta();
+      init_conta2();
       flag = (name) => ({ have: () => hasFlag(name), gain: (next) => ({ ...next, flags: withFlag(next.flags, name) }) });
       flagB = (name) => ({ have: () => hasFlagB(name), gain: (next) => ({ ...next, flagsB: withFlagB(next.flagsB, name) }) });
       quest = (name) => ({ have: () => !!quests()[name], gain: (next) => next });
@@ -7633,6 +7954,15 @@
     const [spot] = sealedSpots(gameId);
     return "falta uma selada" + (spot ? ", que cai em " + roomName(spot.room.id) + (reached(spot.room.id) >= 0 ? " (você já venceu até o " + floorName(reached(spot.room.id)) + ")" : "") : "");
   }
+  function pieces(list2) {
+    const box = make("div", "needs");
+    for (const [ok, text, detail] of list2) {
+      const i = make("i", ok ? "ok" : "", (ok ? "✓ " : "") + text);
+      if (detail) i.title = detail;
+      box.append(i);
+    }
+    return box;
+  }
   function target(x) {
     const { m } = x;
     const runes = usableRunes(x);
@@ -7645,11 +7975,15 @@
     })));
     if (x.xp || x.tier < 4) acts2.append(button("btn", null, "Masterizar", () => toPlan({ do: "masterizar", who: [m.id] })));
     if (!has && sealedSpots(m.gameId).length) acts2.append(button("btn", null, "Farmar selada", () => toPlan({ do: "selada", game: m.gameId })));
-    return withFace(card("star-tier-awaken", speciesName(m) + " " + genesOf(m) + "%, tier " + x.tier + (ready && has ? ": PRONTA para despertar" : ""), [
-      x.runes.length ? "Runas: " + x.runes.map((r) => GENE_NAMES[r.gene] + " " + r.need + " (tem " + r.have + ")").join(", ") : "Genes completos",
-      x.xp ? big(x.xp) + " de XP até o nível 50" : "nível 50",
-      sealedLine(m.gameId)
-    ].join(". ") + ".", acts2.children.length ? acts2 : null), m);
+    const row = withFace(card("star-tier-awaken", speciesName(m) + " " + genesOf(m) + "%" + (ready && has ? ": PRONTA para despertar" : ""), sealedLine(m.gameId)[0].toUpperCase() + sealedLine(m.gameId).slice(1) + "."), m);
+    const text = row.children[1];
+    text.children[0].after(pieces([
+      [x.tier === 4, "tier " + x.tier + "/4"],
+      [!x.xp, x.xp ? big(x.xp) + " XP" : "nível 50"],
+      ...x.runes.length ? x.runes.map((r) => [false, GENE_NAMES[r.gene] + " " + r.have + "/" + r.need, "Runas de " + GENE_NAMES[r.gene]]) : [[true, "genes"]]
+    ]));
+    if (acts2.children.length) text.append(acts2);
+    return row;
   }
   function awakened2({ m, missing: missing2, options }) {
     const [best] = options;
@@ -7660,14 +7994,14 @@
     const all = reading("Despertar", () => ({ list: awakenList(), done: injections() }));
     if (!all) return;
     openPanel("awaken", "Despertar e seladas", (body) => {
-      const account2 = make("div", "list");
-      account2.append(make("div", "head", "Na conta"), ...NEEDED.map(([id, text]) => {
+      const account2 = pieces(NEEDED.map(([id, text]) => {
         const u = UPGRADES.find((x) => x.id === id);
-        return make("div", "", u.have() ? "✓ " + text : "○ " + text + ": falta comprar, " + big(u.price) + " de gold");
+        return [u.have(), text + (u.have() ? "" : ": " + big(u.price) + " de gold")];
       }));
+      account2.classList.add("account");
       const box = make("div", "list steps");
       box.append(...all.done.map(awakened2), ...all.list.slice(0, 12).map(target));
-      body.append(make("p", "", "Para passar do nível 50: tier 4 no nível 50, os 5 genes em 20 e uma criatura SELADA da mesma espécie, ou um Gazer. Shiny não entra nisso. Os genes caem para os da selada e voltam com outras seladas no Dr. Mefistófeles. O bot não desperta nem injeta sozinho, e nunca vende selada nem Gazer."), account2, box);
+      body.append(make("p", "", "Passa do nível 50 quem tem tier 4, genes completos e uma selada da espécie ou um Gazer. O bot só mostra: quem desperta é você."), account2, box);
     });
   }
   var NEEDED, toPlan, withFace;
@@ -7684,7 +8018,7 @@
       init_seladas();
       init_despertar();
       init_loja();
-      NEEDED = [["floors", "Andares, para as seladas caírem (do " + floorName(RED) + " para cima)"], ["mountainFortress", "Forte da Montanha"], ["mountainFortressB", "Despertar"], ["doctor", "Dr. Mefistófeles, para completar os genes depois"]];
+      NEEDED = [["floors", "Andares"], ["mountainFortress", "Forte da Montanha"], ["mountainFortressB", "Despertar"], ["doctor", "Dr. Mefistófeles"]];
       toPlan = (step) => {
         closeWindow("awaken");
         sendToPlan([step]);
@@ -7911,7 +8245,7 @@
   // mod/src/janelas/dados-stats.js
   function copies(refreshStock) {
     const list2 = make("div", "list teams");
-    const now = make("div", "result", "O resultado de cada cópia aparece aqui.");
+    const now2 = make("div", "result", "O resultado de cada cópia aparece aqui.");
     const done = make("div", "list rolls");
     done.hidden = true;
     let rolling = false;
@@ -7948,14 +8282,14 @@
       rolling = true;
       let used = 0;
       done.replaceChildren();
-      now.className = "result";
-      now.textContent = "Começando...";
+      now2.className = "result";
+      now2.textContent = "Começando...";
       draw();
       const ok = await runQuick("Dados", (mine) => rollCopies(x.m.id, cfg.diceMax, mine, {
         onRoll: ({ before, after }) => {
           used++;
           refreshStock();
-          now.textContent = "Dado " + used + ": " + speciesName(after) + " de " + genesOf(before) + "% para " + genesOf(after) + "%";
+          now2.textContent = "Dado " + used + ": " + speciesName(after) + " de " + genesOf(before) + "% para " + genesOf(after) + "%";
         },
         onCopy: (c) => {
           done.hidden = false;
@@ -7963,12 +8297,12 @@
         }
       }));
       rolling = false;
-      now.className = "result " + (ok ? "good" : "bad");
-      now.textContent = (ok ? "Terminou. " : "Parou. ") + used + " dado(s) usado(s).";
+      now2.className = "result " + (ok ? "good" : "bad");
+      now2.textContent = (ok ? "Terminou. " : "Parou. ") + used + " dado(s) usado(s).";
       draw();
     }
     draw();
-    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now, done, list2];
+    return [make("p", "", "Rola as repetidas fracas até ficarem na cor que a principal pede para subir de tier. Assim quase toda cópia que cai serve."), now2, done, list2];
   }
   function openDice(selected) {
     openPanel("dice", "Rodar stats", (body) => {
@@ -8090,8 +8424,8 @@
           setSpare(y.id, check.checked);
           notify("mudou");
         });
-        const at = rarityOf(genesOf(y)) - 2;
-        label.append(check, make("span", "", "Pode gastar como cópia na subida do tier " + at + " para o " + (at + 1) + ". Ela some, com nível e tudo."));
+        const at2 = rarityOf(genesOf(y)) - 2;
+        label.append(check, make("span", "", "Pode gastar como cópia na subida do tier " + at2 + " para o " + (at2 + 1) + ". Ela some, com nível e tudo."));
         row.append(label);
       }
       box.append(row);
@@ -8207,72 +8541,6 @@
     }
   });
 
-  // mod/src/janelas/shiny.js
-  function openShiny() {
-    if (!player() || !globalThis.state.utils?.ROOMS) return log("Estado do jogo indisponível.", "bad");
-    const { getBoardMonstersFromRoomId } = globalThis.state.utils;
-    const species = /* @__PURE__ */ new Map();
-    for (const room of openRooms()) try {
-      for (const v of getBoardMonstersFromRoomId(room.id)) if (v.villain !== false) species.set(v.gameId, speciesName(v));
-    } catch (_) {
-    }
-    openPanel("shiny", "Caça a shiny", (body) => {
-      const mine = player().monsters.filter((m) => m.shiny);
-      const have2 = make("div", "hero");
-      have2.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? "Você tem " + mine.length + " shiny. O bot nunca vende nem consome." : "Você ainda não tem shiny.");
-      const scrolls = shinyScrolls();
-      const chance = 1 - (1 - SHINY.scroll) ** scrolls;
-      const more2 = shinyAfterFusing();
-      const best = make("p", "", "Só o pergaminho Exceptional (amarelo) pode dar shiny: 1 em 100 cada. Você tem " + scrolls + (scrolls ? ": " + pct(chance) + " de sair pelo menos um." : ".") + (more2 > scrolls ? " Juntando os outros, daria " + more2 + "." : " Junte os outros até chegar nele."));
-      const row = make("label", "row", "Procurar uma espécie");
-      const pick = make("select", "pick");
-      for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) {
-        const o = make("option", "", name);
-        o.value = id;
-        pick.append(o);
-      }
-      row.append(pick);
-      const hero = make("div", "hero");
-      const show = () => {
-        const id = Number(pick.value);
-        const [spot] = dropSpots(id);
-        if (!spot) return hero.replaceChildren();
-        const wins = 1 / (spot.chance * SHINY.battle);
-        hero.replaceChildren(face(id, 0, true), make("p", "", "Melhor mapa: " + roomName(spot.room.id) + ", " + pct(spot.chance) + " de cair por vitória. Shiny em batalha é 1 em 100 mil drops: em média " + big(wins) + " vitórias e " + big(wins * spot.room.staminaCost) + " de stamina. Trate como sorte enquanto você upa."));
-      };
-      pick.addEventListener("change", show);
-      const won = data.batalhas.filter((b) => b.d);
-      const luck = make("p", "off", "Até agora: " + won.length + " drops e " + data.eventos.filter((e) => e.tipo === "pergaminho").length + " pergaminhos guardados, " + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === "pergaminho" && e.s).length) + " shiny. Raids dão 1 em 10 mil.");
-      const go = button("btn", "mini-summonscroll-shiny", "Usar Exceptional até sair", askShiny);
-      go.disabled = !scrolls;
-      const end = make("div", "end");
-      end.append(button("btn", "summonscroll3", "Juntar", askFuse), button("btn", "upgrades", "Configurar", () => openSettings("shiny")), go);
-      body.append(have2, best, row, hero, luck, end);
-      show();
-    });
-  }
-  function askShiny() {
-    const total = Math.min(shinyScrolls(), cfg.shinyMax);
-    if (!total) return log("Você não tem pergaminho Exceptional. Junte os outros antes.", "warn");
-    const room = bestiary();
-    confirmAction("Caça a shiny", "Usar até " + total + " pergaminhos Exceptional, parando no primeiro shiny? A chance total é de " + pct(1 - (1 - SHINY.scroll) ** total) + ". Pergaminho usado não volta." + (room && room.size - room.have < total ? " Só há " + (room.size - room.have) + " vagas no bestiário; paro quando encher." : ""), [], "Usar", () => runQuick("Caça a shiny", huntShiny));
-  }
-  var init_shiny = __esm({
-    "mod/src/janelas/shiny.js"() {
-      init_batalhas();
-      init_chances();
-      init_pergaminhos();
-      init_base();
-      init_configuracoes();
-      init_confirmacoes();
-      init_config();
-      init_formato();
-      init_jogo();
-      init_registro();
-      init_tarefas();
-    }
-  });
-
   // mod/src/janelas/historico.js
   function openData(first = "mapas") {
     let current = first;
@@ -8330,13 +8598,13 @@
               hoped[i] += p / (foes.length || 1);
             });
           }
-          const most = Math.max(1, ...got, ...hoped);
+          const most2 = Math.max(1, ...got, ...hoped);
           const box = make("div", "bars");
           ["abaixo de 40%", ...RARITY_NAMES.slice(1)].forEach((name, i) => {
             const line = make("div");
             const meter = make("span", "meter");
             const fill = make("i");
-            fill.style.width = 100 * got[i] / most + "%";
+            fill.style.width = 100 * got[i] / most2 + "%";
             meter.append(fill);
             line.append(make("span", "", name), meter, make("span", "", got[i] + " (esperado: " + hoped[i].toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + ")"));
             box.append(line);
@@ -8379,7 +8647,7 @@
         draw();
       });
       const end = make("div", "end");
-      end.append(button("btn", "shiny-star", "Caça a shiny", () => openShiny()), button("btn", "graph", "Exportar CSV", exportData));
+      end.append(button("btn", "graph", "Exportar CSV", exportData));
       body.append(nav.bar, sum, list2, note, end);
       nav.pick(first);
       body.draw = draw;
@@ -8393,7 +8661,6 @@
       init_chances();
       init_exportar();
       init_base();
-      init_shiny();
       init_constantes();
       init_formato();
       init_jogo();
@@ -8422,7 +8689,7 @@
   function openItems() {
     if (!Array.isArray(player()?.equips)) return log("Não consegui ler seus itens.", "bad");
     openPanel("items", "Melhorar itens", (body) => {
-      const status = make("p", "", "Repito suas batalhas no motor do jogo com cada item um tier acima, para ver qual melhora mais os seus times.");
+      const status = make("p", "", "Qual item, um tier acima, mais ajuda os seus times? Testo todos sem gastar nada.");
       const box = make("div", "list teams");
       const info = make("p");
       const say2 = (text) => {
@@ -8453,6 +8720,7 @@
         const [spot] = itemSpots(e.gameId);
         const wins = spot && Math.ceil(1 / spot.chance);
         info.textContent = itemName(e) + " para T" + (e.tier + 1) + ": " + (pair ? "você já tem o par (" + itemName(pair) + ")" : "falta outro " + itemName({ ...e, stat: "" })) + ", e custa " + cost + " de poeira (você tem " + dust + ")." + (spot ? " Cai em " + roomName(spot.room.id) + (spot.boosted ? " (boosted" + (spot.stat ? ", sempre com " + (STAT_NAMES[spot.stat] ?? spot.stat) : "") + ")" : "") + ": " + pct(spot.chance) + " por vitória, em média " + big(wins) + " vitórias e " + big(wins * spot.room.staminaCost) + " de stamina, de qualquer tier." : " Nenhum mapa aberto dá este item hoje.");
+        up.hidden = farm2.hidden = false;
         up.disabled = !pair || dust < cost || !hasFlag("forge");
         farm2.disabled = !spot;
         box.querySelectorAll(".near").forEach((n) => n.classList.toggle("on", n.dataset.id === String(e.id)));
@@ -8469,8 +8737,8 @@
         if (ranked.length) pick(ranked[0]);
         else box.append(make("div", "off", "Seus times não usam itens que ainda possam subir."));
       };
-      up.disabled = farm2.disabled = true;
-      const go = button("btn", "graph", "Analisar", async () => {
+      up.hidden = farm2.hidden = true;
+      const go = button("btn go", "graph", "Analisar", async () => {
         const ok = await runQuick("Analisar itens", async (mine) => {
           ranked = await rankItems(say2, mine);
         });
@@ -8491,6 +8759,137 @@
       init_jogo();
       init_registro();
       init_tarefas();
+    }
+  });
+
+  // mod/src/janelas/encolhido.js
+  function settle() {
+    const y = Math.max(0, Math.min(1, cfg.nubY / 1e3));
+    nub.style.top = y * 100 + "%";
+    nub.style.transform = "translateY(-" + y * 100 + "%)";
+    nub.classList.toggle("left", !!cfg.nubLeft);
+  }
+  function dragging2(e) {
+    const from = { x: e.clientX, y: e.clientY, top: nub.getBoundingClientRect().top };
+    let moved = false;
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < SLOP) return;
+      moved = true;
+      cfg.nubLeft = Number(ev.clientX < innerWidth / 2);
+      cfg.nubY = Math.round(1e3 * Math.max(0, Math.min(1, (from.top + ev.clientY - from.y) / Math.max(1, innerHeight - nub.offsetHeight))));
+      settle();
+    };
+    const end = () => {
+      removeEventListener("pointermove", move, true);
+      removeEventListener("pointerup", end, true);
+      removeEventListener("pointercancel", end, true);
+      if (!moved) return;
+      saveConfig();
+      const eat = (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+      };
+      nub.addEventListener("click", eat, { capture: true, once: true });
+      setTimeout(() => nub?.removeEventListener("click", eat, true), 50);
+    };
+    addEventListener("pointermove", move, true);
+    addEventListener("pointerup", end, true);
+    addEventListener("pointercancel", end, true);
+  }
+  function buildNub(onStop) {
+    nub?.remove();
+    nub = make("div", "nub");
+    const open3 = make("button", "nubopen", null, () => windows.main?.setRolled(false));
+    open3.append(ico("autoplay"), make("b"));
+    const stop = make("button", "nubstop", "■", onStop);
+    stop.setAttribute("aria-label", "STOP");
+    nub.append(open3, stop);
+    nub.addEventListener("pointerdown", dragging2);
+    root.append(nub);
+    settle();
+  }
+  function drawNub({ state, count: count2, text, stop, calc }) {
+    if (!nub) return;
+    nub.classList.toggle("on", state === "on");
+    nub.classList.toggle("bad", state === "bad");
+    const open3 = nub.firstChild;
+    open3.setAttribute("aria-label", "Abrir o bot. " + text);
+    open3.querySelector("b").textContent = state === "bad" ? "!" : calc ? calc.percent + "%" : state === "on" ? count2 : "BOT";
+    nub.lastChild.hidden = !stop;
+  }
+  var SLOP, nub;
+  var init_encolhido = __esm({
+    "mod/src/janelas/encolhido.js"() {
+      init_base();
+      init_config();
+      SLOP = 8;
+      nub = null;
+    }
+  });
+
+  // mod/src/janelas/registro.js
+  function logLine({ level: level2, text, times }) {
+    const [, time, rest] = /^(\d\d:\d\d:\d\d )?(.*)$/s.exec(text);
+    const line = make("div", level2);
+    line.append(make("time", "", (time || "").slice(0, 5)), make("span", "", rest + (times > 1 ? " (" + times + " vezes)" : "")));
+    return line;
+  }
+  function openLog() {
+    if (windows.log) return closeWindow("log");
+    openPanel("log", "Registro", (body) => {
+      body.classList.add("logpage");
+      const chips2 = make("div", "chips");
+      const pick = (on) => {
+        only = on;
+        for (const [i, c] of [...chips2.children].entries()) c.setAttribute("aria-checked", String(Boolean(i) === on));
+        drawLog(true);
+      };
+      for (const [name, on] of [["Tudo", false], ["Só o importante", true]]) {
+        const c = make("button", "chip", name, () => pick(on));
+        c.setAttribute("role", "radio");
+        chips2.append(c);
+      }
+      body.append(chips2, make("div", "diary"));
+      setTimeout(() => pick(only));
+    });
+  }
+  function drawLog(toTop = false) {
+    drawCorner();
+    const list2 = windows.log?.querySelector(".diary");
+    if (!list2) return;
+    const shown2 = visible2().filter((l) => !only || l.level).reverse();
+    const before = list2.scrollHeight;
+    const at2 = list2.scrollTop;
+    list2.replaceChildren(...shown2.length ? shown2.map(logLine) : [make("p", "empty", "Nada ainda.")]);
+    list2.scrollTop = toTop || at2 < 5 ? 0 : at2 + list2.scrollHeight - before;
+  }
+  function buildCorner() {
+    corner?.remove();
+    corner = make("button", "corner", null, openLog);
+    corner.setAttribute("aria-label", "Abrir o registro");
+    corner.append(ico("monster-list"), make("span"), make("b"), make("i"));
+    root.append(corner);
+    drawCorner();
+  }
+  function drawCorner() {
+    if (!corner) return;
+    const [, text, percent2, fill] = corner.children.length === 4 ? corner.children : [null, ...corner.children];
+    const calc = calcNow();
+    const last5 = visible2().at(-1);
+    corner.className = "corner " + (calc ? "calc" : last5?.level ?? "");
+    text.textContent = calc ? calc.what + (calc.step ? " (" + calc.step + ")" : "") : last5 ? last5.text.slice(9) : "";
+    percent2.textContent = calc ? calc.percent + "%" : "";
+    fill.style.width = (calc?.percent ?? 0) + "%";
+  }
+  var only, visible2, corner;
+  var init_registro2 = __esm({
+    "mod/src/janelas/registro.js"() {
+      init_base();
+      init_conta();
+      init_registro();
+      only = false;
+      visible2 = () => logLines.filter((l) => !l.quiet);
+      corner = null;
     }
   });
 
@@ -8548,7 +8947,7 @@
       const all = button("btn", "refresh", missing2.length ? "Calcular os " + missing2.length + " que faltam" : "Calcular todos de novo", () => {
         const list2 = missing2.length ? missing2 : rooms;
         runTask("Calcular mapas", async (mine) => {
-          for (const [i, room] of list2.entries()) await searchTeams(room.id, "seguranca", (percent2) => {
+          for (const [i, room] of inSeries(list2)) await searchTeams(room.id, "seguranca", (percent2) => {
             status.textContent = i + 1 + " de " + list2.length + ", " + roomName(room.id) + ": " + percent2 + "%. STOP para, e o que já foi fica guardado.";
           }, mine, { seconds: EACH_SECONDS });
           log(list2.length + " mapa(s) calculado(s).", "good");
@@ -8563,6 +8962,7 @@
   var EACH_SECONDS, known;
   var init_mapas2 = __esm({
     "mod/src/janelas/mapas.js"() {
+      init_conta();
       init_analise();
       init_times();
       init_base();
@@ -8711,7 +9111,7 @@
       init_maestria();
       init_ranking();
       init_caca();
-      init_conta();
+      init_conta2();
       init_despertar();
       init_loja();
       init_recompensas();
@@ -8758,12 +9158,7 @@
         box.append(card(s.icon, s.title, s.why, act2));
       }
       if (!steps.length) box.append(make("div", "off", "Tudo em dia."));
-      const end = make("div", "end");
-      end.append(button("btn", auto.quest ? "yes" : "quest", auto.quest ? "Quests automáticas ligadas" : "Ligar quests automáticas", () => {
-        setAuto("quest", !auto.quest);
-        openTips();
-      }), button("btn", "goldpile", "Loja", openShop), button("btn", "refresh", "Atualizar", openTips));
-      body.append(make("p", "", "O que vale fazer na conta e a fila não faz sozinha: gastos que só você confirma e coisas do próprio jogo."), box, end);
+      body.append(box);
     });
   }
   function openShop() {
@@ -8779,19 +9174,17 @@
         box.append(card(u.map ? "map" : "upgrades", i + 1 + ". " + u.name, "Serve para " + u.why + ".", buy));
       }
       if (!missing2.length) box.append(make("div", "off", "Você já tem todas as melhorias que se compram com gold."));
-      body.append(make("p", "", "Você tem " + big(player().gold || 0) + " de gold e " + UPGRADES.filter((u) => u.have()).length + " de " + UPGRADES.length + " melhorias. A ordem é a que mais ajuda agora. Beast Coins nunca são usadas."), box);
+      body.append(make("p", "", "Você tem " + big(player().gold || 0) + " de gold e " + UPGRADES.filter((u) => u.have()).length + " de " + UPGRADES.length + " melhorias. Nunca gasta Beast Coins."), box);
     });
   }
   var OPEN;
   var init_roteiro = __esm({
     "mod/src/janelas/roteiro.js"() {
-      init_automaticos();
       init_base();
       init_cartao();
       init_despertar2();
       init_itens2();
       init_mapas2();
-      init_estado();
       init_formato();
       init_jogo();
       init_registro();
@@ -8799,6 +9192,71 @@
       init_loja();
       init_passos();
       OPEN = { maps: () => openMaps(), shop: () => openShop(), awaken: () => openAwaken(), items: openItems };
+    }
+  });
+
+  // mod/src/janelas/shiny.js
+  function openShiny() {
+    if (!player() || !globalThis.state.utils?.ROOMS) return log("Estado do jogo indisponível.", "bad");
+    const { getBoardMonstersFromRoomId } = globalThis.state.utils;
+    const species = /* @__PURE__ */ new Map();
+    for (const room of openRooms()) try {
+      for (const v of getBoardMonstersFromRoomId(room.id)) if (v.villain !== false) species.set(v.gameId, speciesName(v));
+    } catch (_) {
+    }
+    openPanel("shiny", "Caça a shiny", (body) => {
+      const mine = player().monsters.filter((m) => m.shiny);
+      const have2 = make("div", "hero");
+      have2.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? "Você tem " + mine.length + " shiny." : "Você ainda não tem shiny.");
+      const scrolls = shinyScrolls();
+      const chance = 1 - (1 - SHINY.scroll) ** scrolls;
+      const more2 = shinyAfterFusing();
+      const best = make("p", "", "Pergaminho Exceptional: 1 em 100 de sair shiny. Você tem " + scrolls + (scrolls ? ": " + pct(chance) + " de sair pelo menos um." : ".") + (more2 > scrolls ? " Juntando os outros, daria " + more2 + "." : " Junte os outros até chegar nele."));
+      const row = make("label", "row", "Procurar uma espécie");
+      const pick = make("select", "pick");
+      for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) {
+        const o = make("option", "", name);
+        o.value = id;
+        pick.append(o);
+      }
+      row.append(pick);
+      const hero = make("div", "hero");
+      const show = () => {
+        const id = Number(pick.value);
+        const [spot] = dropSpots(id);
+        if (!spot) return hero.replaceChildren();
+        const wins = 1 / (spot.chance * SHINY.battle);
+        hero.replaceChildren(face(id, 0, true), make("p", "", "Melhor mapa: " + roomName(spot.room.id) + ", " + pct(spot.chance) + " de cair por vitória. Shiny em batalha é sorte: em média " + big(wins) + " vitórias e " + big(wins * spot.room.staminaCost) + " de stamina."));
+      };
+      pick.addEventListener("change", show);
+      const won = data.batalhas.filter((b) => b.d);
+      const luck = make("p", "off", "Até agora: " + won.length + " drops e " + data.eventos.filter((e) => e.tipo === "pergaminho").length + " pergaminhos guardados, " + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === "pergaminho" && e.s).length) + " shiny.");
+      const go = button("btn go", "mini-summonscroll-shiny", "Usar Exceptional até sair", askShiny);
+      go.disabled = !scrolls;
+      const end = make("div", "end");
+      end.append(button("btn", "summonscroll3", "Juntar", askFuse), go);
+      body.append(have2, best, row, hero, luck, end);
+      show();
+    });
+  }
+  function askShiny() {
+    const total = Math.min(shinyScrolls(), cfg.shinyMax);
+    if (!total) return log("Você não tem pergaminho Exceptional. Junte os outros antes.", "warn");
+    const room = bestiary();
+    confirmAction("Caça a shiny", "Usar até " + total + " pergaminhos Exceptional, parando no primeiro shiny? A chance total é de " + pct(1 - (1 - SHINY.scroll) ** total) + ". Pergaminho usado não volta." + (room && room.size - room.have < total ? " Só há " + (room.size - room.have) + " vagas no bestiário; paro quando encher." : ""), [], "Usar", () => runQuick("Caça a shiny", huntShiny));
+  }
+  var init_shiny = __esm({
+    "mod/src/janelas/shiny.js"() {
+      init_batalhas();
+      init_chances();
+      init_pergaminhos();
+      init_base();
+      init_confirmacoes();
+      init_config();
+      init_formato();
+      init_jogo();
+      init_registro();
+      init_tarefas();
     }
   });
 
@@ -8865,10 +9323,11 @@
     set.setAttribute("aria-label", "Configurações");
     set.title = "Configurações e o que o bot nunca faz";
     bar.insertBefore(set, roll);
+    roll.classList.add("roll");
     const more2 = make("button", "dots", "⋯", () => toggleMenu(more2));
     more2.setAttribute("aria-label", "Menu");
     bar.insertBefore(more2, roll);
-    const now = make("div", "now keep");
+    const now2 = make("div", "now keep");
     const line = make("div", "go2");
     line.append(button("btn go wide", null, "Começar", () => {
       closeMenu();
@@ -8877,7 +9336,13 @@
       else goHunt();
       tuck();
     }), button("btn stop wide", null, "STOP", () => stopAll(void 0, keepOnStop())));
-    now.append(line, make("p", "say"), make("div", "sum"));
+    const log2 = make("button", "btn logicon", null, openLog);
+    log2.setAttribute("aria-label", "Registro");
+    log2.append(ico("monster-list"));
+    line.append(log2);
+    const calc = make("div", "meter calc");
+    calc.append(make("i"));
+    now2.append(line, make("p", "say"), calc, make("div", "sum"));
     const gauges = make("div", "gauges");
     for (const [key, icon, name] of [["stamina", "stamina", "Stamina"], ["bestiary", "creature", "Vagas usadas no bestiário"], ["gold", "goldpile", "Gold"], ["dust", "dust", "Poeira"], ["where", "map", "Mapa aberto"]]) {
       const g = make("span");
@@ -8885,38 +9350,26 @@
       g.append(ico(icon), make("span", key, "-"));
       gauges.append(g);
     }
-    const logbox = make("div", "logbox");
-    const box = make("div", "list log");
-    box.setAttribute("role", "log");
-    const toggle = make("button", "logbar", null, () => {
-      cfg.logOpen = Number(!cfg.logOpen);
-      saveConfig();
-      renderLog();
-      fit();
-    });
-    toggle.setAttribute("aria-label", "Registro");
-    toggle.append(ico("monster-list"), make("span", "last"), make("span", "arrow"));
-    logbox.append(toggle, box);
-    win.append(tabs2, now, make("div", "view"), make("div", "toastbox"), logbox, gauges);
+    win.append(tabs2, now2, make("div", "view"), make("div", "toastbox"), gauges);
+    buildCorner();
+    buildNub(() => stopAll(void 0, keepOnStop()));
     drawTab();
     PAGES[cfg.tab][1]();
     place(win, cfg.left, cfg.top);
   }
-  function logLine({ level: level2, text }) {
-    const [, time, rest] = /^(\d\d:\d\d:\d\d )?(.*)$/s.exec(text);
-    const line = make("div", level2);
-    line.append(make("time", "", time || ""), rest);
-    return line;
-  }
-  function renderLog() {
-    const box = windows.main?.querySelector(".log");
-    if (!box) return;
-    box.replaceChildren(...logLines.map((l) => logLine(l)));
-    windows.main.classList.toggle("showlog", !!cfg.logOpen);
-    box.hidden = !cfg.logOpen;
-    windows.main.querySelector(".logbar .last").textContent = cfg.logOpen ? "Registro" : logLines.at(-1)?.text ?? "";
-    windows.main.querySelector(".logbar .arrow").textContent = cfg.logOpen ? "▾" : "▴";
-    box.scrollTop = box.scrollHeight;
+  function drawCalc() {
+    const win = windows.main;
+    if (!win) return;
+    const calc = calcNow();
+    const bar = win.querySelector(".now .calc");
+    bar.hidden = !calc;
+    if (calc) {
+      win.querySelector(".now .say").textContent = calc.what + (calc.step ? " (" + calc.step + ")" : "") + ": " + calc.percent + "%";
+      win.querySelector(".now").classList.remove("idle", "bare");
+      bar.firstChild.style.width = calc.percent + "%";
+      drawNub({ calc, state: "on", text: "", stop: true });
+    }
+    drawCorner();
   }
   function drawNow() {
     const win = windows.main;
@@ -8934,7 +9387,12 @@
     const ended = !busy && task2?.goal && task2.ended && !task2.ended.ok && task2.ended.why !== "Você parou.";
     const say2 = win.querySelector(".now .say");
     say2.textContent = doing || (ended ? "Parei: " + task2.ended.why : active.length ? "Ligados: " + active.join(", ") : cfg.tab === "plano" ? "Parado. Faço a fila de cima para baixo." : "Parado.");
+    drawCalc();
     say2.classList.toggle("bad", !!ended && !doing);
+    const idle = !calcNow() && !doing && !ended && !active.length;
+    win.querySelector(".now").classList.toggle("idle", idle);
+    win.querySelector(".now").classList.toggle("bare", idle && go.hidden && !busy);
+    drawNub({ calc: calcNow(), state: ended ? "bad" : busy ? "on" : "", count: task2?.goal ? spent(task2).wins : "...", text: say2.textContent, stop: busy || active.length > 0 });
     const sum = win.querySelector(".now .sum");
     sum.hidden = !task2?.goal || !(planning || task2.ended);
     if (sum.hidden) return;
@@ -8969,10 +9427,9 @@
     gauge("gold", s?.gold == null ? "?" : s.gold.toLocaleString("pt-BR"), false);
     gauge("dust", big(globalThis.state?.player?.getSnapshot().context.dust || 0), false);
     gauge("where", s?.map ?? "-", false);
-    if (small() && !win.classList.contains("rolled")) fit();
-    else if (win.offsetTop + win.offsetHeight > innerHeight) fit();
+    if (win.offsetTop + win.offsetHeight > innerHeight) fit();
   }
-  var SHORT, about, MENU, size, PAGES, shownTab, tuck, fit;
+  var SHORT, about, MENU, PAGES, shownTab, tuck, fit;
   var init_principal = __esm({
     "mod/src/janelas/principal.js"() {
       init_automaticos();
@@ -8990,6 +9447,8 @@
       init_despertar2();
       init_historico();
       init_itens2();
+      init_encolhido();
+      init_registro2();
       init_mapas2();
       init_melhor_time();
       init_plano2();
@@ -9000,7 +9459,7 @@
       init_estado();
       init_formato();
       init_jogo();
-      init_registro();
+      init_conta();
       init_tarefas();
       init_objetivos();
       init_plano();
@@ -9017,18 +9476,8 @@
         ["Batalha", ["Melhor time", "autosetup", () => openTeams()], ["Meus mapas", "map", openMaps]],
         ["Criaturas", ["Rodar stats", "mini-dicemanipulator", () => openDice()], ["Vender criaturas", "goldpile", askSell], ["Despertar e seladas", "star-tier-awaken", openAwaken], ["Caça a shiny", "shiny-star", openShiny]],
         ["Itens", ["Melhorar itens", "equips", openItems], ["Loja de melhorias", "upgrades", openShop], ["Beber uma poção", "stamina1", () => runQuick("Poção", drinkPotion)], ["Juntar pergaminhos", "summonscroll3", askFuse], ["Usar pergaminhos", "summonscroll1", askScrolls]],
-        ["Bot", ["Letra maior", "up", () => size(1)], ["Letra menor", "no", () => size(-1)], ["Registro", "monster-list", () => {
-          cfg.logOpen = Number(!cfg.logOpen);
-          saveConfig();
-          windows.main.setRolled(false);
-          renderLog();
-          fit();
-        }], ["Dicas", "quest", openTips], ["Automáticos", "autoplay", openAutos], ["Configurações", "yes", () => openSettings()], ["Histórico", "graph", () => openData()], ["Exportar deck", "bag", exportDeck], ["Sobre", "info", about], ["Sair", "no", () => notify("sair")]]
+        ["Bot", ["Tamanho da tela", "upgrades", () => openSettings("screen")], ["Registro", "monster-list", openLog], ["Dicas", "quest", openTips], ["Automáticos", "autoplay", openAutos], ["Histórico", "graph", () => openData()], ["Exportar deck", "bag", exportDeck], ["Sobre", "info", about], ["Sair", "no", () => notify("sair")]]
       ];
-      size = (by) => {
-        resize(by);
-        fit();
-      };
       PAGES = { cacar: [huntPage, drawHunt], criaturas: [herdPage, drawHerd], plano: [planPage, drawPlan] };
       shownTab = "";
       tuck = () => {
@@ -9036,8 +9485,49 @@
       };
       fit = () => {
         const win = windows.main;
-        place(win, win.offsetLeft, small() ? innerHeight : win.offsetTop);
+        if (!small()) place(win, win.offsetLeft, win.offsetTop);
       };
+    }
+  });
+
+  // mod/src/janelas/pele.js
+  function wearGame() {
+    const found = /* @__PURE__ */ new Map();
+    let font = "";
+    const read2 = (rules, base) => {
+      for (const rule of rules) {
+        if (rule.type === 5) {
+          const family = rule.style.getPropertyValue("font-family").replace(/["']/g, "");
+          if (/fontFilled/i.test(family) && !/fallback/i.test(family)) font = family;
+          continue;
+        }
+        if (!rule.style) {
+          if (rule.cssRules) read2(rule.cssRules, base);
+          continue;
+        }
+        const text = rule.style.getPropertyValue("border-image-source") || rule.style.getPropertyValue("border-image") || rule.style.getPropertyValue("background-image");
+        const url = /url\(["']?([^"')]+)/.exec(text || "")?.[1];
+        if (url) for (const name of rule.selectorText?.split(",") ?? []) {
+          const key = name.trim().slice(1);
+          if (!found.has(key)) found.set(key, new URL(url, base).href);
+        }
+      }
+    };
+    for (const sheet of document.styleSheets) try {
+      read2(sheet.cssRules, sheet.href || location.href);
+    } catch (_) {
+    }
+    const set = (name, value) => host.style.setProperty(name, value);
+    for (const [name, key] of Object.entries(FILLS)) if (found.has(key)) set(name, 'url("' + found.get(key) + '")');
+    for (const [name, [key, px]] of Object.entries(FRAMES)) if (found.has(key)) set(name, 'url("' + found.get(key) + '") ' + px + " / " + px + "px / 0 repeat");
+    if (font) set("--pixel", '"' + font + '"');
+  }
+  var FILLS, FRAMES;
+  var init_pele = __esm({
+    "mod/src/janelas/pele.js"() {
+      init_base();
+      FILLS = { "--s": "surface-regular", "--sd": "surface-dark", "--sk": "surface-darker", "--sgreen": "surface-green", "--sblue": "surface-blue", "--sred": "surface-red" };
+      FRAMES = { "--f1": ["frame-1", 1], "--f4": ["frame-4", 4], "--fp": ["frame-pressed-1", 1], "--fgreen": ["frame-1-green", 1], "--fblue": ["frame-1-blue", 1], "--fred": ["frame-1-red", 1] };
     }
   });
 
@@ -9053,6 +9543,8 @@
       init_melhor_time();
       init_tamanho();
       init_principal();
+      init_pele();
+      init_registro2();
       init_avisos();
       init_constantes();
       init_estado();
@@ -9097,7 +9589,8 @@
         host.remove();
         if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
       }
-      listen("log", renderLog);
+      listen("log", drawLog);
+      listen("conta", drawCalc);
       listen("mudou", refresh);
       listen("plano", refresh);
       listen("sair", cleanup);
@@ -9106,7 +9599,7 @@
         stopOptimizer();
         closeWindow("confirm");
       });
-      var now = () => {
+      var now2 = () => {
         const goal = estado.busy ? estado.task?.goal ?? null : null;
         return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) };
       };
@@ -9115,13 +9608,14 @@
         if (goal?.hunt) startHunt(goal.hunt);
         else if (goal) startPlan();
       };
-      var handle = { cleanup, testes: testResults, atual: now, retomar: resume };
+      var handle = { cleanup, registro: logLines, testes: testResults, atual: now2, retomar: resume };
       window.__bestiaryBotNG = handle;
       document.body.append(host);
       document.addEventListener("pointerdown", onOutside, true);
       addEventListener("resize", onResize);
+      wearGame();
       buildMain();
-      log("BestiaryBot NG " + VERSION + " carregado. Tudo começa desligado.");
+      log("BestiaryBot NG " + VERSION + " pronto. Tudo começa desligado.");
       timer = setInterval(tick, TICK_MS);
       refresh();
       if (typeof context !== "undefined" && context) context.exports = { cleanup };

@@ -9,11 +9,13 @@ import { openSettings } from './configuracoes.js';
 import { askFuse, askScrolls, askSell } from './confirmacoes.js';
 import { canHunt, drawHunt, goHunt, huntLabel, huntPage } from './cacar.js';
 import { drawHerd, herdPage } from './criaturas.js';
-import { applySize, resize } from './tamanho.js';
+import { applySize } from './tamanho.js';
 import { openDice } from './dados-stats.js';
 import { openAwaken } from './despertar.js';
 import { openData } from './historico.js';
 import { openItems } from './itens.js';
+import { buildNub, drawNub } from './encolhido.js';
+import { buildCorner, drawCorner, openLog } from './registro.js';
 import { openMaps } from './mapas.js';
 import { openTeams, worker } from './melhor-time.js';
 import { clearToast, drawPlan, planPage, tidyPlan, toastBar } from './plano.js';
@@ -24,7 +26,7 @@ import { VERSION } from '../nucleo/constantes.js';
 import { auto, estado, run } from '../nucleo/estado.js';
 import { big, shortExp } from '../nucleo/formato.js';
 import { bestiary, readState, sessionActive } from '../nucleo/jogo.js';
-import { logLines } from '../nucleo/registro.js';
+import { calcNow } from '../nucleo/conta.js';
 import { runQuick } from '../nucleo/tarefas.js';
 import { keepOnStop, spent } from '../objetivos/objetivos.js';
 import { plan } from '../plano/plano.js';
@@ -44,9 +46,8 @@ const MENU = [
   ['Batalha', ['Melhor time', 'autosetup', () => openTeams()], ['Meus mapas', 'map', openMaps]],
   ['Criaturas', ['Rodar stats', 'mini-dicemanipulator', () => openDice()], ['Vender criaturas', 'goldpile', askSell], ['Despertar e seladas', 'star-tier-awaken', openAwaken], ['Caça a shiny', 'shiny-star', openShiny]],
   ['Itens', ['Melhorar itens', 'equips', openItems], ['Loja de melhorias', 'upgrades', openShop], ['Beber uma poção', 'stamina1', () => runQuick('Poção', drinkPotion)], ['Juntar pergaminhos', 'summonscroll3', askFuse], ['Usar pergaminhos', 'summonscroll1', askScrolls]],
-  ['Bot', ['Letra maior', 'up', () => size(1)], ['Letra menor', 'no', () => size(-1)], ['Registro', 'monster-list', () => { cfg.logOpen = Number(!cfg.logOpen); saveConfig(); windows.main.setRolled(false); renderLog(); fit(); }], ['Dicas', 'quest', openTips], ['Automáticos', 'autoplay', openAutos], ['Configurações', 'yes', () => openSettings()], ['Histórico', 'graph', () => openData()], ['Exportar deck', 'bag', exportDeck], ['Sobre', 'info', about], ['Sair', 'no', () => notify('sair')]]
+  ['Bot', ['Tamanho da tela', 'upgrades', () => openSettings('screen')], ['Registro', 'monster-list', openLog], ['Dicas', 'quest', openTips], ['Automáticos', 'autoplay', openAutos], ['Histórico', 'graph', () => openData()], ['Exportar deck', 'bag', exportDeck], ['Sobre', 'info', about], ['Sair', 'no', () => notify('sair')]]
 ];
-const size = (by) => { resize(by); fit(); };
 function toggleMenu(from) {
   const was = estado.openMenu;
   closeMenu();
@@ -105,6 +106,7 @@ export function buildMain() {
   set.setAttribute('aria-label', 'Configurações');
   set.title = 'Configurações e o que o bot nunca faz';
   bar.insertBefore(set, roll);
+  roll.classList.add('roll');
   const more = make('button', 'dots', '⋯', () => toggleMenu(more));
   more.setAttribute('aria-label', 'Menu');
   bar.insertBefore(more, roll);
@@ -112,7 +114,13 @@ export function buildMain() {
   const now = make('div', 'now keep');
   const line = make('div', 'go2');
   line.append(button('btn go wide', null, 'Começar', () => { closeMenu(); tidyPlan(); if (cfg.tab === 'plano') startPlan(); else goHunt(); tuck(); }), button('btn stop wide', null, 'STOP', () => stopAll(undefined, keepOnStop())));
-  now.append(line, make('p', 'say'), make('div', 'sum'));
+  const log = make('button', 'btn logicon', null, openLog);
+  log.setAttribute('aria-label', 'Registro');
+  log.append(ico('monster-list'));
+  line.append(log);
+  const calc = make('div', 'meter calc');
+  calc.append(make('i'));
+  now.append(line, make('p', 'say'), calc, make('div', 'sum'));
 
   const gauges = make('div', 'gauges');
   for (const [key, icon, name] of [['stamina', 'stamina', 'Stamina'], ['bestiary', 'creature', 'Vagas usadas no bestiário'], ['gold', 'goldpile', 'Gold'], ['dust', 'dust', 'Poeira'], ['where', 'map', 'Mapa aberto']]) {
@@ -121,39 +129,31 @@ export function buildMain() {
     g.append(ico(icon), make('span', key, '-'));
     gauges.append(g);
   }
-  const logbox = make('div', 'logbox');
-  const box = make('div', 'list log');
-  box.setAttribute('role', 'log');
-  const toggle = make('button', 'logbar', null, () => { cfg.logOpen = Number(!cfg.logOpen); saveConfig(); renderLog(); fit(); });
-  toggle.setAttribute('aria-label', 'Registro');
-  toggle.append(ico('monster-list'), make('span', 'last'), make('span', 'arrow'));
-  logbox.append(toggle, box);
-  win.append(tabs, now, make('div', 'view'), make('div', 'toastbox'), logbox, gauges);
+  win.append(tabs, now, make('div', 'view'), make('div', 'toastbox'), gauges);
+  buildCorner();
+  buildNub(() => stopAll(undefined, keepOnStop()));
   drawTab();
   PAGES[cfg.tab][1]();
   place(win, cfg.left, cfg.top);
 }
-// No celular a janela continua encostada embaixo quando muda de tamanho.
-// No celular, começou a rodar: recolhe para o jogo aparecer. O + abre de novo.
+// No celular, começou a rodar: encolhe na lateral para o jogo aparecer.
 const tuck = () => { if (small()) windows.main.setRolled(true); };
-const fit = () => { const win = windows.main; place(win, win.offsetLeft, small() ? innerHeight : win.offsetTop); };
+const fit = () => { const win = windows.main; if (!small()) place(win, win.offsetLeft, win.offsetTop); };
 
-// A hora fica apagada, para a mensagem aparecer primeiro.
-function logLine({ level, text }) {
-  const [, time, rest] = /^(\d\d:\d\d:\d\d )?(.*)$/s.exec(text);
-  const line = make('div', level);
-  line.append(make('time', '', time || ''), rest);
-  return line;
-}
-export function renderLog() {
-  const box = windows.main?.querySelector('.log');
-  if (!box) return;
-  box.replaceChildren(...logLines.map((l) => logLine(l)));
-  windows.main.classList.toggle('showlog', !!cfg.logOpen);
-  box.hidden = !cfg.logOpen;
-  windows.main.querySelector('.logbar .last').textContent = cfg.logOpen ? 'Registro' : (logLines.at(-1)?.text ?? '');
-  windows.main.querySelector('.logbar .arrow').textContent = cfg.logOpen ? '▾' : '▴';
-  box.scrollTop = box.scrollHeight;
+// Conta em andamento: o que é e quanto já foi, na janela, na abinha e no canto.
+export function drawCalc() {
+  const win = windows.main;
+  if (!win) return;
+  const calc = calcNow();
+  const bar = win.querySelector('.now .calc');
+  bar.hidden = !calc;
+  if (calc) {
+    win.querySelector('.now .say').textContent = calc.what + (calc.step ? ' (' + calc.step + ')' : '') + ': ' + calc.percent + '%';
+    win.querySelector('.now').classList.remove('idle', 'bare');
+    bar.firstChild.style.width = calc.percent + '%';
+    drawNub({ calc, state: 'on', text: '', stop: true });
+  }
+  drawCorner();
 }
 
 // O alto da janela: um botão só, o que está fazendo e o que já rendeu.
@@ -173,7 +173,13 @@ function drawNow() {
   const ended = !busy && task?.goal && task.ended && !task.ended.ok && task.ended.why !== 'Você parou.';
   const say = win.querySelector('.now .say');
   say.textContent = doing || (ended ? 'Parei: ' + task.ended.why : active.length ? 'Ligados: ' + active.join(', ') : cfg.tab === 'plano' ? 'Parado. Faço a fila de cima para baixo.' : 'Parado.');
+  drawCalc();
   say.classList.toggle('bad', !!ended && !doing);
+  // Parado e sem nada a dizer, no celular o espaço fica para o conteúdo.
+  const idle = !calcNow() && !doing && !ended && !active.length;
+  win.querySelector('.now').classList.toggle('idle', idle);
+  win.querySelector('.now').classList.toggle('bare', idle && go.hidden && !busy);
+  drawNub({ calc: calcNow(), state: ended ? 'bad' : busy ? 'on' : '', count: task?.goal ? spent(task).wins : '...', text: say.textContent, stop: busy || active.length > 0 });
   const sum = win.querySelector('.now .sum');
   sum.hidden = !task?.goal || !(planning || task.ended);
   if (sum.hidden) return;
@@ -199,6 +205,5 @@ export function refresh() {
   gauge('gold', s?.gold == null ? '?' : s.gold.toLocaleString('pt-BR'), false);
   gauge('dust', big(globalThis.state?.player?.getSnapshot().context.dust || 0), false);
   gauge('where', s?.map ?? '-', false);
-  if (small() && !win.classList.contains('rolled')) fit();
-  else if (win.offsetTop + win.offsetHeight > innerHeight) fit();
+  if (win.offsetTop + win.offsetHeight > innerHeight) fit();
 }

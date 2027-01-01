@@ -48,7 +48,7 @@ test('upar: diz por que cada uma entrou e só troca quem chegou ao máximo', {},
     setInterval(() => { if (game.ctx.board.autoplay.state === 'stopped' && !game.ctx.board.gameStarted) game.ctx.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; }, 50); });
   await plano(h, [up(['rato', 'urso'])]); await h.says(/Entrou Bear nv 29: .*falta 1 mil de XP até o nível 30/, 20000); await h.says('Entrou Rat nv 5'); await h.says('Autoplay iniciado');
   await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'urso').exp = 30; }); await h.says('Bear chegou ao nível 30', 15000); await h.page.waitForTimeout(4000);
-  const log = await h.page.locator('.log').innerText(); assert.equal(log.split('Entrou Rat').length, 2); assert(!log.includes('Saiu')); await h.click('STOP');
+  const log = await h.log(); assert.equal(log.split('Entrou Rat').length, 2); assert(!log.includes('Saiu')); await h.click('STOP');
 }, { teamSeconds: 1 });
 test('masterizar: treina primeiro e só usa dados com o nível no máximo do tier', { player: { inventory: { diceManipulator1: 900 } }, dice: 17 }, async (h) => {
   await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 40; game.ctx.player.monsters.push(mon('ruim', 1, 9, { exp: 5, tier: 0 })); });
@@ -68,7 +68,7 @@ test('grupo: o segundo clique e a página recarregada começam pelo último trei
   await again(); await h.says('Autoplay iniciado', 20000); await h.click('STOP'); await h.says('PARADO'); await h.page.waitForTimeout(2500);
   assert(await h.page.evaluate(() => !!JSON.parse(localStorage.getItem('bestiarybot-ng-treinos'))['passo:slime+urso:']));
   const t0 = Date.now(); await again(); await h.says('Autoplay iniciado', 6000);
-  assert(Date.now() - t0 < 6000); assert(!(await h.page.locator('.log').innerText()).includes('Testando')); await h.click('STOP');
+  assert(Date.now() - t0 < 6000); assert(!(await h.log()).includes('Testando')); await h.click('STOP');
 }, { teamSeconds: 30 });
 test('grupo: item novo, nível que sobe e boosted não descartam o time guardado', {}, async (h) => {
   await useEngine(h); await herd(h, []); await h.page.evaluate(() => { game.ctx.player.monsters.find((m) => m.id === 'slime').exp = 36; });
@@ -76,7 +76,7 @@ test('grupo: item novo, nível que sobe e boosted não descartam o time guardado
   await again(); await h.says('Autoplay iniciado', 20000); await h.click('STOP'); await h.says('PARADO'); await h.page.waitForTimeout(2500);
   await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [...(p.equips || []), { id: 'novo', gameId: 1, tier: 2, stat: 'ad' }]; p.monsters.find((m) => m.id === 'slime').exp = 42; });
   await again(); await h.says('Time guardado, sem recalcular.', 6000); await h.says('Autoplay iniciado'); await h.page.waitForTimeout(3000);
-  assert(!(await h.page.locator('.log').innerText()).includes('Testando')); await h.click('STOP');
+  assert(!(await h.log()).includes('Testando')); await h.click('STOP');
 }, { teamSeconds: 5 });
 test('grupo: quem chega ao máximo dá a vaga para a próxima, sem procurar de novo', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('rato', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 12, { exp: 29, tier: 0 }), mon('terceira', 3, 12, { exp: 9, tier: 0 })]; p.daycareSlots = []; p.boardConfigs = {}; game.ctx.board.boardConfig = [];

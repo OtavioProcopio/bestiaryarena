@@ -39,6 +39,7 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
         click: (t) => page.locator('button.btn:visible', { hasText: new RegExp('^' + t + '$') }).last().click(),
         // Abre o item do menu ⋯.
         menu: async (item) => {
+          if (item === 'Configurações') return page.locator('.gear').click();
           if (!(await page.locator('.drop').count())) await page.locator('.dots').click();
           await page.locator('.drop button').filter({ has: page.getByText(item, { exact: true }) }).click();
         },
@@ -57,11 +58,12 @@ for (const file of fs.readdirSync(cases)) require(path.join(cases, file))((name,
           await page.locator('input[name=huntAmount]').press('Tab');
           await page.locator('button.go:visible').click();
         },
-        says: (t, timeout = 9000) => page.locator('.log', { hasText: t }).waitFor({ timeout }),
+        says: (t, timeout = 9000) => page.waitForFunction(({ text, re }) => window.__bestiaryBotNG?.registro.some((l) => (re ? new RegExp(re).test(l.text) : l.text.toLowerCase().includes(text.toLowerCase()))), t instanceof RegExp ? { re: t.source } : { text: t }, { timeout }).catch((e) => { throw new Error('Não apareceu no registro: ' + t + '. ' + e.message); }),
+        log: () => page.evaluate(() => (window.__bestiaryBotNG?.registro ?? []).flatMap((l) => Array(l.times).fill(l.text)).join('\n')),
         calls: () => page.evaluate(() => game.calls),
         game: () => page.evaluate(() => ({ starts: game.starts, pauses: game.pauses, battles: game.battles, session: game.ctx.board.autoplay.state }))
       };
-      await body(h).catch(async (e) => { throw new Error(e.message + '\n  log: ' + (await page.locator('.log').innerText().catch(() => '')) + ' ' + errors); });
+      await body(h).catch(async (e) => { throw new Error(e.message + '\n  log: ' + (await h.log().catch(() => '')) + ' ' + errors); });
       assert.deepEqual(errors, []);
       console.log('ok - ' + name);
     } catch (e) { failed++; console.log('FALHOU - ' + name + '\n  ' + e.message.slice(-(process.env.LONGO || 700))); }

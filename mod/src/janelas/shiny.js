@@ -3,7 +3,6 @@ import { data } from '../historico/batalhas.js';
 import { SHINY, dropSpots } from '../historico/chances.js';
 import { huntShiny, shinyAfterFusing, shinyScrolls } from '../inventario/pergaminhos.js';
 import { button, confirmAction, face, make, openPanel } from './base.js';
-import { openSettings } from './configuracoes.js';
 import { askFuse } from './confirmacoes.js';
 import { cfg } from '../nucleo/config.js';
 import { big, pct } from '../nucleo/formato.js';
@@ -21,11 +20,11 @@ export function openShiny() {
   openPanel('shiny', 'Caça a shiny', (body) => {
     const mine = player().monsters.filter((m) => m.shiny);
     const have = make('div', 'hero');
-    have.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? 'Você tem ' + mine.length + ' shiny. O bot nunca vende nem consome.' : 'Você ainda não tem shiny.');
+    have.append(...mine.slice(0, 10).map((m) => face(m.gameId, genesOf(m), true)), mine.length ? 'Você tem ' + mine.length + ' shiny.' : 'Você ainda não tem shiny.');
     const scrolls = shinyScrolls();
     const chance = 1 - (1 - SHINY.scroll) ** scrolls;
     const more = shinyAfterFusing();
-    const best = make('p', '', 'Só o pergaminho Exceptional (amarelo) pode dar shiny: 1 em 100 cada. Você tem ' + scrolls + (scrolls ? ': ' + pct(chance) + ' de sair pelo menos um.' : '.') + (more > scrolls ? ' Juntando os outros, daria ' + more + '.' : ' Junte os outros até chegar nele.'));
+    const best = make('p', '', 'Pergaminho Exceptional: 1 em 100 de sair shiny. Você tem ' + scrolls + (scrolls ? ': ' + pct(chance) + ' de sair pelo menos um.' : '.') + (more > scrolls ? ' Juntando os outros, daria ' + more + '.' : ' Junte os outros até chegar nele.'));
     const row = make('label', 'row', 'Procurar uma espécie');
     const pick = make('select', 'pick');
     for (const [id, name] of [...species].sort((a, b) => a[1].localeCompare(b[1]))) { const o = make('option', '', name); o.value = id; pick.append(o); }
@@ -36,15 +35,15 @@ export function openShiny() {
       const [spot] = dropSpots(id);
       if (!spot) return hero.replaceChildren();
       const wins = 1 / (spot.chance * SHINY.battle);
-      hero.replaceChildren(face(id, 0, true), make('p', '', 'Melhor mapa: ' + roomName(spot.room.id) + ', ' + pct(spot.chance) + ' de cair por vitória. Shiny em batalha é 1 em 100 mil drops: em média ' + big(wins) + ' vitórias e ' + big(wins * spot.room.staminaCost) + ' de stamina. Trate como sorte enquanto você upa.'));
+      hero.replaceChildren(face(id, 0, true), make('p', '', 'Melhor mapa: ' + roomName(spot.room.id) + ', ' + pct(spot.chance) + ' de cair por vitória. Shiny em batalha é sorte: em média ' + big(wins) + ' vitórias e ' + big(wins * spot.room.staminaCost) + ' de stamina.'));
     };
     pick.addEventListener('change', show);
     const won = data.batalhas.filter((b) => b.d);
-    const luck = make('p', 'off', 'Até agora: ' + won.length + ' drops e ' + data.eventos.filter((e) => e.tipo === 'pergaminho').length + ' pergaminhos guardados, ' + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === 'pergaminho' && e.s).length) + ' shiny. Raids dão 1 em 10 mil.');
-    const go = button('btn', 'mini-summonscroll-shiny', 'Usar Exceptional até sair', askShiny);
+    const luck = make('p', 'off', 'Até agora: ' + won.length + ' drops e ' + data.eventos.filter((e) => e.tipo === 'pergaminho').length + ' pergaminhos guardados, ' + (won.filter((b) => b.d.s).length + data.eventos.filter((e) => e.tipo === 'pergaminho' && e.s).length) + ' shiny.');
+    const go = button('btn go', 'mini-summonscroll-shiny', 'Usar Exceptional até sair', askShiny);
     go.disabled = !scrolls;
     const end = make('div', 'end');
-    end.append(button('btn', 'summonscroll3', 'Juntar', askFuse), button('btn', 'upgrades', 'Configurar', () => openSettings('shiny')), go);
+    end.append(button('btn', 'summonscroll3', 'Juntar', askFuse), go);
     body.append(have, best, row, hero, luck, end);
     show();
   });

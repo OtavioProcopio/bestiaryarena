@@ -9,13 +9,13 @@ import { banned } from '../nucleo/proibicoes.js';
 import { ACTIONS, can } from '../nucleo/regras.js';
 
 export const AUTOS = [
-  ['potion', 'stamina3', 'potion', () => 'Bebe quando a stamina fica abaixo de ' + cfg.potionBelow + ', até ' + cfg.potionLimit + ' por vez.'],
-  ['sell', 'goldpile', 'sell', () => 'Quando enche, vende da pior cor para a melhor até ter ' + cfg.freeSlots + ' vagas. Respeita as suas regras.'],
-  ['evolve', 'up', 'master', () => 'Sobe o tier de quem está pronta, consumindo as cópias.'],
+  ['potion', 'stamina3', 'potion', () => 'Bebe com a stamina abaixo de ' + cfg.potionBelow + '.'],
+  ['sell', 'goldpile', 'sell', () => 'Quando enche, vende as piores até ter ' + cfg.freeSlots + ' vagas.'],
+  ['evolve', 'up', 'master', () => 'Sobe o tier de quem está pronta.'],
   ['care', 'daycare', 'care', () => 'Confirma os níveis para a creche não travar.'],
   ['fuse', 'summonscroll3', 'fuse', () => 'Junta os pergaminhos iguais.'],
   ['open', 'summonscroll5', 'scroll', () => 'Abre: ' + ([1, 2, 3, 4, 5].filter((t) => !banned('open', 'tipo' + t)).map((t) => SCROLL_NAMES[t]).join(', ') || 'nenhum') + '.'],
-  ['quest', 'quest', 'potion', () => 'Pega as recompensas prontas e troca a task de caça.']
+  ['quest', 'quest', 'potion', () => 'Pega as recompensas e troca a task.']
 ];
 
 export function openAutos() {
@@ -24,7 +24,7 @@ export function openAutos() {
     for (const [key, icon, section, why] of AUTOS) {
       const row = make('div', 'switch');
       const text = make('div');
-      text.append(make('b', '', AUTO_NAMES[key]), make('span', '', why()), make('em', 'ban'));
+      text.append(make('b', '', AUTO_NAMES[key]), make('span', '', why()), make('em'));
       const toggle = make('button', 'toggle', null, () => { setAuto(key, !auto[key]); });
       toggle.dataset.auto = key;
       toggle.setAttribute('role', 'switch');
@@ -34,7 +34,7 @@ export function openAutos() {
       row.append(ico(icon), text, adjust, toggle);
       box.append(row);
     }
-    body.append(make('p', 'off', 'Caçando ou com a fila, o bot liga sozinho o que precisa. Aqui você deixa ligado por conta própria.'), box, button('btn', 'yes', 'O que o bot nunca faz', () => openSettings()));
+    body.append(make('p', 'off', 'Caçando, o bot liga sozinho o que precisa. Aqui você deixa ligado sempre.'), box);
   });
   showAutos();
 }

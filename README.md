@@ -47,7 +47,7 @@ Ao começar, o bot liga os automáticos de que precisa (poção, venda, subir ti
 
 1. Instale o [Firefox](https://play.google.com/store/apps/details?id=org.mozilla.firefox) e, nele, a extensão [Tampermonkey](https://addons.mozilla.org/android/addon/tampermonkey/).
 2. Ainda no Firefox, abra [bestiarybot-ng.user.js](https://raw.githubusercontent.com/OtavioProcopio/bestiaryarena/HEAD/mod/bestiarybot-ng.user.js) e toque em **Instalar**.
-3. Entre no jogo pelo Firefox. O bot aparece recolhido embaixo; o **+** abre.
+3. Entre no jogo pelo Firefox. O bot aparece numa abinha na lateral; um toque abre.
 
 O jogo precisa ficar aberto na tela: o Android congela a página com a tela apagada ou em outro aplicativo.
 

@@ -1,11 +1,9 @@
 // Janelas Dicas, loja de melhorias e despertar.
-import { setAuto } from '../automaticos.js';
 import { button, confirmAction, make, openPanel, windows } from './base.js';
 import { card, reading } from './cartao.js';
 import { openAwaken } from './despertar.js';
 import { openItems } from './itens.js';
 import { openMaps } from './mapas.js';
-import { auto } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
 import { player } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
@@ -33,9 +31,7 @@ export function openTips() {
       box.append(card(s.icon, s.title, s.why, act));
     }
     if (!steps.length) box.append(make('div', 'off', 'Tudo em dia.'));
-    const end = make('div', 'end');
-    end.append(button('btn', auto.quest ? 'yes' : 'quest', auto.quest ? 'Quests automáticas ligadas' : 'Ligar quests automáticas', () => { setAuto('quest', !auto.quest); openTips(); }), button('btn', 'goldpile', 'Loja', openShop), button('btn', 'refresh', 'Atualizar', openTips));
-    body.append(make('p', '', 'O que vale fazer na conta e a fila não faz sozinha: gastos que só você confirma e coisas do próprio jogo.'), box, end);
+    body.append(box);
   });
 }
 
@@ -50,6 +46,6 @@ export function openShop() {
       box.append(card(u.map ? 'map' : 'upgrades', (i + 1) + '. ' + u.name, 'Serve para ' + u.why + '.', buy));
     }
     if (!missing.length) box.append(make('div', 'off', 'Você já tem todas as melhorias que se compram com gold.'));
-    body.append(make('p', '', 'Você tem ' + big(player().gold || 0) + ' de gold e ' + UPGRADES.filter((u) => u.have()).length + ' de ' + UPGRADES.length + ' melhorias. A ordem é a que mais ajuda agora. Beast Coins nunca são usadas.'), box);
+    body.append(make('p', '', 'Você tem ' + big(player().gold || 0) + ' de gold e ' + UPGRADES.filter((u) => u.have()).length + ' de ' + UPGRADES.length + ' melhorias. Nunca gasta Beast Coins.'), box);
   });
 }

@@ -10,7 +10,7 @@ import { runQuick, runTask } from '../nucleo/tarefas.js';
 export function openItems() {
   if (!Array.isArray(player()?.equips)) return log('Não consegui ler seus itens.', 'bad');
   openPanel('items', 'Melhorar itens', (body) => {
-    const status = make('p', '', 'Repito suas batalhas no motor do jogo com cada item um tier acima, para ver qual melhora mais os seus times.');
+    const status = make('p', '', 'Qual item, um tier acima, mais ajuda os seus times? Testo todos sem gastar nada.');
     const box = make('div', 'list teams');
     const info = make('p');
     const say = (text) => { status.textContent = text; };
@@ -34,6 +34,7 @@ export function openItems() {
       const wins = spot && Math.ceil(1 / spot.chance);
       info.textContent = itemName(e) + ' para T' + (e.tier + 1) + ': ' + (pair ? 'você já tem o par (' + itemName(pair) + ')' : 'falta outro ' + itemName({ ...e, stat: '' })) + ', e custa ' + cost + ' de poeira (você tem ' + dust + ').' +
         (spot ? ' Cai em ' + roomName(spot.room.id) + (spot.boosted ? ' (boosted' + (spot.stat ? ', sempre com ' + (STAT_NAMES[spot.stat] ?? spot.stat) : '') + ')' : '') + ': ' + pct(spot.chance) + ' por vitória, em média ' + big(wins) + ' vitórias e ' + big(wins * spot.room.staminaCost) + ' de stamina, de qualquer tier.' : ' Nenhum mapa aberto dá este item hoje.');
+      up.hidden = farm.hidden = false;
       up.disabled = !pair || dust < cost || !hasFlag('forge');
       farm.disabled = !spot;
       box.querySelectorAll('.near').forEach((n) => n.classList.toggle('on', n.dataset.id === String(e.id)));
@@ -49,8 +50,8 @@ export function openItems() {
       }));
       if (ranked.length) pick(ranked[0]); else box.append(make('div', 'off', 'Seus times não usam itens que ainda possam subir.'));
     };
-    up.disabled = farm.disabled = true;
-    const go = button('btn', 'graph', 'Analisar', async () => {
+    up.hidden = farm.hidden = true;
+    const go = button('btn go', 'graph', 'Analisar', async () => {
       const ok = await runQuick('Analisar itens', async (mine) => { ranked = await rankItems(say, mine); });
       say(ok ? 'Pronto. Escolha um item para ver o que falta.' : 'Parou. Veja o log.');
       if (ok) show();

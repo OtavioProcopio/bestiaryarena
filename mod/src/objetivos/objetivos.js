@@ -39,10 +39,10 @@ export async function launch(job, goal, extra = []) {
   if (estado.busy) { log('Aguarde: ' + (estado.doing || 'outra tarefa') + ' em andamento. STOP cancela.', 'warn'); return false; }
   const keep = Object.keys(auto).filter((key) => auto[key]);
   const mine = [...NEEDS, ...extra].filter((key) => !auto[key] && (key === 'quest' || can(key)));
-  for (const key of mine) setAuto(key, true, 'A caçada precisa dela.');
+  for (const key of mine) setAuto(key, true, 'A caçada precisa dela.', true);
   const say = (text) => { if (estado.task) estado.task.say = text; };
   const ok = await runTask(job.name, (epoch) => job.run(say, epoch), { goal, keep, left: job.left });
-  for (const key of mine) if (auto[key]) setAuto(key, false, 'Estava desligada antes de começar.');
+  for (const key of mine) if (auto[key]) setAuto(key, false, 'Estava desligada antes de começar.', true);
   return ok;
 }
 // O STOP deixa ligados os que você já tinha ligado antes.

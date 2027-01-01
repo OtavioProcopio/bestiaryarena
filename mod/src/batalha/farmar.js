@@ -4,6 +4,7 @@ import { foughtSince, startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from './preparo.js';
 import { reached } from './andares.js';
 import { floorFor, lower } from './melhor-andar.js';
+import { forgetNotes } from './notas.js';
 import { percentOf, readyTeam, searchTeams, settled } from './times.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { tally } from '../historico/batalhas.js';
@@ -81,6 +82,7 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
     const fought = foughtSince(before);
     battles += Math.max(1, fought);
     failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
+    if (failed >= 3) forgetNotes(); // a conta dizia que vencia, e na vida real não: nota guardada não vale mais
     // Num andar alto escolhido pelo bot, perder várias seguidas é sinal de descer, não de parar.
     if (auto && at.floor && estado.floorPick === null && failed >= 3) { lower(room.id, at.floor); log('Perdi ' + failed + ' seguidas em ' + name + '. Desço um andar.', 'warn'); failed = 0; }
     if (failed >= losses) throw new Halt('Foram ' + failed + ' batalhas sem vencer. Parei para não gastar mais stamina.');

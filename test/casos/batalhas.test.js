@@ -73,7 +73,7 @@ test('formação: o time que venceu de verdade é lembrado e volta; quando para 
   await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('bestiarybot-ng-vitorias') || '{}').r?.[0]?.s[0].monsterId === 'boa');
   await reset(); await h.hunt('rapido', 9); await h.says('Autoplay iniciado', 9000);
   assert.deepEqual((await board(h)).allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 7]]);
-  await h.click('STOP'); await h.page.waitForTimeout(2500); await reset(); await h.page.evaluate(() => { game.vence = (t) => t.length > 1; });
+  await h.click('STOP'); await h.page.waitForTimeout(2500); await reset(); await h.page.evaluate(() => { game.vence = (t) => t.length > 1; state.GAME_VERSION = 'nova'; });
   await h.load(); await h.hunt('rapido', 9); await h.page.waitForFunction(() => game.starts >= 2, null, { timeout: 15000 }); assert.equal((await board(h)).allies.length, 2);
 }, { teamSeconds: 2 });
 };

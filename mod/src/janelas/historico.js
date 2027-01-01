@@ -3,7 +3,6 @@ import { data, roomStats } from '../historico/batalhas.js';
 import { geneOdds } from '../historico/chances.js';
 import { exportData } from '../historico/exportar.js';
 import { button, face, ico, make, openPanel, tabs } from './base.js';
-import { openShiny } from './shiny.js';
 import { RARITY_NAMES } from '../nucleo/constantes.js';
 import { big, when } from '../nucleo/formato.js';
 import { rarityOf, roomName, speciesName } from '../nucleo/jogo.js';
@@ -96,7 +95,7 @@ export function openData(first = 'mapas') {
     };
     const nav = tabs([['mapas', 'map', 'Mapas'], ['genes', 'grade', 'Genes'], ['historico', 'hourglass', 'Histórico']], (key) => { current = key; draw(); });
     const end = make('div', 'end');
-    end.append(button('btn', 'shiny-star', 'Caça a shiny', () => openShiny()), button('btn', 'graph', 'Exportar CSV', exportData));
+    end.append(button('btn', 'graph', 'Exportar CSV', exportData));
     body.append(nav.bar, sum, list, note, end);
     nav.pick(first);
     body.draw = draw;

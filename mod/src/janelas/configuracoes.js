@@ -3,13 +3,14 @@ import { setAuto } from '../automaticos.js';
 import { forgetAll } from '../batalha/memoria.js';
 import { ruleBlock } from './regras.js';
 import { beside, button, closeWindow, ico, make, openWindow } from './base.js';
+import { PANELS, letter, resize, setPanel } from './tamanho.js';
 import { CHOICES, FIELDS, cfg, saveConfig } from '../nucleo/config.js';
 import { YES_NO } from '../nucleo/constantes.js';
 import { auto } from '../nucleo/estado.js';
 import { notify } from '../nucleo/avisos.js';
 import { log } from '../nucleo/registro.js';
 
-// Uma janela só para tudo: cada parte do bot é uma aba, com o que ele nunca faz e os números. Nada muda antes de Salvar.
+// Uma janela só para tudo: cada parte do bot é uma aba, com o que ele nunca faz e os números. Cada mudança já vale na hora.
 // [chave, ícone, nome, nota, campo de texto, automático, regra]
 const SECTIONS = [
   ['sell', 'goldpile', 'Venda', 'Sai sempre da pior cor para a melhor, e só quando o bestiário enche.', null, 'sell', 'sell'],
@@ -24,39 +25,65 @@ const SECTIONS = [
   ['clear', 'map', 'Zerar e subir mapas', null],
   ['account', 'quest', 'Fila', null],
   ['shiny', 'shiny-star', 'Caça a shiny', 'Usa só pergaminho Exceptional, o único que pode dar shiny, e para no primeiro.'],
-  ['team', 'autosetup', 'Melhor time', 'Mais tempo acha times melhores.']
+  ['team', 'autosetup', 'Melhor time', 'Mais tempo acha times melhores.'],
+  ['screen', 'upgrades', 'Tamanho da tela', null]
 ];
 
-export function openSettings(first = 'sell') {
+// O painel e a letra: muda na hora, para você ver enquanto escolhe.
+function screenBlock() {
+  const box = make('div');
+  const draw = () => {
+    const sizes = make('div', 'chips');
+    for (const [i, name] of PANELS.entries()) {
+      const b = make('button', 'chip', name, () => { setPanel(i); draw(); });
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(cfg.panel === i));
+      sizes.append(b);
+    }
+    const text = make('div', 'stepper');
+    const step = (sign, label, by) => { const b = make('button', '', sign, () => { resize(by); draw(); }); b.setAttribute('aria-label', label); return b; };
+    text.append(step('–', 'Letra menor', -1), make('b', 'letter', letter() + '%'), step('+', 'Letra maior', 1));
+    box.replaceChildren(make('h4', '', 'Painel'), sizes, make('h4', 'more4', 'Letra'), text);
+  };
+  draw();
+  return { node: box, reset() { setPanel(1); resize(-cfg.textSize); draw(); } };
+}
+
+// Sem first, no celular aparece a lista das partes; no computador, a primeira já aberta.
+export function openSettings(first = '') {
   closeWindow('settings');
   const win = openWindow('settings', 'Configurações');
   const area = make('div', 'opts');
   const nav = make('nav');
-  const inputs = [];
-  const texts = [];
-  const toggles = [];
-  const rules = [];
+  const state = make('span', 'grow off', 'Salva sozinho.');
+  const saved = () => { state.textContent = '✓ Salvo'; state.className = 'grow on'; notify('mudou'); };
   const pages = {};
+  let shown = '';
   const show = (key) => {
-    for (const [k, page] of Object.entries(pages)) page.section.hidden = k !== key;
-    for (const [k, page] of Object.entries(pages)) page.tab.setAttribute('aria-selected', String(k === key));
+    shown = key || 'sell';
+    area.classList.toggle('inside', !!key);
+    for (const [k, page] of Object.entries(pages)) { page.section.hidden = k !== shown; page.tab.setAttribute('aria-selected', String(k === shown)); }
   };
   area.append(nav);
   for (const [key, icon, name, note, textField, autoKey, rule] of SECTIONS) {
     const section = make('section');
+    const resets = [];
     const head = make('b');
-    head.append(ico(icon), name);
+    const back = make('button', 'back', '‹', () => show(''));
+    back.setAttribute('aria-label', 'Todas as configurações');
+    head.append(back, ico(icon), name);
     section.append(head);
     if (note) section.append(make('p', 'off', note));
-    if (rule) { const r = ruleBlock(rule); rules.push({ key, ...r }); section.append(r.node); }
+    if (key === 'screen') { const r = screenBlock(); resets.push(r.reset); section.append(r.node); }
+    if (rule) { const r = ruleBlock(rule, saved); resets.push(r.reset); section.append(r.node); }
     if (rule && (autoKey || FIELDS[key])) section.append(make('h4', 'more4', 'Ajustes'));
     if (autoKey) {
       const row = make('label', 'row');
       const box = make('input');
       Object.assign(box, { type: 'checkbox', checked: auto[autoKey], name: 'auto-' + autoKey });
+      box.addEventListener('change', () => { setAuto(autoKey, box.checked); box.checked = auto[autoKey]; saved(); });
       row.append(make('span', '', 'Deixar ligado mesmo sem caçar'), box);
       section.append(row);
-      toggles.push({ key: autoKey, box, was: auto[autoKey] });
     }
     for (const [field, label, fallback, min, max] of FIELDS[key] ?? []) {
       const row = make('label', 'row');
@@ -67,47 +94,35 @@ export function openSettings(first = 'sell') {
       input.name = field;
       input.value = cfg[field];
       input.title = 'De ' + min + ' a ' + max + '. Padrão: ' + fallback + '.';
+      const put = (n) => { cfg[field] = n; saveConfig(); saved(); };
+      input.addEventListener('change', () => {
+        const n = Number(input.value);
+        const ok = input.value !== '' && Number.isInteger(n) && n >= min && n <= max;
+        input.setAttribute('aria-invalid', String(!ok));
+        if (ok) return put(n);
+        state.textContent = 'Não salvei: use de ' + min + ' a ' + max + '.';
+        state.className = 'grow bad';
+      });
+      resets.push(() => { input.value = fallback; input.removeAttribute('aria-invalid'); put(fallback); });
       row.append(make('span', '', label), input);
       section.append(row);
-      inputs.push({ name: field, input, min, max, fallback, key });
     }
     if (textField) {
       const row = make('label', 'row');
       const text = make('input', 'text');
       Object.assign(text, { value: cfg[textField[0]], placeholder: 'ex.: Dragon, Rat', name: textField[0] });
+      text.addEventListener('change', () => { cfg[textField[0]] = text.value; saveConfig(); saved(); });
       row.append(make('span', '', textField[1]), text);
       section.append(row);
-      texts.push({ name: textField[0], text });
     }
-    if (key === 'team') section.append(button('btn', 'autosetup', 'Esquecer os times calculados', () => { forgetAll(); log('Esqueci os times guardados. Na próxima vez, procuro tudo de novo.'); }));
+    if (key === 'team') section.append(button('btn', 'autosetup', 'Esquecer os times calculados', () => { forgetAll(); log('Esqueci os times guardados. Na próxima vez, procuro tudo de novo.'); saved(); }));
     const tab = button('', icon, name, () => show(key));
     nav.append(tab);
     area.append(section);
-    pages[key] = { section, tab };
+    pages[key] = { section, tab, reset: () => resets.forEach((r) => r()) };
   }
   const foot = make('div', 'foot');
-  foot.append(
-    make('button', 'btn', 'Padrão desta aba', () => { for (const x of inputs) if (!pages[x.key].section.hidden) { x.input.value = x.fallback; x.input.removeAttribute('aria-invalid'); } for (const r of rules) if (!pages[r.key].section.hidden) r.reset(); }),
-    make('button', 'btn', 'Cancelar', () => closeWindow('settings')),
-    button('btn', 'yes', 'Salvar', () => {
-      let wrong = null;
-      for (const x of inputs) {
-        const n = Number(x.input.value);
-        const ok = x.input.value !== '' && Number.isInteger(n) && n >= x.min && n <= x.max;
-        x.input.setAttribute('aria-invalid', String(!ok));
-        if (!ok && !wrong) wrong = x;
-      }
-      if (wrong) { show(wrong.key); return log('Valor fora do permitido (de ' + wrong.min + ' a ' + wrong.max + '), marcado em vermelho.', 'bad'); }
-      for (const { name, input } of inputs) cfg[name] = Number(input.value);
-      for (const { name, text } of texts) cfg[name] = text.value;
-      for (const r of rules) r.save();
-      saveConfig();
-      closeWindow('settings');
-      log('Configuração salva.');
-      notify('mudou');
-      for (const { key, box, was } of toggles) if (box.checked !== was) setAuto(key, box.checked);
-    })
-  );
+  foot.append(state, make('button', 'link', 'Voltar ao padrão', () => { pages[shown].reset(); saved(); }));
   win.append(area, foot);
   show(first);
   beside(win);

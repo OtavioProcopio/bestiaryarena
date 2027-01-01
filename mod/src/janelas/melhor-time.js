@@ -157,7 +157,7 @@ export function openTeams(initialGoal) {
     for (const [value, label] of TEAM_GOALS) { const o = make('option', '', label); o.value = value; goal.append(o); }
     row.append(goal);
     if (typeof initialGoal === 'string') goal.value = initialGoal;
-    const status = make('p', '', 'Usa suas criaturas e todos os seus itens, até os já equipados.');
+    const status = make('p', '', 'Com todas as suas criaturas e itens.');
     const list = make('div', 'list teams');
     Object.assign(ui, { list, status });
     const end = make('div', 'end');
@@ -166,9 +166,9 @@ export function openTeams(initialGoal) {
     end.append(
       tryIt,
       make('button', 'btn calc', 'Todos os mapas', () => calculate(null, goal.value, list, status)),
-      make('button', 'btn calc', 'Mapa atual', () => searchCurrent(goal.value, list, status))
+      make('button', 'btn go calc', 'Mapa atual', () => searchCurrent(goal.value, list, status))
     );
-    body.append(row, status, list, make('p', 'off', 'Mapa atual luta no motor do próprio jogo. Todos os mapas é só uma estimativa, sem habilidades nem posição.'), end);
+    body.append(row, status, list, make('p', 'off', 'Todos os mapas é só uma estimativa.'), end);
   }, stopOptimizer);
   return ui;
 }

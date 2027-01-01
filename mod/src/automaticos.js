@@ -21,7 +21,8 @@ import { claimAll, readyRewards } from './roteiro/recompensas.js';
 let questCheckAt = 0;
 let roomCheckAt = 0;
 
-export function setAuto(key, on, reason) {
+// quiet: quem liga ou desliga é a própria caçada, e ela já conta isso numa linha só.
+export function setAuto(key, on, reason, quiet = false) {
   if (auto[key] === on) return;
   if (on) {
     try {
@@ -34,7 +35,7 @@ export function setAuto(key, on, reason) {
   }
   auto[key] = on;
   if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + ' ' : '') + 'Mas você não deixou o bot ' + ACTIONS[key] + ', nas Configurações.';
-  log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn');
+  log(AUTO_NAMES[key] + (on ? ' LIGADA.' : ' desligada.') + (reason ? ' ' + reason : ''), on ? 'good' : 'warn', quiet);
   notify('mudou');
 }
 

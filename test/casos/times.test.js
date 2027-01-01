@@ -60,4 +60,12 @@ test('boosted: monta o melhor time e farma', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { game.ctx.player.rooms = { r: {} }; }); await plano(h, [{ do: 'boosted', amount: 5 }]); await h.says('Autoplay iniciado', 20000); const b = await board(h);
   assert.deepEqual([b.mode, b.room, b.starts], ['autoplay', 'boo', 1]);
 }, { teamSeconds: 1, battleMax: 2 });
+test('conta: depois de recarregar a página, o time já calculado volta sem nenhuma luta em memória', {}, async (h) => {
+  await useEngine(h); await h.tab('Caçar'); await h.page.locator('.chip[data-key=rapido]').click();
+  const ask = async () => { await h.click('Ver a chance antes'); await h.page.locator('.tested').first().waitFor({ timeout: 15000 }); await h.page.waitForTimeout(600); return h.page.evaluate(() => game.lutas); };
+  await h.page.evaluate(() => { game.lutas = 0; game.vence = (t) => { game.lutas++; return t.some((m) => m.gameId === 1); }; });
+  assert(await ask() > 0);
+  await h.load(); await h.page.evaluate(() => { game.lutas = 0; }); await h.tab('Caçar');
+  assert.equal(await ask(), 0);
+}, { teamSeconds: 2 });
 };

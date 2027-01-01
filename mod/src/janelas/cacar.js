@@ -155,7 +155,7 @@ function teamBlock(x) {
     if (team.length < size) {
       const add = make('button', 'seat plus', null, () => { picking = picking === 'time' ? '' : 'time'; notify('mudou'); if (picking) setTimeout(() => page.querySelector('.picker')?.scrollIntoView({ block: 'nearest' })); });
       add.setAttribute('aria-expanded', String(picking === 'time'));
-      add.append(make('b', '', picking === 'time' ? '✓' : '+'), make('small', '', picking === 'time' ? 'Pronto' : team.length ? 'Pôr outra' : 'Pôr criatura'));
+      add.append(make('b', '', picking === 'time' ? '✓' : '+'), make('small', '', picking === 'time' ? 'Pronto' : team.length ? 'Pôr outra' : 'Pôr'));
       row.append(add);
     }
     nodes.push(row);

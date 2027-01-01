@@ -1,4 +1,5 @@
 // Caçar num mapa: você escolhe o mapa, a porcentagem, o time e quantas batalhas. Sem plano nenhum no meio.
+import { inSeries } from '../nucleo/conta.js';
 import { ceiling, hasFloors, reached } from './andares.js';
 import { foughtSince, startBattle } from './autoplay.js';
 import { fightUntil } from './farmar.js';
@@ -73,7 +74,7 @@ async function teamWith(room, { kind, ids, only, floor, min }, status, mine) {
   const old = await recall(key, min, mine);
   if (old && ids.every((id) => old.team.criaturas.some((c) => c.id === id))) return learners.size ? fillGaps(room, old.team, new Set([...learners.keys(), ...ids]), mine, null, floor) : old.team;
   let best = null;
-  for (const opts of learners.size ? [{ learners }, {}] : [{}]) {
+  for (const [, opts] of inSeries(learners.size ? [{ learners }, {}] : [{}])) {
     const { teams } = await searchTeams(room.id, 'velocidade', (p) => status('Montando um time com ' + musts.map(speciesName).join(', ') + ': ' + p + '%'), mine, { quick: true, floor, must: musts, only, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), ...opts });
     for (const t of teams) if (!best || t.vitoria > best.vitoria) best = t;
     if (best && percentOf(best) >= min) break;
@@ -105,7 +106,7 @@ async function teamFor(room, { kind, ids, only, at, min }, status, mine) {
   const near = await readyTeam(room.id, mine, { floor });
   // Primeiro levando quem ganha XP; se assim não vence, o mais forte.
   let best = near && (!must || near.criaturas.some((c) => c.id === who)) ? near : null;
-  for (const opts of xp && learners.size ? [{ learners }, {}] : [{}]) {
+  for (const [, opts] of inSeries(xp && learners.size ? [{ learners }, {}] : [{}])) {
     const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { quick: true, floor, must, seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), starts: near ? [setupOf(near)] : [], ...opts });
     for (const t of teams) if (!best || t.vitoria > best.vitoria) best = t;
     if (best && percentOf(best) >= min) break;

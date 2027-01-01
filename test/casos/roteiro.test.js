@@ -39,9 +39,9 @@ test('pedras: pula quem está na creche e espera quem está lutando', { player: 
   await useEngine(h); await empty(h); await h.menu('Dicas'); await h.page.locator('.steps').waitFor(); // guarda o motor antes de trocar a tabela de XP
   await h.page.evaluate(() => { state.utils.expAtLevel = (l) => l * 17000; state.utils.expToCurrentLevel = (x) => Math.min(50, Math.floor(x / 17000)); const p = game.ctx.player;
     p.monsters = [mon('urso', 2, 18, { exp: 1e4, tier: 0 }), ...[1, 2, 3, 4, 5].map((n) => mon('c' + n, 2, 10.4, { exp: 0, tier: 0 }))]; p.daycareSlots = [{ id: '0', monsterId: 'urso' }]; });
-  const stones = h.page.locator('.step', { hasText: 'do saber em Bear' }); await h.click('Atualizar'); assert.equal(await stones.count(), 0);
+  const stones = h.page.locator('.step', { hasText: 'do saber em Bear' }); await h.menu('Dicas'); assert.equal(await stones.count(), 0);
   await h.page.evaluate(() => { game.ctx.player.daycareSlots = []; game.ctx.board.gameStarted = true; game.ctx.board.boardConfig = [{ type: 'player', databaseId: 'urso' }]; });
-  await h.click('Atualizar'); await stones.locator('button').click(); await h.page.locator('.end button', { hasText: /^Usar$/ }).last().click(); await h.says('lutando agora'); assert.equal((await h.calls()).length, 0);
+  await h.menu('Dicas'); await stones.locator('button').click(); await h.page.locator('.end button', { hasText: /^Usar$/ }).last().click(); await h.says('lutando agora'); assert.equal((await h.calls()).length, 0);
 });
 test('vagas: abre primeiro consumindo cópias para subir de tier, e só o resto vende', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0, inventory: {}, questLog: {} } }, async (h) => {
   await useEngine(h); await empty(h); await h.page.evaluate(() => { game.ctx.player.monsters = [mon('rat', 1, 17, { exp: 45, tier: 3 }), mon('a1', 1, 16.2, { exp: 5 }), mon('a2', 1, 16.6, { exp: 5 }), mon('urso', 2, 19, { exp: 25 }), mon('fraco', 2, 6, { exp: 5 }), mon('fraco2', 2, 7, { exp: 5 }), ...Array.from({ length: 33 }, (_, i) => mon('t' + i, 2, 17, { exp: 5, locked: true }))]; });

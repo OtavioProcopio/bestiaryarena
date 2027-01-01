@@ -1,4 +1,5 @@
 // Melhorar e buscar itens.
+import { counting } from '../nucleo/conta.js';
 import { Halt } from '../nucleo/erros.js';
 import { fightUntil } from '../batalha/farmar.js';
 import { engine } from '../batalha/motor.js';
@@ -29,34 +30,37 @@ export async function rankItems(status, mine) {
   if (!jobs.length) throw new Halt('Ainda não conheço nenhum time seu. Use Melhor time em um ou mais mapas antes.');
   const found = new Map();
   let sliceEnd = 0;
-  for (const [i, { roomId, team }] of jobs.entries()) {
-    status('Testando os itens em ' + roomName(roomId) + ' (' + (i + 1) + ' de ' + jobs.length + ')...');
-    if (!estado.busy) estado.doing = 'itens: testando em ' + roomName(roomId);
-    const place = sim.arena(roomId);
-    const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
-    const test = async (list) => {
-      let wins = 0;
-      let points = 0;
-      for (const seed of seeds) {
-        if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
-        const f = sim.fight(place, list, seed);
-        wins += f.won ? 1 : 0;
-        points += f.won ? 1 + 0.3 * (1 - f.ticks / place.maxTicks) : 0.3 * (1 - f.foesLeft);
+  await counting('Testando os itens', async (report) => {
+    for (const [i, { roomId, team }] of jobs.entries()) {
+      status('Testando os itens em ' + roomName(roomId) + ' (' + (i + 1) + ' de ' + jobs.length + ')...');
+      report(i / jobs.length, 'Testando os itens em ' + roomName(roomId));
+      if (!estado.busy) estado.doing = 'itens: testando em ' + roomName(roomId);
+      const place = sim.arena(roomId);
+      const seeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
+      const test = async (list) => {
+        let wins = 0;
+        let points = 0;
+        for (const seed of seeds) {
+          if (performance.now() > sliceEnd) { await pause(); checkEpoch(mine); sliceEnd = performance.now() + 12; }
+          const f = sim.fight(place, list, seed);
+          wins += f.won ? 1 : 0;
+          points += f.won ? 1 + 0.3 * (1 - f.ticks / place.maxTicks) : 0.3 * (1 - f.foesLeft);
+        }
+        return { wins: wins / seeds.length, points: points / seeds.length };
+      };
+      const base = await test(team);
+      for (const x of team) {
+        if (!x.e || x.e.tier >= 5) continue;
+        const better = await test(team.map((y) => (y === x ? { ...y, e: { ...y.e, tier: y.e.tier + 1 } } : y)));
+        const item = found.get(x.e.id) || { e: x.e, gain: 0, rooms: 0, best: null };
+        const gain = better.points - base.points;
+        item.gain += gain;
+        item.rooms++;
+        if (!item.best || gain > item.best.gain) item.best = { gain, roomId, from: base.wins, to: better.wins };
+        found.set(x.e.id, item);
       }
-      return { wins: wins / seeds.length, points: points / seeds.length };
-    };
-    const base = await test(team);
-    for (const x of team) {
-      if (!x.e || x.e.tier >= 5) continue;
-      const better = await test(team.map((y) => (y === x ? { ...y, e: { ...y.e, tier: y.e.tier + 1 } } : y)));
-      const item = found.get(x.e.id) || { e: x.e, gain: 0, rooms: 0, best: null };
-      const gain = better.points - base.points;
-      item.gain += gain;
-      item.rooms++;
-      if (!item.best || gain > item.best.gain) item.best = { gain, roomId, from: base.wins, to: better.wins };
-      found.set(x.e.id, item);
     }
-  }
+  });
   return [...found.values()].sort((a, b) => b.gain - a.gain);
 }
 

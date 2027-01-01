@@ -131,7 +131,7 @@ test('stats: Parar interrompe a rolagem até a meta e a venda automática não t
 test('stats: se a repetida cair numa cor de tier mais alto, guarda e segue com a próxima', { dice: 14, player: { inventory: DICE } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.menu('Rodar stats'); await h.page.locator('.tabs button', { hasText: 'Cópias' }).click(); await h.page.locator('.body .near').first().click(); await h.click('Rodar'); await h.says('Dados: 2 usado(s), 0 cópia(s)', 15000);
-  assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.page.locator('.log').innerText()).includes('mudou'));
+  assert.deepEqual((await h.calls()).map((c) => c[1].monsterId), ['f2', 'f1']); assert(!(await h.log()).includes('mudou'));
 });
 test('venda automática: espécie no tier 4 vende as repetidas; nas outras, guarda a cópia útil', { player: { monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('velha', 1, 10, { exp: 5, tier: 0 }), mon('urso', 2, 15, { exp: 10, tier: 0 })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
@@ -170,6 +170,6 @@ test('vagas: a amarela sem uso só é espremida depois que as piores saíram', {
 }, { freeSlots: 5, protectGenes: 90, squeezeAuto: 1 });
 test('forja: não usa item equipado e não junta sem poeira', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.equips = [{ id: 'a', gameId: 3, tier: 2, stat: 'ad' }, { id: 'b', gameId: 3, tier: 2, stat: 'ad' }]; p.dust = 0; });
-  await h.menu('Melhorar itens'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).isDisabled()); assert.equal((await h.calls()).length, 0);
+  await h.menu('Melhorar itens'); assert(await h.page.locator('button.btn', { hasText: /^Melhorar$/ }).evaluateAll((b) => b.every((x) => x.disabled || !x.offsetParent))); assert.equal((await h.calls()).length, 0);
 });
 };

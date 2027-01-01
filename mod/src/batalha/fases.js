@@ -51,7 +51,7 @@ export async function clearRooms(mine, enough = null) {
       if (!room) return;
       if (battles >= limit) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
       gotoRoom(room.id);
-      log('Fase ' + roomName(room.id) + ': conferindo o time...');
+      log('Fase ' + roomName(room.id) + ': conferindo o time...', '', true);
       const team = await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null)
         ?? (await searchTeams(room.id, 'seguranca', (percent) => { estado.doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine, { quick: true })).teams[0];
       if (percentOf(team) < cfg.clearChance) {

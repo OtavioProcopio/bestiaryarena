@@ -8,12 +8,14 @@ import { closeMenu, closeWindow, host, place, windows } from './janelas/base.js'
 import { startHunt } from './batalha/cacada.js';
 import { stopOptimizer } from './janelas/melhor-time.js';
 import { applySize } from './janelas/tamanho.js';
-import { buildMain, refresh, renderLog } from './janelas/principal.js';
+import { buildMain, drawCalc, refresh } from './janelas/principal.js';
+import { wearGame } from './janelas/pele.js';
+import { drawLog } from './janelas/registro.js';
 import { listen } from './nucleo/avisos.js';
 import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
 import { auto, estado, run, testResults } from './nucleo/estado.js';
 import { findPause, humanCheckVisible, readState, sessionActive } from './nucleo/jogo.js';
-import { log } from './nucleo/registro.js';
+import { log, logLines } from './nucleo/registro.js';
 import { plan, protect } from './plano/plano.js';
 import { startPlan } from './plano/rodar.js';
 
@@ -49,7 +51,8 @@ function cleanup() {
   if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
 }
 
-listen('log', renderLog);
+listen('log', drawLog);
+listen('conta', drawCalc);
 listen('mudou', refresh);
 listen('plano', refresh);
 listen('sair', cleanup);
@@ -59,13 +62,14 @@ listen('parou', () => { stopOptimizer(); closeWindow('confirm'); });
 // Para trocar de versão sem perder o que estava rodando: a nova recebe o que a antiga devolveu em atual().
 const now = () => { const goal = estado.busy ? estado.task?.goal ?? null : null; return { goal, autos: estado.busy && estado.task?.goal ? estado.task.keep : Object.keys(auto).filter((key) => auto[key]) }; };
 const resume = ({ goal, autos }) => { for (const key of autos) setAuto(key, true); if (goal?.hunt) startHunt(goal.hunt); else if (goal) startPlan(); };
-const handle = { cleanup, testes: testResults, atual: now, retomar: resume };
+const handle = { cleanup, registro: logLines, testes: testResults, atual: now, retomar: resume };
 window.__bestiaryBotNG = handle;
 document.body.append(host);
 document.addEventListener('pointerdown', onOutside, true);
 addEventListener('resize', onResize);
+wearGame();
 buildMain();
-log('BestiaryBot NG ' + VERSION + ' carregado. Tudo começa desligado.');
+log('BestiaryBot NG ' + VERSION + ' pronto. Tudo começa desligado.');
 timer = setInterval(tick, TICK_MS);
 refresh();
 // O mod loader chama cleanup() ao desativar; colado no console, "context" não existe.

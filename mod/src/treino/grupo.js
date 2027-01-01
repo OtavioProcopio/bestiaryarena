@@ -1,10 +1,12 @@
 // Treino do máximo de criaturas ao mesmo tempo.
+import { inSeries } from '../nucleo/conta.js';
 import { Halt } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember, setupsOf, world } from '../batalha/memoria.js';
 import { reached } from '../batalha/andares.js';
 import { floorFor, lower } from '../batalha/melhor-andar.js';
+import { forgetNotes } from '../batalha/notas.js';
 import { FINAL_SEEDS, percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
 import { roomStats, seenIn, tally } from '../historico/batalhas.js';
 import { ensureRoom } from '../inventario/espaco.js';
@@ -121,7 +123,7 @@ async function searchGroup(list, status, mine, before, only, last) {
     return { room, xp, seen: !!seen?.wins, top: xp * Math.min(room.maxTeamSize || 4, list.length) / room.staminaCost };
   }).filter((x) => x.top > 0).sort((a, b) => b.top - a.top).slice(0, 8);
   let best = null;
-  for (const [i, x] of rooms.entries()) {
+  for (const [i, x] of inSeries(rooms)) {
     // Nem vencendo sempre com o time todo aprendendo este mapa passaria do melhor: os próximos também não.
     if (best && x.top * 2 <= best.gain) break;
     estado.doing = 'treino em grupo: testando ' + roomName(x.room.id);
@@ -223,6 +225,7 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
         const fought = tally.fights - before.fights || run.runs;
         battles += Math.max(1, fought);
         failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
+        if (failed >= 3) forgetNotes(); // a conta dizia que vencia, e na vida real não: nota guardada não vale mais
         for (const m of player().monsters) if (exp.has(m.id)) total += Math.max(0, m.exp - exp.get(m.id));
         if (at.floor && estado.floorPick === null && failed >= 3) { lower(spot.room.id, at.floor); log('Perdi ' + failed + ' seguidas em ' + where + '. Desço um andar.', 'warn'); failed = 0; }
         if (failed >= 5) throw new Halt('Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.');

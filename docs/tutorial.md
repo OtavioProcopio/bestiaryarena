@@ -34,7 +34,7 @@ A que deixou de ser principal fica guardada: o bot não vende nem gasta. Se quis
 
 ![Configurações](tutorial/configuracoes.jpg)
 
-A engrenagem ⚙ no topo abre esta tela. Cada função tem uma chave para ligar ou desligar, caixinhas do que ela **nunca** pode tocar e os ajustes dela. Vale depois de **Salvar**, **mesmo com o bestiário cheio**: nesse caso ele avisa e não vende.
+A engrenagem ⚙ no topo abre esta tela. Cada função tem uma chave para ligar ou desligar, caixinhas do que ela **nunca** pode tocar e os ajustes dela. O que você muda **salva sozinho**, e vale **mesmo com o bestiário cheio**: nesse caso ele avisa e não vende. **Voltar ao padrão** desfaz só a parte aberta.
 
 De fábrica, ele nunca vende roxa, amarela, criatura que nenhum mapa aberto dá, cópia que serve para as suas melhores nem a que passou do nível 10. O que sobra sai sempre da pior cor para a melhor. Você também pode proibir uma espécie pelo nome ou um mapa.
 
@@ -67,7 +67,9 @@ Passo pronto sai da lista. Passo que não dá agora é pulado, com o motivo em a
 
 ![Rodando](tutorial/rodando.jpg)
 
-Em cima aparecem o que ele está fazendo e o que já rendeu. A linha de baixo mostra o último registro; clique nela para ver tudo.
+Em cima aparecem o que ele está fazendo e o que já rendeu. Num canto da tela fica a **última ação**, em uma linha. Quando ele faz uma conta demorada, a linha diz qual é e a **porcentagem** dela. Clique na linha para abrir o registro inteiro, do mais novo para o mais antigo.
+
+O time que já venceu num mapa volta direto, mesmo depois de recarregar a página. O bot só procura outro quando ele deixa de vencer ou a sua conta fica bem mais forte.
 
 **STOP** para e mantém os automáticos que você já tinha ligado. Outro **STOP** desliga tudo.
 
@@ -81,7 +83,7 @@ Caçando ou com a fila, o bot liga sozinho o que precisa e, no fim, devolve ao q
 
 ![Menu](tutorial/menu.jpg)
 
-Letra pequena ou grande demais? **Letra maior** e **Letra menor**.
+Letra ou painel pequenos demais? **Tamanho da tela** tem três tamanhos de painel e a letra maior ou menor.
 
 **Dicas** mostra o que vale fazer e a fila não faz sozinha, como compras e runas:
 
@@ -97,8 +99,18 @@ Letra pequena ou grande demais? **Letra maior** e **Letra menor**.
 
 ## No celular
 
-| Caçar | Criaturas | Configurações | Rodando |
-| --- | --- | --- | --- |
-| ![Caçar no celular](tutorial/celular-cacar.jpg) | ![Criaturas no celular](tutorial/celular-criaturas.jpg) | ![Configurações no celular](tutorial/celular-configuracoes.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) |
+O bot começa **encolhido** numa abinha na lateral, e o jogo fica livre. Um toque abre; o **–** encolhe de novo. Arraste a abinha para onde não atrapalhe, dos dois lados. Com ele trabalhando, ela mostra as vitórias e ganha o **STOP**; calculando, mostra a porcentagem.
 
-O painel aberto ocupa a metade de baixo, e o jogo continua à vista em cima. Quando começa a caçar ele recolhe sozinho, com o STOP à mão: o **+** abre e o **–** recolhe. O registro fica em **⋯ > Registro**. O jogo precisa ficar aberto na tela.
+| Encolhido | Aberto | Registro |
+| --- | --- | --- |
+| ![Encolhido](tutorial/celular-encolhido.jpg) | ![Rodando no celular](tutorial/celular-rodando.jpg) | ![Registro no celular](tutorial/celular-registro.jpg) |
+
+| Caçar | Criaturas | Configurações |
+| --- | --- | --- |
+| ![Caçar no celular](tutorial/celular-cacar.jpg) | ![Criaturas no celular](tutorial/celular-criaturas.jpg) | ![Configurações no celular](tutorial/celular-configuracoes.jpg) |
+
+Deitado também funciona:
+
+![Celular deitado](tutorial/celular-deitado.jpg)
+
+O jogo precisa ficar aberto na tela. A caixinha **Confirme** dos prints é a verificação do próprio jogo: quem responde é você, nunca o bot.
