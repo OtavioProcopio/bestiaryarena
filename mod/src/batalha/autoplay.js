@@ -23,10 +23,10 @@ function battleBlocker(s) {
   return null;
 }
 
-function endBattle(text, level) {
+function endBattle(text, level, quiet) {
   if (run.control) window.AutoplayManager?.releaseControl?.(OWNER);
   Object.assign(run, { phase: 'idle', mode: null, control: false, until: null });
-  log(text, level);
+  log(text, level, quiet);
 }
 
 // until: no autoplay, para quando esta função devolver true.
@@ -51,7 +51,7 @@ export async function startBattle(until = null, max = Infinity) {
     const now = readState();
     if (now && (now.fighting || sessionActive(now))) {
       run.phase = 'watching';
-      return log(s.mode === 'autoplay' ? 'Autoplay iniciado.' : 'Batalha iniciada (' + s.mode + ').', 'good');
+      return log(s.mode === 'autoplay' ? 'Autoplay iniciado.' : 'Batalha iniciada (' + s.mode + ').', 'good', !!cfg.skip);
     }
   }
   endBattle('Cliquei em Start, mas o jogo não iniciou. Não vou repetir.', 'bad');
@@ -98,7 +98,7 @@ export function watchBattle(s) {
     if (!s.fighting || s.rewards || (run.fresh && s.result !== 'initial')) {
       run.last = s.result;
       estado.battles++;
-      endBattle('Batalha encerrada: ' + ({ victory: 'vitória', defeat: 'derrota' }[s.result] || 'sem resultado') + '.', 'good');
+      endBattle('Batalha encerrada: ' + ({ victory: 'vitória', defeat: 'derrota' }[s.result] || 'sem resultado') + '.', 'good', !!cfg.skip);
     }
     return;
   }

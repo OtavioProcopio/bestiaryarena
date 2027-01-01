@@ -91,6 +91,13 @@ async function tour({ page, main }, prefix, shoot) {
     await wait(6000);
   }
   await shoot(prefix + 'cacar');
+  if (!prefix) {
+    await main.locator('.chip', { hasText: 'Pular' }).click();
+    await main.locator('input[name=skipPotions]').scrollIntoViewIfNeeded();
+    await wait(400);
+    await shoot('pular');
+    await main.locator('.chip', { hasText: 'Assistir' }).click();
+  }
   await tab('Criaturas');
   await main.locator('.hline', { hasText: 'Wolf' }).first().click();
   await wait(300);

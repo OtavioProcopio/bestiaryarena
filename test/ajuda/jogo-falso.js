@@ -1,7 +1,7 @@
 // Página e servidor FALSOS, que imitam o que a documentação descreve. Roda dentro do navegador.
 function fakeGame(opts) {
   document.body.innerHTML = '<div title="Stamina"><span><span id="st"></span></span>/360</div>' +
-    '<button id="go">Start</button><button id="pause" style="display:none"><svg class="lucide-pause"></svg></button>';
+    '<button id="go">Start</button><button id="pause" style="display:none"><svg class="lucide-pause"></svg></button><button id="pular" style="display:none">Pular<span>(<img alt="stamina">' + (opts.preco ?? 2) + ')</span></button>';
   const mon = (id, gameId, g, extra) => ({ id, gameId, hp: g, ad: g, ap: g, armor: g, magicResist: g, exp: 100, tier: 1, ...extra });
   window.mon = mon;
   const ctx = {
@@ -82,15 +82,18 @@ function fakeGame(opts) {
   };
   const battle = () => {
     g.battles++; ctx.board.gameStarted = true; ctx.gameTimer = { state: 'initial', currentTick: 0 }; setTimeout(() => { ctx.gameTimer.currentTick = 20; }, 300); if (ctx.board.mode !== 'sandbox') g.stamina -= 3; draw();
-    setTimeout(() => {
-      ctx.board.gameStarted = false; ctx.gameTimer.state = opts.lose ? 'defeat' : 'victory';
+    const end = () => {
+      pular.style.display = 'none'; ctx.board.gameStarted = false; ctx.gameTimer.state = opts.lose ? 'defeat' : 'victory';
       if (!opts.lose && ctx.player.rooms) ctx.player = { ...ctx.player, rooms: { ...ctx.player.rooms, [ctx.board.selectedMap.selectedRoom.id]: { ...(ctx.board.floor && { floor: Math.max(ctx.board.floor, ctx.player.rooms[ctx.board.selectedMap.selectedRoom.id]?.floor ?? 0) }), count: 1 } } };
       // Como no jogo: no modo manual, a batalha só sai da tela quando as recompensas são fechadas.
-      if (ctx.board.mode === 'manual') { ctx.gameTimer = { state: 'initial', currentTick: 105 }; ctx.board = { ...ctx.board, gameStarted: true, openRewards: true, serverResults: { rewardScreen: { victory: !opts.lose } } }; }
+      if (ctx.board.mode === 'manual') { ctx.gameTimer = { state: 'initial', currentTick: 105 }; ctx.board = { ...ctx.board, gameStarted: true, openRewards: true, serverResults: { ...(opts.longa && { seed: g.battles }), rewardScreen: { victory: !opts.lose, ...(opts.longa && { roomId: ctx.board.selectedMap.selectedRoom.id, floor: 0, gameTicks: 90, expReward: 1, loot: {} }) } } }; }
       const a = ctx.board.autoplay; if (a.state !== 'initial') a.session.completedRuns++;
       if (a.state === 'running') setTimeout(() => a.state === 'running' && battle(), 1200); // intervalo entre batalhas, como no jogo
       draw();
-    }, 1500);
+    };
+    // Modo manual: o Pular aparece com a batalha rodando, custa 2 e mostra o resultado na hora.
+    const timer = setTimeout(end, opts.longa && ctx.board.mode === 'manual' ? 20000 : 1500);
+    if (ctx.board.mode === 'manual') setTimeout(() => { pular.style.display = ''; pular.onclick = () => { g.pulos = (g.pulos || 0) + 1; g.stamina -= 2; clearTimeout(timer); end(); }; }, 100);
   };
   go.onclick = () => { g.starts++; if (ctx.board.mode === 'autoplay') ctx.board.autoplay.state = 'running'; battle(); };
   pause.onclick = () => { g.pauses++; if (!opts.stuck) ctx.board.autoplay.state = 'stopped'; draw(); };

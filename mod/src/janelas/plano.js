@@ -20,6 +20,7 @@ import { stuckWhy } from '../plano/rodar.js';
 import { suggestOne } from '../plano/sugerir.js';
 import { TYPES, knownLevel, viewOf } from '../plano/tipos.js';
 import { BOOSTED, roomFor, tryPicked } from '../treino/escolhido.js';
+import { skipBlock, skipSign } from './cacar.js';
 import { closedText, pathCost, pathOf } from '../treino/copias.js';
 import { masteryList, planOf } from '../treino/maestria.js';
 import { tryLocal } from '../treino/da-sala.js';
@@ -357,7 +358,7 @@ export function planPage() {
 export function drawPlan() {
   if (!page?.isConnected || dragging) return;
   if (!player()) { page.replaceChildren(make('p', 'empty', 'Aguardando o jogo carregar...')); drawn = ''; return; }
-  const sign = JSON.stringify([plan.steps.map((s) => ({ ...s, got: 0 })), open, picking, adding, estado.busy]);
+  const sign = JSON.stringify([plan.steps.map((s) => ({ ...s, got: 0 })), open, picking, adding, estado.busy, skipSign()]);
   if (sign !== drawn) {
     drawn = sign;
     const at = page.scrollTop;
@@ -366,7 +367,7 @@ export function drawPlan() {
     const list = make('div', 'steps2');
     list.append(...plan.steps.map(cardOf));
     const add = button('add', null, adding ? 'Cancelar' : '+ Pôr na fila', () => { adding = !adding; more = false; notify('plano'); });
-    page.replaceChildren(top, list, ...(plan.steps.length ? [] : [make('p', 'empty', 'A fila está vazia, e o bot não põe nada sozinho. Serve para deixar várias coisas em ordem. Para só caçar num mapa, use a aba Caçar.')]), add, ...(adding ? [kinds()] : []));
+    page.replaceChildren(top, list, ...(plan.steps.length ? [] : [make('p', 'empty', 'A fila está vazia, e o bot não põe nada sozinho. Serve para deixar várias coisas em ordem. Para só caçar num mapa, use a aba Caçar.')]), add, ...(adding ? [kinds()] : []), ...(plan.steps.length && !adding ? [skipBlock()] : []));
     page.scrollTop = at;
     if (adding) reveal('.kinds');
     else if (open !== shown) reveal('.pc.open');

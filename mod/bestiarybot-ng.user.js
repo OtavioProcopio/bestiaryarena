@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.34.0
+// @version      0.35.0
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.34.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.35.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -85,7 +85,7 @@ function ligar() {
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.34.0";
+      VERSION = "0.35.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -392,7 +392,7 @@ function ligar() {
     if (onFloor2() !== floor) globalThis.state.board.send({ type: "setFloor", floor });
     if (onFloor2() !== floor) throw new Halt("O jogo não abriu o andar " + floor + " de " + roomName(roomId) + ".");
   }
-  var contextOf, player, visible, sessionActive, stock, humanCheckVisible, findButton, findStart, findPause, isGazer, genesOf, rarityOf, updatePlayer, FLAGS_B, hasFlagB, withFlagB, withFlag, daycareKnown, updateBoard, roomNow, openRooms, roomName, inDaycareNow, itemName;
+  var contextOf, player, visible, sessionActive, stock, humanCheckVisible, findButton, findStart, findSkip, findPause, isGazer, genesOf, rarityOf, updatePlayer, FLAGS_B, hasFlagB, withFlagB, withFlag, daycareKnown, updateBoard, roomNow, openRooms, roomName, inDaycareNow, itemName;
   var init_jogo = __esm({
     "mod/src/nucleo/jogo.js"() {
       init_erros();
@@ -412,6 +412,7 @@ function ligar() {
       humanCheckVisible = () => [...document.querySelectorAll('iframe[src*="challenges.cloudflare.com"], .cf-turnstile')].some(visible);
       findButton = (test2) => [...document.querySelectorAll("button")].find((b) => !b.disabled && visible(b) && test2(b)) || null;
       findStart = () => findButton((b) => ["Start", "Iniciar"].includes(b.textContent.trim()));
+      findSkip = () => findButton((b) => /^(Skip|Pular)\s*(\(\s*\d+\s*\))?$/.test(b.textContent.trim()));
       findPause = () => findButton((b) => b.querySelector("svg.lucide-pause"));
       isGazer = (m) => /gazer/i.test(speciesName(m));
       genesOf = (m) => GENES.every((g) => Number.isFinite(m[g])) ? GENES.reduce((sum, g) => sum + m[g], 0) : null;
@@ -567,7 +568,7 @@ function ligar() {
     const many = series.find((s) => s.n > 1);
     return { what: now.what, percent: Math.min(99, Math.floor(100 * (series.length ? most : total))), step: many ? many.i + 1 + " de " + many.n : "" };
   }
-  var SHOW_MS, GONE_MS, series, now, at, told, most;
+  var SHOW_MS, GONE_MS, series, now, at, told, most, calculating;
   var init_conta = __esm({
     "mod/src/nucleo/conta.js"() {
       init_avisos();
@@ -578,6 +579,7 @@ function ligar() {
       at = 0;
       told = 0;
       most = 0;
+      calculating = () => !!now?.open;
     }
   });
 
@@ -748,7 +750,9 @@ function ligar() {
         ],
         battle: [
           ["battleMax", "Máximo de batalhas (autoplay)", 20, 1, 1e3],
-          ["battleReserve", "Reserva de stamina", 0, 0, 9999]
+          ["battleReserve", "Reserva de stamina", 0, 0, 9999],
+          ["skip", "Pular as batalhas (2 de stamina cada)", 0, 0, 1],
+          ["skipPotions", "Pulando: máximo de poções cada vez que você começa", 10, 0, 999]
         ],
         clear: [
           ["climbTo", "Subir a porcentagem até o andar", 15, 1, 15],
@@ -776,7 +780,7 @@ function ligar() {
           ["teamSeconds", "Segundos procurando o melhor time", PHONE ? 90 : 40, 1, 600]
         ]
       };
-      CHOICES = { scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
+      CHOICES = { skip: YES_NO, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
       defaults = { sellNever: "", bans: "", mains: "", spares: "", noRooms: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), panel: 1, nubLeft: 0, nubY: 620, tab: "cacar", huntRoom: "", huntAt: -1, huntTeam: "xp", huntWho: "", huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, herdShow: "evoluindo" };
       for (const list2 of Object.values(FIELDS)) for (const [key, , value] of list2) defaults[key] = value;
       cfg = loadConfig();
@@ -791,11 +795,11 @@ function ligar() {
   });
 
   // mod/src/nucleo/registro.js
-  function log(text, level2, quiet = false) {
+  function log(text, level2, quiet2 = false) {
     const time = (/* @__PURE__ */ new Date()).toTimeString().slice(0, 8);
     const last5 = logLines.at(-1);
     if (last5 && last5.what === text) Object.assign(last5, { text: time + " " + text, times: last5.times + 1 });
-    else logLines.push({ what: text, text: time + " " + text, level: level2 || "", times: 1, quiet });
+    else logLines.push({ what: text, text: time + " " + text, level: level2 || "", times: 1, quiet: quiet2 });
     if (logLines.length > 500) logLines.shift();
     notify("log");
   }
@@ -829,15 +833,18 @@ function ligar() {
     }
   }
   async function exclusive(mine, fn) {
-    while (estado.quick) {
-      await sleep(200);
-      checkEpoch(mine);
-    }
+    await quiet(mine);
     estado.quick = true;
     try {
       return await fn();
     } finally {
       estado.quick = false;
+    }
+  }
+  async function quiet(mine) {
+    while (estado.quick) {
+      await sleep(200);
+      checkEpoch(mine);
     }
   }
   async function runTask(name, fn, extra2 = {}) {
@@ -877,9 +884,10 @@ function ligar() {
     }
     return false;
   }
-  var battleCap, sleep, checkEpoch, herdFree, pause;
+  var battleCap, sleep, checkEpoch, herdFree, sparesFree, pause;
   var init_tarefas = __esm({
     "mod/src/nucleo/tarefas.js"() {
+      init_conta();
       init_erros();
       init_avisos();
       init_estado();
@@ -891,6 +899,7 @@ function ligar() {
         if ((mine?.epoch ?? mine) !== estado.epoch) throw new Halt("Parado.");
       };
       herdFree = () => !estado.busy || run.phase !== "idle";
+      sparesFree = () => herdFree() || calculating();
       pause = () => new Promise((resolve) => {
         const channel = new MessageChannel();
         channel.port1.onmessage = () => {
@@ -1987,10 +1996,10 @@ function ligar() {
     if (!findStart()) return "Botão Start/Iniciar não encontrado ou desativado.";
     return null;
   }
-  function endBattle(text, level2) {
+  function endBattle(text, level2, quiet2) {
     if (run.control) window.AutoplayManager?.releaseControl?.(OWNER);
     Object.assign(run, { phase: "idle", mode: null, control: false, until: null });
-    log(text, level2);
+    log(text, level2, quiet2);
   }
   async function startBattle(until = null, max = Infinity) {
     if (run.phase !== "idle") return;
@@ -2012,7 +2021,7 @@ function ligar() {
       const now2 = readState();
       if (now2 && (now2.fighting || sessionActive(now2))) {
         run.phase = "watching";
-        return log(s.mode === "autoplay" ? "Autoplay iniciado." : "Batalha iniciada (" + s.mode + ").", "good");
+        return log(s.mode === "autoplay" ? "Autoplay iniciado." : "Batalha iniciada (" + s.mode + ").", "good", !!cfg.skip);
       }
     }
     endBattle("Cliquei em Start, mas o jogo não iniciou. Não vou repetir.", "bad");
@@ -2059,7 +2068,7 @@ function ligar() {
       if (!s.fighting || s.rewards || run.fresh && s.result !== "initial") {
         run.last = s.result;
         estado.battles++;
-        endBattle("Batalha encerrada: " + ({ victory: "vitória", defeat: "derrota" }[s.result] || "sem resultado") + ".", "good");
+        endBattle("Batalha encerrada: " + ({ victory: "vitória", defeat: "derrota" }[s.result] || "sem resultado") + ".", "good", !!cfg.skip);
       }
       return;
     }
@@ -2108,14 +2117,14 @@ function ligar() {
     }
     return best;
   }
-  async function rollOnce(m, roll, mine, quiet) {
+  async function rollOnce(m, roll, mine, quiet2) {
     const reply = await api("inventory.diceManipulator", { rarity: roll.tier, manipStats: roll.stats, monsterId: m.id }, mine);
     const next = reply.manipulatingMonster;
     if (!next || next.id !== m.id || genesOf(next) === null) throw new Halt("Resposta inesperada do dado. Recarregue o jogo.");
     updatePlayer((prev) => ({ ...applyInventory(prev, reply.inventoryDiff, reply.questLogDiff), monsters: prev.monsters.map((x) => x.id === m.id ? { ...x, ...next } : x) }));
     count.dice++;
     const after = { ...m, ...next };
-    if (!quiet) act("dado", "Dado " + DICE_NAMES[roll.tier] + " em " + speciesName(m) + ": genes de " + genesOf(m) + "% para " + genesOf(after) + "% (" + roll.stats.map((g) => GENE_NAMES[g] + " " + m[g] + "→" + after[g]).join(", ") + ").", { m: after, level: "" });
+    if (!quiet2) act("dado", "Dado " + DICE_NAMES[roll.tier] + " em " + speciesName(m) + ": genes de " + genesOf(m) + "% para " + genesOf(after) + "% (" + roll.stats.map((g) => GENE_NAMES[g] + " " + m[g] + "→" + after[g]).join(", ") + ").", { m: after, level: "" });
     return after;
   }
   async function rollSingle(id, tier, stats, mine) {
@@ -2124,7 +2133,7 @@ function ligar() {
     if (!stock("diceManipulator" + tier)) throw new Halt("Acabaram os dados deste tipo.");
     return { before, after: await rollOnce(before, { tier, stats }, mine), tier, stats };
   }
-  async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen: chosen2, quiet } = {}) {
+  async function rollUntil(id, lo, hi, tiers, max, mine, { allowed = () => true, onRoll, chosen: chosen2, quiet: quiet2 } = {}) {
     let used = 0;
     for (; ; ) {
       const m = player().monsters.find((x) => x.id === id);
@@ -2135,7 +2144,7 @@ function ligar() {
       if (used >= max) return { used, done: false, genes, why: "Limite de " + max + " dados atingido." };
       const roll = bestRoll(m, lo, hi, tiers, chosen2);
       if (!roll) return { used, done: false, genes, why: "Acabaram os dados que servem." };
-      const after = await rollOnce(m, roll, mine, quiet);
+      const after = await rollOnce(m, roll, mine, quiet2);
       used++;
       onRoll?.({ before: m, after, tier: roll.tier, stats: roll.stats });
     }
@@ -2841,7 +2850,7 @@ function ligar() {
     }
     act("poção", "Poção " + POTION_NAMES[tier] + " usada" + (data2.pointsRestored ? ": +" + data2.pointsRestored + " de stamina" : "") + ". Restam " + stock("stamina" + tier) + (tier === SUPREME ? ", e posso usar mais " + cfg.supremeLeft : "") + ".");
   }
-  var SUPREME;
+  var SUPREME, potionsLeft;
   var init_pocoes = __esm({
     "mod/src/inventario/pocoes.js"() {
       init_erros();
@@ -2853,6 +2862,7 @@ function ligar() {
       init_batalhas();
       init_servidor();
       SUPREME = 5;
+      potionsLeft = () => [1, 2, 3, 4].reduce((sum, tier) => sum + (banned("potion", "tipo" + tier) ? 0 : Math.max(0, stock("stamina" + tier) - cfg.potionKeep)), Math.min(cfg.supremeLeft, stock("stamina" + SUPREME)));
     }
   });
 
@@ -2992,13 +3002,13 @@ function ligar() {
   }
   async function ensureStamina(cost, mine, wait = false) {
     await ensureRoom(mine);
-    for (let told3 = false; ; ) {
+    for (let told4 = false; ; ) {
       const now2 = readStamina();
       if (now2 === null) throw new Halt("Não consegui ler a stamina.");
       if (now2 >= cost + cfg.battleReserve) return;
       if (wait && !(drinks() && count.potion - autoStart.potion < cfg.potionLimit && nextPotion())) {
-        if (!told3) log("Stamina " + now2 + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
-        told3 = true;
+        if (!told4) log("Stamina " + now2 + " de " + (cost + cfg.battleReserve) + ". Espero voltar e continuo sozinho.", "warn");
+        told4 = true;
         estado.doing = "esperando stamina (" + now2 + " de " + (cost + cfg.battleReserve) + ")";
         await sleep(1e3);
         checkEpoch(mine);
@@ -3039,7 +3049,77 @@ function ligar() {
       init_regras();
       init_registro();
       init_tarefas();
-      drinks = () => auto.potion && can("potion");
+      drinks = () => auto.potion && can("potion") && !(cfg.skip && estado.task?.noSkip);
+    }
+  });
+
+  // mod/src/batalha/pular.js
+  async function fuel(cost, mine) {
+    for (; ; ) {
+      checkEpoch(mine);
+      const now2 = readStamina();
+      if (now2 === null) throw new Halt("Não consegui ler a stamina.");
+      if (now2 >= cost + SKIP_COST + cfg.battleReserve) return true;
+      if (!can("potion") || drunk() >= cfg.skipPotions || !nextPotion()) break;
+      await drinkPotion(mine);
+      await sleep(500);
+    }
+    estado.task.noSkip = true;
+    log("Parei de pular: " + (drunk() >= cfg.skipPotions ? "já usei " + drunk() + " poção(ões), o limite que você deu" : "não há mais poção dentro das suas regras") + ". Sigo no ritmo normal, sem beber mais.", "warn");
+    return false;
+  }
+  async function press(mine) {
+    let button2 = null;
+    await waitFor(() => run.phase !== "watching" || (button2 = findSkip()), LOOK_MS, mine);
+    if (!button2 || run.phase !== "watching" || humanCheckVisible()) return;
+    const price = Number(/\d+/.exec(button2.textContent)?.[0] ?? 0);
+    if (price > SKIP_COST) {
+      estado.task.noSkip = true;
+      return log("Pular agora custa " + price + " de stamina, e não " + SKIP_COST + ". Não pulei.", "warn");
+    }
+    button2.click();
+  }
+  async function skipOne({ room, team = null, floor = 0 }, mine) {
+    if (!skipping()) return false;
+    await ensureRoom(mine);
+    if (!await fuel(room.staminaCost, mine)) return false;
+    const s = readState();
+    if (!s || s.fighting || sessionActive(s)) throw new Halt("Já existe uma batalha em andamento.");
+    if (contextOf("board").openRewards) globalThis.state.board.send({ type: "closeRewards" });
+    if (team) {
+      gotoRoom(room.id, floor);
+      placeTeam(team, "manual", floor);
+      await readyToFight(room.id, team, mine, floor);
+    } else if (contextOf("board").mode !== "manual") globalThis.state.board.send({ type: "setPlayMode", mode: "manual" });
+    await startBattle();
+    if (run.phase !== "watching") throw new Halt("A batalha não começou.");
+    await press(mine);
+    await waitFor(() => run.phase === "idle", TEST_TIMEOUT_MS, mine);
+    await sleep(300);
+    if (contextOf("board").mode === "manual") globalThis.state.board.send({ type: "closeRewards" });
+    await sleep(300);
+    return true;
+  }
+  var SKIP_COST, LOOK_MS, drunk, skipping, skipExtra;
+  var init_pular = __esm({
+    "mod/src/batalha/pular.js"() {
+      init_autoplay();
+      init_preparo();
+      init_sandbox();
+      init_espaco();
+      init_pocoes();
+      init_config();
+      init_erros();
+      init_estado();
+      init_jogo();
+      init_regras();
+      init_registro();
+      init_tarefas();
+      SKIP_COST = 2;
+      LOOK_MS = 6e3;
+      drunk = () => count.potion - (estado.task?.count.potion ?? 0);
+      skipping = () => !!cfg.skip && estado.busy && !estado.task?.noSkip;
+      skipExtra = (cost) => Math.round(100 * SKIP_COST / cost);
     }
   });
 
@@ -3207,17 +3287,21 @@ function ligar() {
         if (percentOf(team) < min) throw new Halt("Em " + (100 + 20 * at2.goal) + "% de " + roomName(room.id) + " este time vence só " + percentOf(team) + "%, e o mínimo é " + min + "%. Não gastei stamina.");
       }
       const name = roomName(room.id) + (at2.floor ? " em " + (100 + 20 * at2.floor) + "%" : "");
-      await ensureStamina(room.staminaCost, mine, true);
+      if (!skipping()) await ensureStamina(room.staminaCost, mine, true);
+      await quiet(mine);
       if (gone2()) continue;
-      gotoRoom(room.id, at2.floor);
-      placeTeam(team, "autoplay", at2.floor);
       status("Lutando em " + name + " (" + what + "). STOP pausa.");
       estado.doing = what + ": " + name;
-      await readyToFight(room.id, team, mine, at2.floor);
       const before = { ...tally };
-      await startBattle(() => done() || !!picker2?.stale(room) || at2.floor < at2.goal && reached(room.id) >= at2.floor, Math.min(max, battleCap()) - battles2);
-      if (run.phase === "idle") throw new Halt("A batalha não começou.");
-      await sessionEnd(room.staminaCost, mine);
+      if (!await skipOne({ room, team, floor: at2.floor }, mine)) {
+        if (cfg.skip) await ensureStamina(room.staminaCost, mine, true);
+        gotoRoom(room.id, at2.floor);
+        placeTeam(team, "autoplay", at2.floor);
+        await readyToFight(room.id, team, mine, at2.floor);
+        await startBattle(() => done() || skipping() || !!picker2?.stale(room) || at2.floor < at2.goal && reached(room.id) >= at2.floor, Math.min(max, battleCap()) - battles2);
+        if (run.phase === "idle") throw new Halt("A batalha não começou.");
+        await sessionEnd(room.staminaCost, mine);
+      }
       const fought = foughtSince(before);
       battles2 += Math.max(1, fought);
       failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
@@ -3238,6 +3322,7 @@ function ligar() {
       init_autoplay();
       init_preparo();
       init_andares();
+      init_pular();
       init_melhor_andar();
       init_notas();
       init_times();
@@ -3399,7 +3484,7 @@ function ligar() {
   });
 
   // mod/src/automaticos.js
-  function setAuto(key, on, reason, quiet = false) {
+  function setAuto(key, on, reason, quiet2 = false) {
     if (auto[key] === on) return;
     if (on) {
       try {
@@ -3414,7 +3499,7 @@ function ligar() {
     }
     auto[key] = on;
     if (on && ACTIONS[key] && !can(key)) reason = (reason ? reason + " " : "") + "Mas você não deixou o bot " + ACTIONS[key] + ", nas Configurações.";
-    log(AUTO_NAMES[key] + (on ? " LIGADA." : " desligada.") + (reason ? " " + reason : ""), on ? "good" : "warn", quiet);
+    log(AUTO_NAMES[key] + (on ? " LIGADA." : " desligada.") + (reason ? " " + reason : ""), on ? "good" : "warn", quiet2);
     notify("mudou");
   }
   async function autoTask(key, fn) {
@@ -3432,7 +3517,7 @@ function ligar() {
       questCheckAt = Date.now() + 5e3;
       if (readyRewards().length) return autoTask("quest", claimAll);
     }
-    if (!herdFree()) return;
+    if (!sparesFree()) return;
     if (auto.evolve && Date.now() >= estado.evolveAt) {
       estado.evolveAt = Date.now() + 5e3;
       let next = null;
@@ -3836,6 +3921,37 @@ function ligar() {
     }
   });
 
+  // mod/src/batalha/adiantar.js
+  function ahead(key, fn, mine) {
+    if (going) return;
+    const me = going = { key, over: null };
+    me.over = (async () => {
+      try {
+        while (run.phase !== "watching") {
+          await sleep(300);
+          checkEpoch(mine);
+        }
+        await fn();
+      } catch (error) {
+        if (!(error instanceof Halt)) console.error("[BestiaryBot NG]", error);
+      } finally {
+        if (going === me) going = null;
+      }
+    })();
+  }
+  var going, joined;
+  var init_adiantar = __esm({
+    "mod/src/batalha/adiantar.js"() {
+      init_erros();
+      init_estado();
+      init_tarefas();
+      going = null;
+      joined = async (key) => {
+        if (going?.key === key) await going.over;
+      };
+    }
+  });
+
   // mod/src/batalha/fases.js
   function growthWatch() {
     let then = null;
@@ -3847,8 +3963,12 @@ function ligar() {
       return grew2;
     };
   }
-  async function fightOnce(roomId, team, mine) {
-    await readyToFight(roomId, team, mine);
+  async function fightOnce(room, team, mine) {
+    if (await skipOne({ room, team }, mine)) return run.last === "victory";
+    await ensureStamina(room.staminaCost, mine);
+    gotoRoom(room.id);
+    placeTeam(team, "manual");
+    await readyToFight(room.id, team, mine);
     await startBattle();
     if (run.phase !== "watching") throw new Halt("A batalha não começou.");
     await waitFor(() => run.phase === "idle", TEST_TIMEOUT_MS, mine);
@@ -3871,25 +3991,25 @@ function ligar() {
         if (battles2 >= limit2) throw new Halt("Limite de " + cfg.clearBattles + " batalhas atingido.");
         gotoRoom(room.id);
         log("Fase " + roomName(room.id) + ": conferindo o time...", "", true);
-        const team = await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null) ?? (await searchTeams(room.id, "seguranca", (percent2) => {
+        await joined("fase:" + room.id);
+        const team = await teamFor(room, mine, (percent2) => {
           estado.doing = "fase " + roomName(room.id) + ": time " + percent2 + "%";
-        }, mine, { quick: true })).teams[0];
+        });
         if (percentOf(team) < cfg.clearChance) {
           stuck2.set(room.id, percentOf(team));
           tooHard.add(room.id);
           log(roomName(room.id) + ": o melhor time vence só " + percentOf(team) + "%. Pulei, sem gastar stamina. Procuro de novo quando a sua conta estiver mais forte.", "warn");
           continue;
         }
+        const next = pendingRooms().find((x) => x.id !== room.id && !stuck2.has(x.id));
+        if (next) ahead("fase:" + next.id, () => teamFor(next, mine), mine);
         let won = false;
         for (let n = 1; n <= cfg.clearTries && !won && !enough?.(); n++) {
           if (battles2 >= limit2) throw new Halt("Limite de " + cfg.clearBattles + " batalhas atingido.");
-          await ensureStamina(room.staminaCost, mine);
-          gotoRoom(room.id);
-          placeTeam(team, "manual");
           log(roomName(room.id) + ", tentativa " + n + " (" + percentOf(team) + "%): " + team.criaturas.map((c) => c.nome).join(", ") + ".");
           battles2++;
           estado.doing = "fase " + roomName(room.id) + ": lutando";
-          won = await fightOnce(room.id, team, mine);
+          won = await fightOnce(room, team, mine);
         }
         if (!won && enough?.()) return;
         if (won && !await waitFor(() => player().rooms?.[room.id], 1e4, mine)) throw new Halt("Venci, mas o jogo não registrou a fase. Recarregue a página.");
@@ -3903,13 +4023,15 @@ function ligar() {
       log("Zerar fases: " + cleared + " zerada(s) em " + battles2 + " batalha(s)." + (stuck2.size ? " Travou em: " + [...stuck2].map(([id, n]) => roomName(id) + " (" + n + "%)").join(", ") + "." : ""), cleared ? "good" : "warn");
     }
   }
-  var tooHard, pendingRooms;
+  var tooHard, pendingRooms, teamFor;
   var init_fases = __esm({
     "mod/src/batalha/fases.js"() {
       init_erros();
+      init_adiantar();
       init_autoplay();
       init_preparo();
       init_sandbox();
+      init_pular();
       init_times();
       init_config();
       init_estado();
@@ -3919,6 +4041,8 @@ function ligar() {
       init_proibicoes();
       tooHard = /* @__PURE__ */ new Set();
       pendingRooms = () => huntRooms().filter((room) => !player().rooms?.[room.id]).sort((a, b) => Number(tooHard.has(a.id)) - Number(tooHard.has(b.id)));
+      teamFor = async (room, mine, say2 = () => {
+      }) => await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null) ?? (await searchTeams(room.id, "seguranca", say2, mine, { quick: true })).teams[0];
     }
   });
 
@@ -4067,6 +4191,7 @@ function ligar() {
     let battles2 = 0;
     let failed = 0;
     let total = 0;
+    let told4 = "";
     const levels = () => new Map(player().monsters.map((m) => [m.id, m.exp]));
     try {
       for (const id of pick.only ?? []) {
@@ -4084,7 +4209,8 @@ function ligar() {
         training = new Set(spot.ids);
         const missing2 = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
         while (missing2() === spot.ids.length && battles2 < battleCap() && !enough()) {
-          await ensureStamina(spot.room.staminaCost, mine, true);
+          if (!skipping()) await ensureStamina(spot.room.staminaCost, mine, true);
+          await quiet(mine);
           const gone2 = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
           if (gone2) {
             log("Uma criatura do time saiu do deck. Vou procurar outro time.", "warn");
@@ -4093,13 +4219,11 @@ function ligar() {
           const at2 = await floorFor(spot.room, spot.team, mine, { min: cfg.masterChance });
           if (percentOf(at2.team) < cfg.copyChance) throw new Halt("Em " + (100 + 20 * at2.goal) + "% de " + roomName(spot.room.id) + " o time vence só " + percentOf(at2.team) + "%. Não gastei stamina.");
           const where2 = roomName(spot.room.id) + (at2.floor ? " em " + (100 + 20 * at2.floor) + "%" : "");
-          gotoRoom(spot.room.id, at2.floor);
-          placeTeam(at2.team, "autoplay", at2.floor);
           const names3 = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + " " + c.nivel).join(", ");
-          log((spot.known ? "Time guardado, sem recalcular. " : "") + "Treino em grupo em " + where2 + " (vence " + percentOf(at2.team) + "%): " + spot.count + " ganhando ~" + big(spot.xp) + " de XP cada: " + names3 + ".", "good");
+          if (!skipping() || told4 !== where2 + names3) log((spot.known ? "Time guardado, sem recalcular. " : "") + "Treino em grupo em " + where2 + " (vence " + percentOf(at2.team) + "%): " + spot.count + " ganhando ~" + big(spot.xp) + " de XP cada: " + names3 + ".", "good");
+          told4 = where2 + names3;
           status("Treinando " + spot.count + " em " + where2 + ". STOP pausa.");
           estado.doing = "treino em grupo: " + where2;
-          await readyToFight(spot.room.id, at2.team, mine, at2.floor);
           const before = { ...tally };
           const exp = levels();
           const worse = () => {
@@ -4110,9 +4234,15 @@ function ligar() {
             later = refine(spot, mine, training, pick);
             spot.fresh = true;
           }
-          await startBattle(() => missing2() < spot.ids.length || at2.floor < at2.goal && reached(spot.room.id) >= at2.floor || worse() || enough() || !!later?.next, battleCap() - battles2);
-          if (run.phase === "idle") throw new Halt("O treino não começou.");
-          await sessionEnd(spot.room.staminaCost, mine);
+          if (!await skipOne({ room: spot.room, team: at2.team, floor: at2.floor }, mine)) {
+            if (cfg.skip) await ensureStamina(spot.room.staminaCost, mine, true);
+            gotoRoom(spot.room.id, at2.floor);
+            placeTeam(at2.team, "autoplay", at2.floor);
+            await readyToFight(spot.room.id, at2.team, mine, at2.floor);
+            await startBattle(() => skipping() || missing2() < spot.ids.length || at2.floor < at2.goal && reached(spot.room.id) >= at2.floor || worse() || enough() || !!later?.next, battleCap() - battles2);
+            if (run.phase === "idle") throw new Halt("O treino não começou.");
+            await sessionEnd(spot.room.staminaCost, mine);
+          }
           const fought = tally.fights - before.fights || run.runs;
           battles2 += Math.max(1, fought);
           failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);
@@ -4150,6 +4280,7 @@ function ligar() {
       init_preparo();
       init_memoria();
       init_andares();
+      init_pular();
       init_melhor_andar();
       init_notas();
       init_times();
@@ -4183,17 +4314,18 @@ function ligar() {
     if (grew()) hard.clear();
     return openRooms().filter((room) => (only2 ? room.id === only2 : mayHunt(room.id)) && reached(room.id) >= 0 && reached(room.id) < top && !isBoosted(room) && !(hard.get(room.id) <= reached(room.id) + 1)).sort((a, b) => reached(a.id) - reached(b.id) || a.staminaCost - b.staminaCost);
   }
-  async function teamFor(room, floor, mine) {
+  async function teamFor2(room, floor, mine) {
     const team = await readyTeam(room.id, mine, { floor, min: cfg.clearChance }) ?? (await searchTeams(room.id, "seguranca", () => {
     }, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 2)), quick: true, floor })).teams[0] ?? null;
     const learners = new Set(learnersNow().map((x) => x.m.id));
     if (!team || percentOf(team) < cfg.masterChance || !learners.size || team.criaturas.some((c) => learners.has(c.id))) return team;
     return fillGaps(room, team, learners, mine, learners, floor);
   }
-  async function climbOnce(room, status, mine, enough = () => false) {
+  async function climbOnce(room, status, mine, enough = () => false, pick = {}) {
     const floor = reached(room.id) + 1;
     status("Testando " + roomName(room.id) + " no " + floorName(floor) + "...");
-    const team = await teamFor(room, floor, mine);
+    await joined("andar:" + room.id + ":" + floor);
+    const team = await teamFor2(room, floor, mine);
     if (!team || percentOf(team) < cfg.clearChance) {
       hard.set(room.id, floor);
       log(roomName(room.id) + ": no " + floorName(floor) + " o melhor time vence só " + (team ? percentOf(team) : 0) + "%. Fico no " + floorName(floor - 1) + ", sem gastar stamina.", "warn");
@@ -4202,6 +4334,9 @@ function ligar() {
     log(roomName(room.id) + " no " + floorName(floor) + " (vence " + percentOf(team) + "%" + (team.from ? ", formação " + team.from : "") + "): " + team.criaturas.map((c) => c.nome).join(", ") + ".");
     const up = () => reached(room.id) >= floor;
     const from = estado.battles;
+    const after = climbable(pick).find((x) => x.id !== room.id);
+    const next = after && reached(after.id) <= floor ? { room: after, floor: reached(after.id) + 1 } : floor < (pick.top ?? limit()) ? { room, floor: floor + 1 } : null;
+    if (next) ahead("andar:" + next.room.id + ":" + next.floor, () => teamFor2(next.room, next.floor, mine), mine);
     await fightUntil({ room, floor, team, done: () => up() || enough(), what: "subir ao " + floorName(floor), status, mine, max: cfg.clearTries, min: cfg.clearChance });
     if (up()) {
       log(roomName(room.id) + ": venci o " + floorName(floor) + "!", "good");
@@ -4221,7 +4356,7 @@ function ligar() {
     try {
       for (let room; !over() && ([room] = climbable(pick)) && room; ) {
         checkEpoch(mine);
-        if (await climbOnce(room, status, mine, over)) up++;
+        if (await climbOnce(room, status, mine, over, pick)) up++;
       }
     } finally {
       log("Subir andares: " + up + " andar(es) em " + (estado.battles - from) + " batalha(s).", up ? "good" : "warn");
@@ -4232,6 +4367,7 @@ function ligar() {
   var init_subir = __esm({
     "mod/src/objetivos/subir.js"() {
       init_andares();
+      init_adiantar();
       init_farmar();
       init_fases();
       init_times();
@@ -4950,16 +5086,18 @@ function ligar() {
       if (!s?.allies) throw new Halt("Não há criatura sua no mapa. Coloque no jogo ou escolha outro tipo de time.");
       if (s.fighting || sessionActive(s)) throw new Halt("Já existe uma batalha em andamento.");
       if (at2 >= 0) gotoRoom(room.id, at2);
+      const before = { ...tally };
       status("Lutando em " + roomName(room.id) + " com o time do mapa. STOP pausa.");
       estado.doing = "caçada: " + roomName(room.id) + ", com o time do mapa";
-      await ensureStamina(s.cost ?? room.staminaCost ?? 0, mine, true);
-      here();
-      if (contextOf("board").mode !== mode) globalThis.state.board.send({ type: "setPlayMode", mode });
-      if (!await waitFor(findStart, WAIT_MS, mine)) throw new Halt("O jogo não liberou o botão Iniciar.");
-      const before = { ...tally };
-      await startBattle(done, amount ? amount - battles2 : Infinity);
-      if (run.phase === "idle") throw new Halt("A batalha não começou.");
-      await sessionEnd(s.cost ?? 0, mine);
+      if (!await skipOne({ room }, mine)) {
+        await ensureStamina(s.cost ?? room.staminaCost ?? 0, mine, true);
+        here();
+        if (contextOf("board").mode !== mode) globalThis.state.board.send({ type: "setPlayMode", mode });
+        if (!await waitFor(findStart, WAIT_MS, mine)) throw new Halt("O jogo não liberou o botão Iniciar.");
+        await startBattle(() => done() || skipping(), amount ? amount - battles2 : Infinity);
+        if (run.phase === "idle") throw new Halt("A batalha não começou.");
+        await sessionEnd(s.cost ?? 0, mine);
+      }
       const fought = Math.max(1, foughtSince(before));
       battles2 += fought;
       failed = tally.fights > before.fights && tally.wins === before.wins ? failed + fought : 0;
@@ -4986,7 +5124,7 @@ function ligar() {
     if (percentOf(best) >= min) remember(key, room.id, best, world(), { floor });
     return best;
   }
-  async function teamFor2(room, { kind, ids, only: only2, at: at2, min }, status, mine) {
+  async function teamFor3(room, { kind, ids, only: only2, at: at2, min }, status, mine) {
     const floor = at2 > 0 ? at2 : 0;
     const who = ids[0] ?? "";
     if (ids.length > 1 || ids.length && (only2 || kind !== "xp")) return teamWith(room, { kind, ids, only: only2, floor, min }, status, mine);
@@ -5023,7 +5161,7 @@ function ligar() {
     const ids = idsOf(who);
     for (const x of ids) await takeOut(x, mine);
     const pick = { kind, ids, only: only2, at: at2, min };
-    const next = async () => teamFor2(room, pick, status, mine);
+    const next = async () => teamFor3(room, pick, status, mine);
     const growing2 = (t) => t.criaturas.map((c) => c.id).filter((x) => planOf(x)?.expLeft > 0);
     let team = null;
     let learning = [];
@@ -5053,7 +5191,7 @@ function ligar() {
     const mapa = kind === "mapa" ? rebuild(boardSetup()) : null;
     if (kind === "mapa" && !(mapa?.length && roomNow()?.id === id)) throw new Halt("Não há time seu neste mapa para testar.");
     if (mapa && at2 < 0) at2 = contextOf("board").floor || 0;
-    const team = mapa ? await rateTeam(room.id, mapa, mine, void 0, Math.max(0, at2)) : await teamFor2(room, { kind, ids: idsOf(who), only: only2, at: Math.max(0, at2), min: cfg.copyChance }, status, mine);
+    const team = mapa ? await rateTeam(room.id, mapa, mine, void 0, Math.max(0, at2)) : await teamFor3(room, { kind, ids: idsOf(who), only: only2, at: Math.max(0, at2), min: cfg.copyChance }, status, mine);
     if (at2 > 0 || mapa) return { tries: [{ floor: at2, win: percentOf(team) }], best: at2, team };
     const base = await rateTeam(room.id, team.pecas, mine);
     const r = await bestFloor(room, base, mine, { min: cfg.masterChance, swap: kind === "rapido" && !idsOf(who).length, onTry: (f) => status("Testando " + (100 + 20 * f) + "%...") });
@@ -5064,6 +5202,7 @@ function ligar() {
     "mod/src/batalha/cacada.js"() {
       init_conta();
       init_andares();
+      init_pular();
       init_autoplay();
       init_farmar();
       init_formacoes();
@@ -6212,6 +6351,19 @@ function ligar() {
     }
     return block("Parar", ...nodes);
   }
+  function skipBlock(cost = 0) {
+    const nodes = [chips("Ritmo", [[0, "Assistir"], [1, "Pular", "+2 de stamina"]], cfg.skip, (on) => change({ skip: on }))];
+    if (cfg.skip) {
+      const box = make("label", "stepper");
+      const input = make("input");
+      Object.assign(input, { type: "number", name: "skipPotions", min: 0, max: 999, value: cfg.skipPotions });
+      input.addEventListener("change", () => change({ skipPotions: Math.max(0, Math.min(999, Math.round(Number(input.value)) || 0)) }));
+      box.append(input, make("span", "", "poções no máximo"));
+      const left = potionsLeft();
+      nodes.push(box, make("p", "hint" + (left ? "" : " bad"), (cost ? "Aqui cada vitória sai " + skipExtra(cost) + "% mais cara em stamina, com o mesmo prêmio. " : "O prêmio é o mesmo. Pesa menos nos mapas mais caros. ") + (can("potion") ? "Você tem " + left + " liberada(s) para beber. Acabou o limite, ele segue assistindo." : "Você não deixou o bot beber poção, nas Configurações.")));
+    }
+    return block("Ritmo", ...nodes);
+  }
   function huntPage() {
     page = make("div", "page hunt");
     drawn = "";
@@ -6226,7 +6378,7 @@ function ligar() {
     }
     const room = huntRoom();
     const x = pickOf();
-    const sign = JSON.stringify([x, picking, test, estado.busy, room && [reached(room.id), hasFloors(), boostedId()], safe(() => learnersNow(true).length, 0), player().monsters.length, x?.team === "mapa" && boardSetup().length]);
+    const sign = JSON.stringify([x, skipSign(), picking, test, estado.busy, room && [reached(room.id), hasFloors(), boostedId()], safe(() => learnersNow(true).length, 0), player().monsters.length, x?.team === "mapa" && boardSetup().length]);
     if (sign === drawn) return;
     const sought = picking === "time" ? page.querySelector(".picker input")?.value : "";
     const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.matches("input:not([type=checkbox])");
@@ -6244,7 +6396,7 @@ function ligar() {
     const nodes = [pick];
     if (picking === "mapa" || !room) nodes.push(mapPicker());
     if (room && picking !== "mapa") {
-      nodes.push(drops(room), floorBlock(room, x), teamBlock(x), amountBlock(x));
+      nodes.push(drops(room), floorBlock(room, x), teamBlock(x), amountBlock(x), skipBlock(room.staminaCost));
       const now2 = test && test.sign === signOf(x) ? test : null;
       const row = make("div", "testrow");
       const go = button("btn", "fight", "Ver a chance antes", runTest);
@@ -6264,12 +6416,15 @@ function ligar() {
     }
     page.scrollTop = at2;
   }
-  var page, drawn, picking, test, safe, plans, boostedId, percent, chosen, setChosen, roomSize, huntRoom, pickOf, signOf, huntLabel, canHunt, change, block;
+  var page, drawn, picking, test, safe, plans, boostedId, percent, chosen, setChosen, roomSize, huntRoom, pickOf, signOf, huntLabel, canHunt, change, block, skipSign;
   var init_cacar = __esm({
     "mod/src/janelas/cacar.js"() {
       init_base();
       init_caca();
       init_escolher();
+      init_pular();
+      init_pocoes();
+      init_regras();
       init_cacada();
       init_formacoes();
       init_andares();
@@ -6329,6 +6484,7 @@ function ligar() {
         box.append(make("h4", "", title2), ...nodes);
         return box;
       };
+      skipSign = () => [cfg.skip, cfg.skipPotions, cfg.skip && potionsLeft()];
     }
   });
 
@@ -6502,16 +6658,22 @@ function ligar() {
     const at2 = await floorFor(room, base, mine, { min: forExp ? cfg.masterChance : cfg.copyChance, swap: !forExp });
     const { team } = at2;
     if (percentOf(team) < Math.min(cfg.masterChance, cfg.copyChance)) throw new Stuck("Em " + (100 + 20 * at2.goal) + "% de " + roomName(room.id) + " o time vence só " + percentOf(team) + "%. Não gastei stamina.");
-    gotoRoom(room.id, at2.floor);
-    placeTeam(team, "autoplay", at2.floor);
+    await quiet(mine);
+    if (team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id))) return false;
     const where2 = roomName(room.id) + (at2.floor ? " em " + (100 + 20 * at2.floor) + "%" : "");
     const others = along.length ? " As outras vagas treinam " + along.join(", ") + "." : "";
-    log((forExp ? "Treinando " + name : "Caçando cópias de " + name) + " em " + where2 + " (vence " + percentOf(team) + "%)" + (forExp && same2 ? ", onde ela também cai" : "") + "." + (forExp && latest.missing && copyTiers().length ? " Dados só depois do nível " + latest.cap + ", para fechar as " + latest.missing + " cópia(s) " + RARITY_NAMES[latest.rarity] + " que faltarem." : "") + (forExp ? "" : " Ela já está no nível " + latest.cap + ", o máximo do tier, e não ganharia XP agora.") + others, "good");
+    const text = (forExp ? "Treinando " + name : "Caçando cópias de " + name) + " em " + where2 + " (vence " + percentOf(team) + "%)" + (forExp && same2 ? ", onde ela também cai" : "") + "." + (forExp && latest.missing && copyTiers().length ? " Dados só depois do nível " + latest.cap + ", para fechar as " + latest.missing + " cópia(s) " + RARITY_NAMES[latest.rarity] + " que faltarem." : "") + (forExp ? "" : " Ela já está no nível " + latest.cap + ", o máximo do tier, e não ganharia XP agora.") + others;
+    if (text !== told3 || !skipping()) log(text, "good");
+    told3 = text;
     status("Treinando em " + where2 + ". STOP pausa.");
     estado.doing = "treino de " + name + ": " + where2;
+    if (await skipOne({ room, team, floor: at2.floor }, mine)) return { ...at2, over: true };
+    if (cfg.skip) await ensureStamina(room.staminaCost, mine, true);
+    gotoRoom(room.id, at2.floor);
+    placeTeam(team, "autoplay", at2.floor);
     await readyToFight(room.id, team, mine, at2.floor);
     await startBattle(() => {
-      if (enough() || at2.floor < at2.goal && reached(room.id) >= at2.floor) return true;
+      if (skipping() || enough() || at2.floor < at2.goal && reached(room.id) >= at2.floor) return true;
       const now2 = planOf(id);
       if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true;
       return !now2 || (forExp ? now2.expLeft === 0 : bodiesMissing(now2) === 0 || bestiary()?.full);
@@ -6579,16 +6741,19 @@ function ligar() {
           continue;
         }
       }
-      await ensureStamina(spot.room.staminaCost, mine, true);
+      if (!skipping()) await ensureStamina(spot.room.staminaCost, mine, true);
       if (spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id))) {
         spot = null;
         continue;
       }
       const before = { ...tally };
       const at2 = await beginTraining(plan3.m.id, spot, status, mine, max - battles2, enough);
-      if (!at2) continue;
-      if (run.phase === "idle") throw new Halt("O treino não começou.");
-      await sessionEnd(spot.room.staminaCost, mine);
+      if (!at2) {
+        spot = null;
+        continue;
+      }
+      if (!at2.over && run.phase === "idle") throw new Halt("O treino não começou.");
+      if (!at2.over) await sessionEnd(spot.room.staminaCost, mine);
       const fought = tally.fights - before.fights || run.runs;
       const won = tally.fights > before.fights ? tally.wins - before.wins : run.runs;
       battles2 += Math.max(1, fought);
@@ -6601,7 +6766,7 @@ function ligar() {
       if (failed >= 5) throw new Halt("Foram 5 batalhas sem vencer. Parei para não gastar mais stamina.");
     }
   }
-  var DAY3, keyOf3, signOf3;
+  var DAY3, keyOf3, signOf3, told3;
   var init_treino = __esm({
     "mod/src/treino/treino.js"() {
       init_conta();
@@ -6610,6 +6775,7 @@ function ligar() {
       init_preparo();
       init_memoria();
       init_andares();
+      init_pular();
       init_melhor_andar();
       init_times();
       init_batalhas();
@@ -6633,6 +6799,7 @@ function ligar() {
       DAY3 = 864e5;
       keyOf3 = (plan3) => "criatura:" + plan3.m.id + (plan3.expLeft ? ":xp" : ":copias");
       signOf3 = (plan3) => "3/" + (plan3.expLeft ? "" : plan3.rarity + "/" + (copyTiers().length > 0));
+      told3 = "";
     }
   });
 
@@ -7267,6 +7434,7 @@ function ligar() {
     if (planOf(step.who[0])?.ready && step.do === "masterizar") return false;
     const others = plan2.steps.filter((s) => s !== step && runnable(s));
     if (!others.length) return false;
+    await joined("passo:" + step.id);
     await freeForMain(step, mine);
     const hunt = await combine(step, others, status, mine);
     if (!hunt || enough()) return !!hunt;
@@ -7332,6 +7500,11 @@ function ligar() {
         return stop = later || over() || claim && readyRewards().length > 0 || findStep(step.id) !== step || signOf2(step) !== sign || nextStep()?.id !== step.id;
       };
       let why = "";
+      const next = plan2.steps.find((s) => s !== step && !(s.at >= 0) && runnable(s));
+      if (next) ahead("passo:" + next.id, async () => {
+        await combine(next, plan2.steps.filter((s) => s !== next && runnable(s)), () => {
+        }, mine);
+      }, mine);
       try {
         estado.floorPick = step.at >= 0 ? step.at : null;
         if (step.at >= 0 || !await together(step, status, mine, enough)) await type.run(step, { status, mine, enough });
@@ -7363,6 +7536,7 @@ function ligar() {
   var RETRY, TURN, PAUSE, stuck, mark, dot, runnable, nextStep, longHunt, startPlan;
   var init_rodar = __esm({
     "mod/src/plano/rodar.js"() {
+      init_adiantar();
       init_fases();
       init_config();
       init_erros();
@@ -7630,12 +7804,12 @@ function ligar() {
     if (!step) return;
     const v = viewOf(step);
     const why = estado.step === step.id ? "" : estado.focus && stuckWhy(step) || v.wait || "";
-    const joined = estado.step !== step.id && !!estado.combo?.steps.has(step.id);
+    const joined2 = estado.step !== step.id && !!estado.combo?.steps.has(step.id);
     card2.classList.toggle("on", estado.step === step.id);
-    card2.classList.toggle("joined", joined);
+    card2.classList.toggle("joined", joined2);
     card2.querySelector(".main2 b").textContent = TYPES[step.do].title(step);
     const sub = card2.querySelector(".sub");
-    sub.textContent = why ? (why.startsWith("Volto") ? "" : "Por enquanto não dá: ") + why : (joined ? "Junto nesta caçada · " : "") + v.text;
+    sub.textContent = why ? (why.startsWith("Volto") ? "" : "Por enquanto não dá: ") + why : (joined2 ? "Junto nesta caçada · " : "") + v.text;
     sub.classList.toggle("bad", !!why);
     const bar = card2.querySelector(".track");
     bar.hidden = !Number.isFinite(v.part);
@@ -7690,7 +7864,7 @@ function ligar() {
       drawn2 = "";
       return;
     }
-    const sign = JSON.stringify([plan2.steps.map((s) => ({ ...s, got: 0 })), open, picking2, adding, estado.busy]);
+    const sign = JSON.stringify([plan2.steps.map((s) => ({ ...s, got: 0 })), open, picking2, adding, estado.busy, skipSign()]);
     if (sign !== drawn2) {
       drawn2 = sign;
       const at2 = page2.scrollTop;
@@ -7711,7 +7885,7 @@ function ligar() {
         more = false;
         notify("plano");
       });
-      page2.replaceChildren(top, list2, ...plan2.steps.length ? [] : [make("p", "empty", "A fila está vazia, e o bot não põe nada sozinho. Serve para deixar várias coisas em ordem. Para só caçar num mapa, use a aba Caçar.")], add, ...adding ? [kinds()] : []);
+      page2.replaceChildren(top, list2, ...plan2.steps.length ? [] : [make("p", "empty", "A fila está vazia, e o bot não põe nada sozinho. Serve para deixar várias coisas em ordem. Para só caçar num mapa, use a aba Caçar.")], add, ...adding ? [kinds()] : [], ...plan2.steps.length && !adding ? [skipBlock()] : []);
       page2.scrollTop = at2;
       if (adding) reveal(".kinds");
       else if (open !== shown) reveal(".pc.open");
@@ -7761,6 +7935,7 @@ function ligar() {
       init_sugerir();
       init_tipos();
       init_escolhido();
+      init_cacar();
       init_copias();
       init_maestria();
       init_da_sala();

@@ -15,6 +15,9 @@ export function nextPotion() {
   return cfg.supremeLeft > 0 && stock('stamina' + SUPREME) > 0 ? SUPREME : null;
 }
 
+// Quantas dá para beber sem passar por cima das suas regras.
+export const potionsLeft = () => [1, 2, 3, 4].reduce((sum, tier) => sum + (banned('potion', 'tipo' + tier) ? 0 : Math.max(0, stock('stamina' + tier) - cfg.potionKeep)), Math.min(cfg.supremeLeft, stock('stamina' + SUPREME)));
+
 export async function drinkPotion(mine) {
   const tier = nextPotion();
   if (!tier) throw new Halt('Sem poções dentro das suas regras.');

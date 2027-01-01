@@ -40,6 +40,7 @@ export function* inSeries(list) {
   series.push(me);
   try { for (const [i, x] of list.entries()) { me.i = i; if (now && !now.open) now.part = 0; yield [i, x]; } } finally { series.splice(series.indexOf(me), 1); }
 }
+export const calculating = () => !!now?.open;
 // { what, percent, step } ou null. step: "2 de 8" quando é uma série.
 export function calcNow() {
   if (!now || (!now.open && Date.now() - at > GONE_MS)) return null;

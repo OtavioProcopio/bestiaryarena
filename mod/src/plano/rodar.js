@@ -1,4 +1,5 @@
 // Roda o plano: sempre o primeiro passo que dá para fazer agora. Mudou a lista no meio, ele se ajusta depois da batalha.
+import { ahead, joined } from '../batalha/adiantar.js';
 import { growthWatch, tooHard } from '../batalha/fases.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
@@ -43,6 +44,7 @@ async function together(step, status, mine, enough) {
   if (planOf(step.who[0])?.ready && step.do === 'masterizar') return false;
   const others = plan.steps.filter((s) => s !== step && runnable(s));
   if (!others.length) return false;
+  await joined('passo:' + step.id);
   await freeForMain(step, mine);
   const hunt = await combine(step, others, status, mine);
   if (!hunt || enough()) return !!hunt;
@@ -93,6 +95,9 @@ async function walk(status, mine) {
       return (stop = later || over() || (claim && readyRewards().length > 0) || findStep(step.id) !== step || signOf(step) !== sign || nextStep()?.id !== step.id);
     };
     let why = '';
+    // Enquanto este roda, já faz a conta do próximo da fila. Com uma porcentagem fixa, ele não combina com os outros.
+    const next = plan.steps.find((s) => s !== step && !(s.at >= 0) && runnable(s));
+    if (next) ahead('passo:' + next.id, async () => { await combine(next, plan.steps.filter((s) => s !== next && runnable(s)), () => {}, mine); }, mine);
     try {
       estado.floorPick = step.at >= 0 ? step.at : null;
       if (step.at >= 0 || !(await together(step, status, mine, enough))) await type.run(step, { status, mine, enough });

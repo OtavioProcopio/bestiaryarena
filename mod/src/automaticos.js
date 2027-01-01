@@ -14,7 +14,7 @@ import { bestiary, daycareKnown, player, readState, sessionActive, stock } from 
 import { ACTIONS, can } from './nucleo/regras.js';
 import { banned } from './nucleo/proibicoes.js';
 import { log } from './nucleo/registro.js';
-import { herdFree, runQuick } from './nucleo/tarefas.js';
+import { runQuick, sparesFree } from './nucleo/tarefas.js';
 import { claimAll, readyRewards } from './roteiro/recompensas.js';
 
 // Quests: pega o que está pronto e troca a task de caça. Nada disso gasta coisa sua.
@@ -56,7 +56,7 @@ export function runAutos(s) {
     questCheckAt = Date.now() + 5000;
     if (readyRewards().length) return autoTask('quest', claimAll);
   }
-  if (!herdFree()) return;
+  if (!sparesFree()) return;
   if (auto.evolve && Date.now() >= estado.evolveAt) {
     estado.evolveAt = Date.now() + 5000;
     let next = null;

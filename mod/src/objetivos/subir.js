@@ -1,5 +1,6 @@
 // Subir a porcentagem dos mapas: um andar por vez, de sala em sala, com quem ganha XP no time sempre que dá.
 import { TOP, floorName, hasFloors, reached } from '../batalha/andares.js';
+import { ahead, joined } from '../batalha/adiantar.js';
 import { fightUntil } from '../batalha/farmar.js';
 import { growthWatch } from '../batalha/fases.js';
 import { percentOf, readyTeam, searchTeams } from '../batalha/times.js';
@@ -38,9 +39,10 @@ async function teamFor(room, floor, mine) {
 }
 
 // Sobe um andar deste mapa. enough: hora de parar antes. Devolve true se subiu.
-export async function climbOnce(room, status, mine, enough = () => false) {
+export async function climbOnce(room, status, mine, enough = () => false, pick = {}) {
   const floor = reached(room.id) + 1;
   status('Testando ' + roomName(room.id) + ' no ' + floorName(floor) + '...');
+  await joined('andar:' + room.id + ':' + floor);
   const team = await teamFor(room, floor, mine);
   if (!team || percentOf(team) < cfg.clearChance) {
     hard.set(room.id, floor);
@@ -50,6 +52,10 @@ export async function climbOnce(room, status, mine, enough = () => false) {
   log(roomName(room.id) + ' no ' + floorName(floor) + ' (vence ' + percentOf(team) + '%' + (team.from ? ', formação ' + team.from : '') + '): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
   const up = () => reached(room.id) >= floor;
   const from = estado.battles;
+  // Enquanto luta neste, já calcula o próximo: o mapa mais baixo entre os outros ou, se todos já passaram deste, o andar de cima.
+  const after = climbable(pick).find((x) => x.id !== room.id);
+  const next = after && reached(after.id) <= floor ? { room: after, floor: reached(after.id) + 1 } : floor < (pick.top ?? limit()) ? { room, floor: floor + 1 } : null;
+  if (next) ahead('andar:' + next.room.id + ':' + next.floor, () => teamFor(next.room, next.floor, mine), mine);
   await fightUntil({ room, floor, team, done: () => up() || enough(), what: 'subir ao ' + floorName(floor), status, mine, max: cfg.clearTries, min: cfg.clearChance });
   if (up()) { log(roomName(room.id) + ': venci o ' + floorName(floor) + '!', 'good'); return true; }
   if (!enough()) { hard.set(room.id, floor); log(roomName(room.id) + ': não venci o ' + floorName(floor) + ' em ' + (estado.battles - from) + ' batalha(s). Vou para o próximo mapa.', 'warn'); }
@@ -62,7 +68,7 @@ export async function climbRooms(status, mine, enough = null, pick = {}) {
   const over = () => (enough ? enough() : estado.battles - from >= cfg.clearBattles);
   let up = 0;
   try {
-    for (let room; !over() && ([room] = climbable(pick)) && room;) { checkEpoch(mine); if (await climbOnce(room, status, mine, over)) up++; }
+    for (let room; !over() && ([room] = climbable(pick)) && room;) { checkEpoch(mine); if (await climbOnce(room, status, mine, over, pick)) up++; }
   } finally { log('Subir andares: ' + up + ' andar(es) em ' + (estado.battles - from) + ' batalha(s).', up ? 'good' : 'warn'); }
   return up;
 }

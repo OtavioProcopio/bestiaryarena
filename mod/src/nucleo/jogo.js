@@ -55,6 +55,8 @@ export const humanCheckVisible = () =>
 const findButton = (test) =>
   [...document.querySelectorAll('button')].find((b) => !b.disabled && visible(b) && test(b)) || null;
 export const findStart = () => findButton((b) => ['Start', 'Iniciar'].includes(b.textContent.trim()));
+// O texto é "Pular" seguido do custo entre parênteses. De graça, quando a batalha acabaria por tempo, vem sem custo.
+export const findSkip = () => findButton((b) => /^(Skip|Pular)\s*(\(\s*\d+\s*\))?$/.test(b.textContent.trim()));
 export const findPause = () => findButton((b) => b.querySelector('svg.lucide-pause'));
 
 export function speciesName(monster) {

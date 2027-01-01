@@ -10,7 +10,7 @@ export default [
   { files: ['mod/src/{nucleo,historico,inventario,batalha,treino,roteiro}/**/*.js'], rules: { 'no-restricted-imports': ['error', semJanelas] } },
   { files: ['mod/src/{objetivos/**/*,automaticos}.js'], rules: { 'no-restricted-imports': ['error', { patterns: ['**/janelas/*'] }] } },
   { files: ['mod/src/nucleo/**/*.js'], rules: { 'no-restricted-imports': ['error', { patterns: [{ group: ['../*'], message: 'O núcleo não depende das outras pastas.' }] }] } },
-  { files: ['test/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser, game: 'writable', state: 'writable', mon: 'readonly', go: 'readonly', st: 'readonly', pause: 'readonly', lutas: 'writable' } } },
+  { files: ['test/**/*.js'], languageOptions: { sourceType: 'commonjs', globals: { ...globals.node, ...globals.browser, game: 'writable', state: 'writable', mon: 'readonly', go: 'readonly', st: 'readonly', pause: 'readonly', pular: 'readonly', lutas: 'writable' } } },
   { files: ['ferramentas/**', 'otimizador/**'], languageOptions: { globals: globals.node } },
   { files: ['ferramentas/prints.mjs'], languageOptions: { globals: globals.browser } }
 ];

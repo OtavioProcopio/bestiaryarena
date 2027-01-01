@@ -9,7 +9,7 @@ O navegador carrega um arquivo só, `mod/bestiarybot-ng.js`. Ele é montado pelo
 | `nucleo/` | Leitura do jogo, pedidos ao servidor, fila de tarefas, configurações, estado comum e log |
 | `nucleo/conta.js` | Toda conta demorada passa por `counting()`, que diz o que é e quanto falta |
 | `historico/` | Batalhas guardadas, chances de drop e exportação |
-| `batalha/` | Caçada num mapa (`cacada.js`), o andar que mais rende (`melhor-andar.js`), Start e pausa, motor do jogo em memória, procura de time, o que já foi calculado (`notas.js`), sandbox e fases |
+| `batalha/` | Caçada num mapa (`cacada.js`), o andar que mais rende (`melhor-andar.js`), Start e pausa, motor do jogo em memória, procura de time, o que já foi calculado (`notas.js`), a conta da próxima feita durante a batalha (`adiantar.js`), pular batalha (`pular.js`), sandbox e fases |
 | `inventario/` | Poções, pergaminhos, venda, creche, dados de stats, itens e evolução |
 | `roteiro/` | Dicas: recompensas, tasks de caça, loja, runas e despertar |
 | `treino/` | O que falta para evoluir, treino de uma criatura e em grupo |

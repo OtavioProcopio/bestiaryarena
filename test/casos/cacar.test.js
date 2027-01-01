@@ -63,4 +63,22 @@ test('caçar: você põe quem quiser no time, e o bot completa ou deixa só elas
   await h.click('Caçar mesmo assim'); await h.page.waitForFunction((x) => game.starts > x, n, { timeout: 20000 }); assert.deepEqual(await allies(h), ['fraca']); await h.click('STOP'); await h.page.getByLabel('Tirar #7').click();
   await put('Rat', 1); await put('Rat', 0); assert.equal(await h.page.locator('.seat:not(.plus)').count(), 1); // a mesma espécie troca, não soma
 }, { teamSeconds: 1 });
+test('pular: luta pulando, só bebe o que você liberou e depois segue no ritmo normal', { longa: 1, stamina: 9 }, async (h) => {
+  await useEngine(h); await h.hunt('rapido', 9); await h.says('o limite que você deu', 30000);
+  const g = await h.page.evaluate(() => ({ pulos: game.pulos, starts: game.starts, potions: game.calls.filter((c) => c[0] === 'inventory.staminaPotion').length }));
+  assert.equal(g.potions, 1); assert.equal(g.pulos, 4); // 9 + 12 de stamina, 5 por batalha
+  await h.page.waitForFunction(() => game.ctx.board.mode === 'autoplay' || game.ctx.board.gameStarted === false, null, { timeout: 15000 });
+  await h.page.waitForTimeout(1500); assert.equal(await h.page.evaluate(() => game.calls.filter((c) => c[0] === 'inventory.staminaPotion').length), 1);
+}, { teamSeconds: 2, skip: 1, skipPotions: 1 });
+test('pular: desligado de fábrica, e não aperta se o jogo cobrar mais que 2', { preco: 5 }, async (h) => {
+  await useEngine(h); await h.hunt('mapa', 1); await h.says('Batalha iniciada'); assert.equal(await h.page.evaluate(() => game.pulos ?? 0), 0);
+  await h.click('STOP'); await h.page.waitForTimeout(2500); await h.page.evaluate(() => { game.ctx.board = { ...game.ctx.board, gameStarted: false, openRewards: false, serverResults: undefined }; });
+  await h.page.locator('.chip', { hasText: 'Pular' }).click(); await h.hunt('mapa', 1); await h.says('Pular agora custa 5', 12000); assert.equal(await h.page.evaluate(() => game.pulos ?? 0), 0);
+});
+test('adiantar: com a batalha rodando, já calcula o andar do próximo mapa', { player: { flagsB: FLOORS } }, async (h) => {
+  await useEngine(h); await setup(h, [['rato', 1, 15, { exp: 5 }], ['urso', 2, 15, { exp: 5 }]], { rooms: { r: { floor: 0 }, boo: { floor: 1 }, fim: { floor: 1 } }, top: 9 });
+  await h.page.evaluate(() => { const v = game.vence; game.cedo = []; game.vence = (t, f) => { if (game.ctx.board.gameStarted) game.cedo.push(f); return v ? v(t, f) : t.some((m) => m.gameId === 1); }; });
+  await plano(h, [{ do: 'subir' }]); await h.page.waitForFunction(() => game.cedo.includes(2), null, { timeout: 20000 });
+  assert.equal(await h.page.evaluate(() => game.starts), 1);
+}, { teamSeconds: 1 });
 };

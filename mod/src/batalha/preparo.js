@@ -16,7 +16,7 @@ export function placeTeam(team, mode, floor = 0) {
   setupTeam(team, floor);
 }
 
-const drinks = () => auto.potion && can('potion');
+const drinks = () => auto.potion && can('potion') && !(cfg.skip && estado.task?.noSkip); // acabou o que você liberou para pular: não bebe mais nesta tarefa
 // wait: sem poção automática, espera a stamina voltar sozinha em vez de encerrar a tarefa.
 export async function ensureStamina(cost, mine, wait = false) {
   await ensureRoom(mine);

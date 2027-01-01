@@ -2,6 +2,9 @@
 import { face, ico, button, make } from './base.js';
 import { taskState } from '../roteiro/caca.js';
 import { picker } from './escolher.js';
+import { skipExtra } from '../batalha/pular.js';
+import { potionsLeft } from '../inventario/pocoes.js';
+import { can } from '../nucleo/regras.js';
 import { BEST, floorsOf, roomOf, startHunt, tryFloors } from '../batalha/cacada.js';
 import { boardSetup } from '../batalha/formacoes.js';
 import { hasFloors, reached } from '../batalha/andares.js';
@@ -186,13 +189,30 @@ function amountBlock(x) {
   return block('Parar', ...nodes);
 }
 
+// Pular a batalha: vale para a aba Caçar e para a Fila.
+export function skipBlock(cost = 0) {
+  const nodes = [chips('Ritmo', [[0, 'Assistir'], [1, 'Pular', '+2 de stamina']], cfg.skip, (on) => change({ skip: on }))];
+  if (cfg.skip) {
+    const box = make('label', 'stepper');
+    const input = make('input');
+    Object.assign(input, { type: 'number', name: 'skipPotions', min: 0, max: 999, value: cfg.skipPotions });
+    input.addEventListener('change', () => change({ skipPotions: Math.max(0, Math.min(999, Math.round(Number(input.value)) || 0)) }));
+    box.append(input, make('span', '', 'poções no máximo'));
+    const left = potionsLeft();
+    nodes.push(box, make('p', 'hint' + (left ? '' : ' bad'), (cost ? 'Aqui cada vitória sai ' + skipExtra(cost) + '% mais cara em stamina, com o mesmo prêmio. ' : 'O prêmio é o mesmo. Pesa menos nos mapas mais caros. ') +
+      (can('potion') ? 'Você tem ' + left + ' liberada(s) para beber. Acabou o limite, ele segue assistindo.' : 'Você não deixou o bot beber poção, nas Configurações.')));
+  }
+  return block('Ritmo', ...nodes);
+}
+export const skipSign = () => [cfg.skip, cfg.skipPotions, cfg.skip && potionsLeft()];
+
 export function huntPage() { page = make('div', 'page hunt'); drawn = ''; return page; }
 export function drawHunt() {
   if (!page?.isConnected) return;
   if (!player()) { page.replaceChildren(make('p', 'empty', 'Aguardando o jogo carregar...')); drawn = ''; return; }
   const room = huntRoom();
   const x = pickOf();
-  const sign = JSON.stringify([x, picking, test, estado.busy, room && [reached(room.id), hasFloors(), boostedId()], safe(() => learnersNow(true).length, 0), player().monsters.length, x?.team === 'mapa' && boardSetup().length]);
+  const sign = JSON.stringify([x, skipSign(), picking, test, estado.busy, room && [reached(room.id), hasFloors(), boostedId()], safe(() => learnersNow(true).length, 0), player().monsters.length, x?.team === 'mapa' && boardSetup().length]);
   if (sign === drawn) return;
   const sought = picking === 'time' ? page.querySelector('.picker input')?.value : '';
   const typing = page.contains(page.getRootNode().activeElement) && page.getRootNode().activeElement?.matches('input:not([type=checkbox])');
@@ -207,7 +227,7 @@ export function drawHunt() {
   const nodes = [pick];
   if (picking === 'mapa' || !room) nodes.push(mapPicker());
   if (room && picking !== 'mapa') {
-    nodes.push(drops(room), floorBlock(room, x), teamBlock(x), amountBlock(x));
+    nodes.push(drops(room), floorBlock(room, x), teamBlock(x), amountBlock(x), skipBlock(room.staminaCost));
     const now = test && (test.sign === signOf(x)) ? test : null;
     const row = make('div', 'testrow');
     const go = button('btn', 'fight', 'Ver a chance antes', runTest);

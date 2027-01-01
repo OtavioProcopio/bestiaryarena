@@ -5,6 +5,7 @@ import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
 import { recall, remember, setupsOf, world } from '../batalha/memoria.js';
 import { reached } from '../batalha/andares.js';
+import { skipOne, skipping } from '../batalha/pular.js';
 import { floorFor, lower } from '../batalha/melhor-andar.js';
 import { forgetNotes } from '../batalha/notas.js';
 import { FINAL_SEEDS, percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
@@ -16,7 +17,7 @@ import { estado, run } from '../nucleo/estado.js';
 import { big, shortExp } from '../nucleo/formato.js';
 import { contextOf, gotoRoom, inDaycareNow, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { battleCap } from '../nucleo/tarefas.js';
+import { battleCap, quiet } from '../nucleo/tarefas.js';
 import { invest, masteryList, missingText, planOf } from './maestria.js';
 import { sequence } from './ranking.js';
 import { xpOf } from './xp.js';
@@ -186,6 +187,7 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
   let battles = 0;
   let failed = 0;
   let total = 0;
+  let told = ''; // pulando, cada batalha passa pelo começo: conta uma vez só
   const levels = () => new Map(player().monsters.map((m) => [m.id, m.exp]));
   try {
     for (const id of pick.only ?? []) { estado.chosen.add(id); if (planOf(id)?.expLeft) await takeOut(id, mine); }
@@ -201,27 +203,32 @@ export async function trainGroup(status, mine, enough = () => false, pick = {}) 
       training = new Set(spot.ids);
       const missing = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
       while (missing() === spot.ids.length && battles < battleCap() && !enough()) {
-        await ensureStamina(spot.room.staminaCost, mine, true);
+        if (!skipping()) await ensureStamina(spot.room.staminaCost, mine, true);
+        await quiet(mine);
         const gone = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
         if (gone) { log('Uma criatura do time saiu do deck. Vou procurar outro time.', 'warn'); break; }
         const at = await floorFor(spot.room, spot.team, mine, { min: cfg.masterChance });
         if (percentOf(at.team) < cfg.copyChance) throw new Halt('Em ' + (100 + 20 * at.goal) + '% de ' + roomName(spot.room.id) + ' o time vence só ' + percentOf(at.team) + '%. Não gastei stamina.');
         const where = roomName(spot.room.id) + (at.floor ? ' em ' + (100 + 20 * at.floor) + '%' : '');
-        gotoRoom(spot.room.id, at.floor);
-        placeTeam(at.team, 'autoplay', at.floor);
         const names = spot.team.criaturas.filter((c) => spot.ids.includes(c.id)).map((c) => c.nome + ' ' + c.nivel).join(', ');
-        log((spot.known ? 'Time guardado, sem recalcular. ' : '') + 'Treino em grupo em ' + where + ' (vence ' + percentOf(at.team) + '%): ' + spot.count + ' ganhando ~' + big(spot.xp) + ' de XP cada: ' + names + '.', 'good');
+        if (!skipping() || told !== where + names) log((spot.known ? 'Time guardado, sem recalcular. ' : '') + 'Treino em grupo em ' + where + ' (vence ' + percentOf(at.team) + '%): ' + spot.count + ' ganhando ~' + big(spot.xp) + ' de XP cada: ' + names + '.', 'good');
+        told = where + names;
         status('Treinando ' + spot.count + ' em ' + where + '. STOP pausa.');
         estado.doing = 'treino em grupo: ' + where;
-        await readyToFight(spot.room.id, at.team, mine, at.floor);
         const before = { ...tally };
         const exp = levels();
         // Para quando alguma chega ao nível máximo, para outra entrar no lugar, ou se o mapa novo render bem menos que o previsto.
         const worse = () => { const s = at.floor ? null : seenIn(spot.room.id); return !spot.seen && s?.wins && s.xpWon / s.wins < spot.xp * 0.8; };
         if (!spot.fresh && !later?.busy) { later = refine(spot, mine, training, pick); spot.fresh = true; }
-        await startBattle(() => missing() < spot.ids.length || (at.floor < at.goal && reached(spot.room.id) >= at.floor) || worse() || enough() || !!later?.next, battleCap() - battles);
-        if (run.phase === 'idle') throw new Halt('O treino não começou.');
-        await sessionEnd(spot.room.staminaCost, mine);
+        if (!(await skipOne({ room: spot.room, team: at.team, floor: at.floor }, mine))) {
+          if (cfg.skip) await ensureStamina(spot.room.staminaCost, mine, true);
+          gotoRoom(spot.room.id, at.floor);
+          placeTeam(at.team, 'autoplay', at.floor);
+          await readyToFight(spot.room.id, at.team, mine, at.floor);
+          await startBattle(() => skipping() || missing() < spot.ids.length || (at.floor < at.goal && reached(spot.room.id) >= at.floor) || worse() || enough() || !!later?.next, battleCap() - battles);
+          if (run.phase === 'idle') throw new Halt('O treino não começou.');
+          await sessionEnd(spot.room.staminaCost, mine);
+        }
         const fought = tally.fights - before.fights || run.runs;
         battles += Math.max(1, fought);
         failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);

@@ -3,6 +3,7 @@ import { Halt } from '../nucleo/erros.js';
 import { foughtSince, startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from './preparo.js';
 import { reached } from './andares.js';
+import { skipOne, skipping } from './pular.js';
 import { floorFor, lower } from './melhor-andar.js';
 import { forgetNotes } from './notas.js';
 import { percentOf, readyTeam, searchTeams, settled } from './times.js';
@@ -12,7 +13,7 @@ import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { gotoRoom, inDaycareNow, player, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { battleCap } from '../nucleo/tarefas.js';
+import { battleCap, quiet } from '../nucleo/tarefas.js';
 
 const TRIES = 6;
 // Formação que já ganha entra direto. Só procura quando não há nenhuma.
@@ -68,17 +69,21 @@ export async function fightUntil({ room, team, done, what, status, mine, max = I
       if (percentOf(team) < min) throw new Halt('Em ' + (100 + 20 * at.goal) + '% de ' + roomName(room.id) + ' este time vence só ' + percentOf(team) + '%, e o mínimo é ' + min + '%. Não gastei stamina.');
     }
     const name = roomName(room.id) + (at.floor ? ' em ' + (100 + 20 * at.floor) + '%' : '');
-    await ensureStamina(room.staminaCost, mine, true);
+    if (!skipping()) await ensureStamina(room.staminaCost, mine, true);
+    await quiet(mine);
     if (gone()) continue; // abrir vaga ou evoluir pode ter consumido alguém
-    gotoRoom(room.id, at.floor);
-    placeTeam(team, 'autoplay', at.floor);
     status('Lutando em ' + name + ' (' + what + '). STOP pausa.');
     estado.doing = what + ': ' + name;
-    await readyToFight(room.id, team, mine, at.floor);
     const before = { ...tally };
-    await startBattle(() => done() || !!picker?.stale(room) || (at.floor < at.goal && reached(room.id) >= at.floor), Math.min(max, battleCap()) - battles);
-    if (run.phase === 'idle') throw new Halt('A batalha não começou.');
-    await sessionEnd(room.staminaCost, mine);
+    if (!(await skipOne({ room, team, floor: at.floor }, mine))) {
+      if (cfg.skip) await ensureStamina(room.staminaCost, mine, true); // acabou o que dava para pular: daqui em diante espera a stamina voltar
+      gotoRoom(room.id, at.floor);
+      placeTeam(team, 'autoplay', at.floor);
+      await readyToFight(room.id, team, mine, at.floor);
+      await startBattle(() => done() || skipping() || !!picker?.stale(room) || (at.floor < at.goal && reached(room.id) >= at.floor), Math.min(max, battleCap()) - battles);
+      if (run.phase === 'idle') throw new Halt('A batalha não começou.');
+      await sessionEnd(room.staminaCost, mine);
+    }
     const fought = foughtSince(before);
     battles += Math.max(1, fought);
     failed = tally.wins > before.wins || run.runs && tally.fights === before.fights ? 0 : failed + Math.max(1, fought);

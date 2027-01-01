@@ -1,5 +1,10 @@
 # Versões
 
+## 0.35.0
+- **Pular batalha:** em Caçar e na Fila, **Ritmo > Pular** usa o botão Pular do próprio jogo. Custa 2 de stamina a mais por batalha e o prêmio é o mesmo. Você diz quantas poções pode beber cada vez que começa; acabou, ele segue assistindo, sem beber mais. Vem desligado.
+- **Próxima batalha adiantada:** enquanto uma batalha roda, o bot já calcula o próximo andar, a próxima fase ou o próximo passo da fila.
+- **Tudo ao mesmo tempo:** vender sobra, subir de tier e abrir pergaminho não esperam mais os cálculos terminarem. Durante a batalha eles e a creche já funcionavam. Quem está lutando continua protegida.
+
 ## 0.34.0
 - **Celular:** o bot fica encolhido numa abinha na lateral, que você arrasta para onde quiser. Um toque abre. Funciona também com o celular deitado.
 - **Com a cara do jogo:** as janelas usam as texturas, as molduras e a letra do próprio jogo.

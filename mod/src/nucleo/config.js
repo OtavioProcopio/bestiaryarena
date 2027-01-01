@@ -41,7 +41,9 @@ export const FIELDS = {
   ],
   battle: [
     ['battleMax', 'Máximo de batalhas (autoplay)', 20, 1, 1000],
-    ['battleReserve', 'Reserva de stamina', 0, 0, 9999]
+    ['battleReserve', 'Reserva de stamina', 0, 0, 9999],
+    ['skip', 'Pular as batalhas (2 de stamina cada)', 0, 0, 1],
+    ['skipPotions', 'Pulando: máximo de poções cada vez que você começa', 10, 0, 999]
   ],
   clear: [
     ['climbTo', 'Subir a porcentagem até o andar', 15, 1, 15],
@@ -70,7 +72,7 @@ export const FIELDS = {
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-export const CHOICES = { scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
+export const CHOICES = { skip: YES_NO, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
 export const defaults = { sellNever: '', bans: '', mains: '', spares: '', noRooms: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), panel: 1, nubLeft: 0, nubY: 620, tab: 'cacar', huntRoom: '', huntAt: -1, huntTeam: 'xp', huntWho: '', huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, herdShow: 'evoluindo' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 

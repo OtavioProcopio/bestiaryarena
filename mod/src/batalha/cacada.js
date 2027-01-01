@@ -1,6 +1,7 @@
 // Caçar num mapa: você escolhe o mapa, a porcentagem, o time e quantas batalhas. Sem plano nenhum no meio.
 import { inSeries } from '../nucleo/conta.js';
 import { ceiling, hasFloors, reached } from './andares.js';
+import { skipOne, skipping } from './pular.js';
 import { foughtSince, startBattle } from './autoplay.js';
 import { fightUntil } from './farmar.js';
 import { boardSetup, rebuild } from './formacoes.js';
@@ -45,16 +46,18 @@ async function fightBoard(room, { at, amount }, status, mine, done) {
     if (!s?.allies) throw new Halt('Não há criatura sua no mapa. Coloque no jogo ou escolha outro tipo de time.');
     if (s.fighting || sessionActive(s)) throw new Halt('Já existe uma batalha em andamento.');
     if (at >= 0) gotoRoom(room.id, at);
+    const before = { ...tally };
     status('Lutando em ' + roomName(room.id) + ' com o time do mapa. STOP pausa.');
     estado.doing = 'caçada: ' + roomName(room.id) + ', com o time do mapa';
+    if (!(await skipOne({ room }, mine))) {
     await ensureStamina(s.cost ?? room.staminaCost ?? 0, mine, true);
     here();
     if (contextOf('board').mode !== mode) globalThis.state.board.send({ type: 'setPlayMode', mode });
     if (!(await waitFor(findStart, WAIT_MS, mine))) throw new Halt('O jogo não liberou o botão Iniciar.');
-    const before = { ...tally };
-    await startBattle(done, amount ? amount - battles : Infinity);
+    await startBattle(() => done() || skipping(), amount ? amount - battles : Infinity);
     if (run.phase === 'idle') throw new Halt('A batalha não começou.');
     await sessionEnd(s.cost ?? 0, mine);
+    }
     const fought = Math.max(1, foughtSince(before));
     battles += fought;
     failed = tally.fights > before.fights && tally.wins === before.wins ? failed + fought : 0;

@@ -13,6 +13,11 @@ As criaturas e os números dos prints são inventados. Para instalar, veja o [RE
 - **Time:** **Mais XP** leva quem ainda precisa upar, **Mais rápido** só quer vencer logo e **O que pus no mapa** usa o time que você montou no jogo.
 - **Quem vai:** em **+ Pôr**, escolha uma ou várias criaturas, até as fracas. O bot acha a posição e os itens e completa as vagas. Com **Só estas** marcado, vão só elas.
 - **Parar:** sem parar ou depois de tantas batalhas.
+- **Ritmo:** **Assistir** usa o autoplay. **Pular** aperta o botão Pular do jogo em cada batalha.
+
+![Pular batalha](tutorial/pular.jpg)
+
+**Pular** serve para gastar poção e andar rápido. Cada batalha custa 2 de stamina a mais, com o mesmo prêmio. Num mapa de 15 isso é pouco (13%); num de 3, é 67%. Diga quantas poções ele pode beber cada vez que você começa. Acabou o limite, ele segue assistindo, sem beber mais. Vale também para a Fila, e as poções que você mandou guardar continuam guardadas.
 
 **Ver a chance antes** testa tudo isso sem gastar stamina.
 
@@ -72,6 +77,8 @@ Em cima aparecem o que ele está fazendo e o que já rendeu. Num canto da tela f
 O time que já venceu num mapa volta direto, mesmo depois de recarregar a página. O bot só procura outro quando ele deixa de vencer ou a sua conta fica bem mais forte.
 
 **STOP** para e mantém os automáticos que você já tinha ligado. Outro **STOP** desliga tudo.
+
+Enquanto luta, ele cuida do resto: confirma a creche, sobe de tier, vende sobra, pega recompensa e já calcula a próxima batalha. Quem está lutando não é vendida nem gasta.
 
 ## 6. Automáticos
 

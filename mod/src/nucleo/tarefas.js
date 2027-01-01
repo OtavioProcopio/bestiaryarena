@@ -1,4 +1,5 @@
 // Fila de tarefas: uma longa por vez, ações curtas junto, e STOP cancelando tudo.
+import { calculating } from './conta.js';
 import { Halt } from './erros.js';
 import { notify } from './avisos.js';
 import { count, estado, run } from './estado.js';
@@ -35,14 +36,20 @@ export async function runQuick(name, fn, { auto = false } = {}) {
 
 // Dentro de uma tarefa longa: espera a vez para não mexer nas criaturas junto com um automático.
 export async function exclusive(mine, fn) {
-  while (estado.quick) { await sleep(200); checkEpoch(mine); }
+  await quiet(mine);
   estado.quick = true;
   try { return await fn(); } finally { estado.quick = false; }
 }
 
+// Espera a ação curta que já saiu terminar, para o time não perder ninguém entre a conferência e o Start.
+export async function quiet(mine) { while (estado.quick) { await sleep(200); checkEpoch(mine); } }
+
 // Entre procurar o time e começar a luta, os automáticos não mexem nas criaturas. Com a batalha rodando, o time
 // já está no mapa e fica protegido, então o resto do inventário pode ser cuidado.
 export const herdFree = () => !estado.busy || run.phase !== 'idle';
+// Vender sobra, consumir cópia e abrir pergaminho também podem durante uma conta: ela só escolhe a melhor de cada espécie, nunca as sobras,
+// e o time é conferido de novo antes de lutar. A creche leva as melhores, então ela espera a conta.
+export const sparesFree = () => herdFree() || calculating();
 
 // extra: { goal, keep, left } quando é o plano ou outra tarefa que luta (veja objetivos/objetivos.js).
 export async function runTask(name, fn, extra = {}) {

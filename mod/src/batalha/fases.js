@@ -1,8 +1,10 @@
 // Zerar fases.
 import { Halt } from '../nucleo/erros.js';
+import { ahead, joined } from './adiantar.js';
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight } from './preparo.js';
 import { TEST_TIMEOUT_MS } from './sandbox.js';
+import { skipOne } from './pular.js';
 import { percentOf, readyTeam, searchTeams, settled } from './times.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
@@ -26,8 +28,12 @@ export function growthWatch() {
 export const pendingRooms = () => huntRooms().filter((room) => !player().rooms?.[room.id]).sort((a, b) => Number(tooHard.has(a.id)) - Number(tooHard.has(b.id)));
 
 // Uma batalha de verdade no modo manual. Devolve true se venceu.
-async function fightOnce(roomId, team, mine) {
-  await readyToFight(roomId, team, mine);
+async function fightOnce(room, team, mine) {
+  if (await skipOne({ room, team }, mine)) return run.last === 'victory';
+  await ensureStamina(room.staminaCost, mine);
+  gotoRoom(room.id);
+  placeTeam(team, 'manual');
+  await readyToFight(room.id, team, mine);
   await startBattle();
   if (run.phase !== 'watching') throw new Halt('A batalha não começou.');
   await waitFor(() => run.phase === 'idle', TEST_TIMEOUT_MS, mine);
@@ -37,6 +43,8 @@ async function fightOnce(roomId, team, mine) {
   return run.last === 'victory';
 }
 
+const teamFor = async (room, mine, say = () => {}) => await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null)
+  ?? (await searchTeams(room.id, 'seguranca', say, mine, { quick: true })).teams[0];
 // enough: quem chamou diz a hora de parar; sem ele, vale o limite das configurações.
 export async function clearRooms(mine, enough = null) {
   const stuck = new Map(); // fases em que nenhum time serve por enquanto
@@ -52,24 +60,24 @@ export async function clearRooms(mine, enough = null) {
       if (battles >= limit) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
       gotoRoom(room.id);
       log('Fase ' + roomName(room.id) + ': conferindo o time...', '', true);
-      const team = await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null)
-        ?? (await searchTeams(room.id, 'seguranca', (percent) => { estado.doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine, { quick: true })).teams[0];
+      await joined('fase:' + room.id);
+      const team = await teamFor(room, mine, (percent) => { estado.doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; });
       if (percentOf(team) < cfg.clearChance) {
         stuck.set(room.id, percentOf(team));
         tooHard.add(room.id);
         log(roomName(room.id) + ': o melhor time vence só ' + percentOf(team) + '%. Pulei, sem gastar stamina. Procuro de novo quando a sua conta estiver mais forte.', 'warn');
         continue;
       }
+      // Enquanto esta roda, já procura o time da próxima fase.
+      const next = pendingRooms().find((x) => x.id !== room.id && !stuck.has(x.id));
+      if (next) ahead('fase:' + next.id, () => teamFor(next, mine), mine);
       let won = false;
       for (let n = 1; n <= cfg.clearTries && !won && !enough?.(); n++) {
         if (battles >= limit) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
-        await ensureStamina(room.staminaCost, mine);
-        gotoRoom(room.id);
-        placeTeam(team, 'manual');
         log(roomName(room.id) + ', tentativa ' + n + ' (' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
         battles++;
         estado.doing = 'fase ' + roomName(room.id) + ': lutando';
-        won = await fightOnce(room.id, team, mine);
+        won = await fightOnce(room, team, mine);
       }
       if (!won && enough?.()) return;
       if (won && !(await waitFor(() => player().rooms?.[room.id], 10000, mine))) throw new Halt('Venci, mas o jogo não registrou a fase. Recarregue a página.');
