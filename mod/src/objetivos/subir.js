@@ -2,14 +2,14 @@
 import { TOP, floorName, hasFloors, reached } from '../batalha/andares.js';
 import { fightUntil } from '../batalha/farmar.js';
 import { growthWatch } from '../batalha/fases.js';
-import { percentOf, searchTeams } from '../batalha/times.js';
+import { percentOf, readyTeam, searchTeams } from '../batalha/times.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
 import { estado } from '../nucleo/estado.js';
 import { contextOf, openRooms, roomName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
 import { checkEpoch } from '../nucleo/tarefas.js';
-import { learnersNow } from '../treino/grupo.js';
+import { fillGaps, learnersNow } from '../treino/grupo.js';
 
 const limit = () => Math.min(TOP, cfg.climbTo);
 // No boosted do dia o jogo não guarda o andar novo.
@@ -26,16 +26,14 @@ export function climbable({ room: only = '', top = limit() } = {}) {
     .sort((a, b) => reached(a.id) - reached(b.id) || a.staminaCost - b.staminaCost);
 }
 
-// O time do andar: primeiro com o máximo de quem ganha XP; se assim não vence com folga, o mais forte.
+// O time do andar: o que já venceu neste mapa segue subindo. Só procura outro quando ele não aguenta mais.
+// Se vence com folga e ninguém está aprendendo, troca quem dá por quem ganha XP.
 async function teamFor(room, floor, mine) {
-  const seconds = Math.max(1, Math.round(cfg.teamSeconds / 4));
-  const learners = new Map(learnersNow().map((x) => [x.m.id, 1]));
-  if (learners.size) {
-    const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds, quick: true, floor, learners });
-    const [team] = teams.filter((t) => percentOf(t) >= cfg.masterChance);
-    if (team) return team;
-  }
-  return (await searchTeams(room.id, 'seguranca', () => {}, mine, { seconds: seconds * 2, quick: true, floor })).teams[0] ?? null;
+  const team = await readyTeam(room.id, mine, { floor, min: cfg.clearChance }) ??
+    (await searchTeams(room.id, 'seguranca', () => {}, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 2)), quick: true, floor })).teams[0] ?? null;
+  const learners = new Set(learnersNow().map((x) => x.m.id));
+  if (!team || percentOf(team) < cfg.masterChance || !learners.size || team.criaturas.some((c) => learners.has(c.id))) return team;
+  return fillGaps(room, team, learners, mine, learners, floor);
 }
 
 // Sobe um andar deste mapa. enough: hora de parar antes. Devolve true se subiu.
@@ -48,7 +46,7 @@ export async function climbOnce(room, status, mine, enough = () => false) {
     log(roomName(room.id) + ': no ' + floorName(floor) + ' o melhor time vence só ' + (team ? percentOf(team) : 0) + '%. Fico no ' + floorName(floor - 1) + ', sem gastar stamina.', 'warn');
     return false;
   }
-  log(roomName(room.id) + ' no ' + floorName(floor) + ' (vence ' + percentOf(team) + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
+  log(roomName(room.id) + ' no ' + floorName(floor) + ' (vence ' + percentOf(team) + '%' + (team.from ? ', formação ' + team.from : '') + '): ' + team.criaturas.map((c) => c.nome).join(', ') + '.');
   const up = () => reached(room.id) >= floor;
   const from = estado.battles;
   await fightUntil({ room, floor, team, done: () => up() || enough(), what: 'subir ao ' + floorName(floor), status, mine, max: cfg.clearTries, min: cfg.clearChance });

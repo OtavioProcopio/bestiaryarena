@@ -1,4 +1,5 @@
 // Batalhas e eventos guardados no navegador.
+import { boardSetup, noteWin } from '../batalha/formacoes.js';
 import { notify } from '../nucleo/avisos.js';
 import { STORE_KEY } from '../nucleo/constantes.js';
 import { estado } from '../nucleo/estado.js';
@@ -42,16 +43,16 @@ export function recordBattle() {
   if (screen?.roomId && res.seed !== undefined && res.seed !== estado.pending?.seed && res.seed !== data.batalhas[data.batalhas.length - 1]?.k) {
     if (estado.pending && board.mode === 'autoplay') commitBattle(); // a seguinte já começou
     const room = globalThis.state.utils.ROOMS.find((x) => x.id === screen.roomId);
-    estado.pending = { seed: res.seed, screen, cost: Number(room?.floorRules?.[screen.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0, boosted: contextOf('daily')?.boostedMap?.roomId === screen.roomId };
+    estado.pending = { seed: res.seed, screen, team: boardSetup(), cost: Number(room?.floorRules?.[screen.floor ?? 0]?.staminaCost ?? room?.staminaCost) || 0, boosted: contextOf('daily')?.boostedMap?.roomId === screen.roomId };
   }
   const ended = board.openRewards === true || ['victory', 'defeat'].includes(contextOf('gameTimer')?.state) || (!board.gameStarted && board.mode === 'autoplay');
   if (estado.pending && ended) commitBattle();
 }
 function commitBattle() {
-  const { seed, screen, cost, boosted } = estado.pending;
+  const { seed, screen, cost, boosted, team } = estado.pending;
   estado.pending = null;
   tally.fights++;
-  if (screen.victory) tally.wins++;
+  if (screen.victory) { tally.wins++; noteWin(screen.roomId, screen.floor ?? 0, team); }
   const drop = screen.victory && screen.monsterDrop ? screen.monsterDrop : null;
   const genes = drop?.genes ? genesOf(drop.genes) : null;
   data.batalhas.push({

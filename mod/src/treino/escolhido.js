@@ -1,6 +1,6 @@
 // Treino no mapa que você escolheu, levando o máximo de criaturas que ganham XP e ainda vencendo.
 import { recall, remember, world } from '../batalha/memoria.js';
-import { percentOf, searchTeams } from '../batalha/times.js';
+import { percentOf, readyTeam, searchTeams } from '../batalha/times.js';
 import { takeOut } from '../inventario/vaga-creche.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt, Stuck } from '../nucleo/erros.js';
@@ -8,7 +8,7 @@ import { estado } from '../nucleo/estado.js';
 import { big } from '../nucleo/formato.js';
 import { contextOf, inDaycareNow, openRooms, player, roomName, speciesName } from '../nucleo/jogo.js';
 import { log } from '../nucleo/registro.js';
-import { fillGaps, learnersNow } from './grupo.js';
+import { fillGaps, learnersNow, seat } from './grupo.js';
 import { invest, planOf } from './maestria.js';
 import { xpOf } from './xp.js';
 
@@ -43,6 +43,11 @@ export async function pickedTeam({ room, id = null, min = cfg.masterChance }, st
     const team = await fillGaps(room, old.team, new Set([...learners.keys(), id]), mine);
     if (id || worth(team)) return { room, team, known: true, good: true };
   }
+  // A formação que já ganha aqui, com a fixa no lugar de alguém e as outras vagas para quem ganha XP.
+  const base = await readyTeam(room.id, mine, { min: Math.max(min, cfg.masterChance) });
+  const seated = base && (m ? await seat(room, base, m, mine) : base);
+  const ready = seated && await fillGaps(room, seated, new Set([...learners.keys(), id]), mine);
+  if (ready && (id || worth(ready))) { remember(key, room.id, ready, world()); return { room, team: ready, known: true, good: true }; }
   const seconds = Math.max(2, Math.round(cfg.teamSeconds / 2));
   let closest = null;
   // Primeiro com o máximo de vagas para quem ganha XP. Se assim não vence, com o time mais forte em volta da fixa.

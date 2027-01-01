@@ -85,6 +85,21 @@ test('creche: quem chegou ao máximo sai e entra outra que não faz falta', { pl
   await h.auto('care'); await h.says('entrou para treinar', 15000);
   assert.deepEqual(await h.calls(), [['inventory.removeFromDaycare', { slotId: '0' }], ['inventory.addToDaycare', { slotId: '0', monsterId: 'livre' }]]);
 });
+test('creche: entra a de cor mais alta que não está no máximo, não a que falta menos XP', { player: { daycareSlots: [{ id: '0', monsterId: null }] } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('quase', 1, 12, { exp: 29, tier: 0 }), mon('amarela', 2, 17, { exp: 3, tier: 0 }), mon('pronta', 3, 19, { exp: 30, tier: 0 })]; p.boardConfigs = { 'boo-0': [{ monsterId: 'amarela' }] }; game.ctx.board.boardConfig = []; });
+  await h.auto('care'); await h.says('85% (amarela), a prioridade', 12000); assert.deepEqual(await h.calls(), [['inventory.addToDaycare', { slotId: '0', monsterId: 'amarela' }]]);
+});
+test('creche: a de cor mais baixa dá a vaga a uma mais alta, só depois de confirmar o nível', { player: { daycareSlots: [{ id: '0', monsterId: 'verde', leftAt: Date.now() }] } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('verde', 1, 11, { exp: 5, tier: 0 }), mon('shiny', 2, 9, { exp: 3, tier: 0, shiny: true })]; p.boardConfigs = {}; game.ctx.board.boardConfig = []; });
+  await h.auto('care'); await h.page.waitForTimeout(6500); assert.equal((await h.calls()).length, 0);
+  await h.page.evaluate(() => { game.ctx.player.daycareSlots[0].leftAt = Date.now() - 61000; }); await h.says('entrou para treinar', 15000);
+  assert.deepEqual((await h.calls()).map((c) => c[0]), ['inventory.levelUpAtDaycare', 'inventory.removeFromDaycare', 'inventory.addToDaycare']); assert.equal((await h.calls())[2][1].monsterId, 'shiny');
+});
+test('vagas: amarela de espécie que ainda não está no tier máximo fica, mesmo sobrando e com tudo cheio', { player: { dust: 0, monsterContainerTierGold: 0, monsterContainerTierCoin: 0 } }, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('mestre', 1, 17, { exp: 45, tier: 4 }), mon('ratAmarelo', 1, 16.4, { exp: 5, tier: 0 }), mon('urso', 2, 17, { exp: 30, tier: 3 }), ...[1, 2, 3, 4, 5].map((n) => mon('ursoAmarelo' + n, 2, 16.2, { exp: 5, tier: 0 }))];
+    while (p.monsters.length < 40) p.monsters.push(mon('t' + p.monsters.length, 1, 9, { exp: 5, tier: 0, locked: true })); p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
+  await h.auto('sell'); await h.says('por 10 de poeira', 12000); await h.page.waitForTimeout(3000); assert.deepEqual(await h.calls(), [['inventory.monsterSqueezer', ['ratAmarelo']]]);
+}, { freeSlots: 5, protectGenes: 90 });
 test('stats: rola só as repetidas até a cor certa, nunca a principal, a trancada ou a que já serve', { player: { inventory: DICE } }, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { const p = game.ctx.player; p.monsters = [mon('main', 1, 17, { exp: 30, tier: 1 }), mon('azul', 1, 12, { exp: 5, tier: 0 }), mon('f1', 1, 8, { exp: 5, tier: 0 }), mon('f2', 1, 9, { exp: 5, tier: 0 }), mon('presa', 1, 8, { exp: 5, tier: 0, locked: true })]; p.boardConfigs = {}; p.daycareSlots = []; game.ctx.board.boardConfig = []; });
   await h.menu('Rodar stats'); await h.page.locator('.tabs button', { hasText: 'Cópias' }).click(); await h.page.locator('.body .near').first().click(); assert.equal((await h.calls()).length, 0);

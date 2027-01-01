@@ -46,10 +46,11 @@ const STRONG = 50;
 const prize = (m, x, strong) => (!x.done && strong.has(m.gameId) && genesOf(m) >= RARITY_FROM[2] && x.score < STRONG ? { ...x, score: STRONG + genesOf(m) / 100, why: 'última opção: é das mais fortes do ranking' } : x);
 
 const USELESS = 15; // abaixo daqui não serve de cópia sem gastar dados
-// Primeiro vende o que não tem uso. Só depois espreme amarela sem uso, vende cópia guardada e, por último, espreme amarela que serviria de cópia.
+// Primeiro vende o que não tem uso. Só depois espreme as amarelas e, por último, vende cópia guardada.
 const turn = (x) => (x.score < USELESS ? 0 : 2) + (x.action === 'espremer' ? 1 : 0);
 
 // Sobras, na ordem em que saem, já com o destino que rende mais.
+// Amarela só sai quando a espécie já está no tier máximo. As outras ficam guardadas.
 // A melhor de cada espécie, as de time, equipadas, trancadas, shiny, treinadas e com genes protegidos nunca entram.
 // byHand: você pediu, então a lista do que não pode não vale.
 export function roomPlan(byHand = false) {
@@ -65,7 +66,7 @@ export function roomPlan(byHand = false) {
   }
   return sellable(null, 101).filter((m) => !estado.handRolled.has(String(m.id)) && m.gameId !== estado.hunting && !main.has(m.id))
     .map((m) => ({ m, action: canSqueeze(m) ? 'espremer' : 'vender', ...prize(m, worth(m, plans.get(m.gameId), mastered), strong) }))
-    .filter((x) => x.score < KEEP_FROM && (cfg.squeezeAuto || x.action !== 'espremer') && (byHand || can(x.action === 'espremer' ? 'squeeze' : 'sell'))).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
+    .filter((x) => x.score < KEEP_FROM && (x.done || genesOf(x.m) < SQUEEZE.genes) && (cfg.squeezeAuto || x.action !== 'espremer') && (byHand || can(x.action === 'espremer' ? 'squeeze' : 'sell'))).sort((a, b) => turn(a) - turn(b) || a.score - b.score);
 }
 
 async function squeeze(id, mine) {

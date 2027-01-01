@@ -8,7 +8,7 @@ export const FIELDS = {
   allow: [
     ['allowSell', 'Vender as sobras', 1, 0, 1],
     ['allowEvolve', 'Consumir cópias para subir o tier', 1, 0, 1],
-    ['squeezeAuto', 'Espremer amarelas sem uso', 1, 0, 1],
+    ['squeezeAuto', 'Espremer amarelas de espécies que já estão no tier máximo', 1, 0, 1],
     ['allowPotion', 'Beber poção de stamina', 1, 0, 1],
     ['allowFuse', 'Juntar pergaminhos', 1, 0, 1],
     ['allowOpen', 'Abrir pergaminhos', 1, 0, 1],

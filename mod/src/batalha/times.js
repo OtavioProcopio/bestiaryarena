@@ -1,9 +1,10 @@
 // Procura do melhor time e times lembrados.
 import { Halt } from '../nucleo/erros.js';
+import { TEAMS_KEY, boardSetup, knownSetups, loadTeams, rebuild } from './formacoes.js';
 import { engine } from './motor.js';
 import { cfg } from '../nucleo/config.js';
 import { STORE_KEY } from '../nucleo/constantes.js';
-import { contextOf, genesOf, player, roomNow, speciesName } from '../nucleo/jogo.js';
+import { genesOf, player, roomNow, speciesName } from '../nucleo/jogo.js';
 import { checkEpoch, pause } from '../nucleo/tarefas.js';
 
 const SEARCH_GOALS = {
@@ -12,9 +13,8 @@ const SEARCH_GOALS = {
   seguranca: (f, a) => 100 * f.alive / a.maxTeam + 10 * (1 - f.ticks / a.maxTicks)
 };
 const SCREEN_SEEDS = 3;
+const STALE = 0.2; // parte do tempo sem melhorar que já basta para parar
 const RACE_SEEDS = 12; // quem vence todas as primeiras é posto à prova em mais batalhas, para não ser só sorte
-export const TEAMS_KEY = STORE_KEY + '-times'; // melhores times já achados, por mapa
-export const loadTeams = () => { try { return JSON.parse(localStorage.getItem(TEAMS_KEY)) || {}; } catch (_) { return {}; } };
 // O que o bot já sabe de cada mapa: { v: % de vitória, t: ticks, em: quando, falta: [linhas da análise] }
 const MAPS_KEY = STORE_KEY + '-mapas';
 export const loadMaps = () => { try { return JSON.parse(localStorage.getItem(MAPS_KEY)) || {}; } catch (_) { return {}; } };
@@ -23,7 +23,7 @@ export function noteMap(roomId, info) {
   try { localStorage.setItem(MAPS_KEY, JSON.stringify({ ...all, [roomId]: { p: all[roomId]?.p, ...info, em: Date.now() } })); } catch (_) { /* sem espaço: só não lembra */ }
 }
 // Força da conta em um número: níveis das 15 melhores e tiers dos 15 melhores itens. Só cresce quando algo melhora de verdade.
-const STRONGER = 15; // quanto precisa crescer para valer procurar outro time num mapa já calculado
+const STRONGER = 30; // quanto precisa crescer para valer procurar outro time num mapa já calculado
 function power() {
   const { monsters, equips } = player();
   const top = (list) => list.filter(Number.isFinite).sort((a, b) => b - a).slice(0, 15).reduce((a, b) => a + b, 0);
@@ -51,37 +51,58 @@ function summary(team, all) {
   };
 }
 
-// Luta em memória com um time pronto. team: [{ m, e, tile }]
-export async function rateTeam(roomId, team, mine, fights = FINAL_SEEDS, floor = 0) {
+// Notas já dadas nesta sessão: o mesmo time no mesmo mapa não luta de novo em memória, a menos que tenha mudado.
+const rated = new Map();
+const SURE = 0.9; // um time com esta nota só melhora quando sobe de nível: a nota continua valendo
+const growth = ({ m }) => [globalThis.state.utils.expToCurrentLevel(m.exp), m.tier ?? 0, genesOf(m)];
+// Luta em memória com um time pronto. team: [{ m, e, tile }]. min: para assim que não dá mais para chegar nesta chance (%).
+export async function rateTeam(roomId, team, mine, fights = FINAL_SEEDS, floor = 0, min = 0) {
   const sim = engine();
   const place = sim.arena(roomId, floor);
+  const key = [roomId, floor, place.villains.map((v) => v.gameId + ':' + v.tileIndex + ':' + v.level), ...team.map((x) => [x.m.id, x.e ? x.e.id + ':' + x.e.tier : '', x.tile].join('/')).sort()].join('|');
+  const now = team.map((x) => x.m.id).sort().flatMap((id) => growth(team.find((x) => x.m.id === id)));
+  const old = rated.get(key);
+  if (old && old.all.length >= fights && now.every((n, i) => (old.won >= SURE ? n >= old.at[i] : n === old.at[i]))) return summary(team, old.all);
   const all = [];
-  for (let i = 0; i < fights; i++) { if (i % 2 === 0) { await pause(); checkEpoch(mine); } all.push(sim.fight(place, team, randomSeed())); }
+  const lose = Math.floor(fights * (100 - min) / 100); // quantas pode perder e ainda chegar ao mínimo
+  for (let i = 0; i < fights && all.filter((f) => !f.won).length <= lose; i++) { if (i % 2 === 0) { await pause(); checkEpoch(mine); } all.push(sim.fight(place, team, randomSeed())); }
+  if (all.length === fights) {
+    if (rated.size > 500) rated.clear();
+    rated.set(key, { all, at: now, won: all.filter((f) => f.won).length / all.length });
+  }
   return summary(team, all);
 }
 
-// Times guardados deste mapa que ainda dão para montar, com as criaturas como elas estão hoje.
-function savedTeams(roomId, p) {
-  const inDaycare = new Set((p.daycareSlots || []).map((d) => String(d?.monsterId)));
-  const byId = (list, id) => list.find((x) => String(x.id) === String(id));
-  return (loadTeams()[roomId] || [])
-    .map((setup) => setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) : null, tile: b.tileIndex })))
-    .filter((team) => team.length && team.every((x) => x.m && x.e !== undefined && !inDaycare.has(String(x.m.id))));
+// Uma formação que já se conhece neste mapa e ainda vence, sem procurar nada: usa a primeira que passa com folga, ou a melhor delas.
+// min: abaixo disto não serve, e nem vale terminar de testar. Sem min, devolve a melhor mesmo fraca. null = nenhuma.
+const KNOWN_GOOD = 90;
+const MOST_KNOWN = 8;
+export async function readyTeam(roomId, mine, { floor = 0, min = 0 } = {}) {
+  const place = engine().arena(roomId, floor);
+  const tried = new Set();
+  let best = null;
+  for (const { setup, from } of knownSetups(roomId, floor)) {
+    const team = rebuild(setup);
+    if (!team || team.length > place.maxTeam || !team.every((x) => place.tiles.includes(x.tile)) || new Set(team.map((x) => x.m.gameId)).size < team.length) continue;
+    const key = team.map((x) => x.m.id + '/' + (x.e?.id ?? '') + '/' + x.tile).sort().join();
+    if (tried.has(key)) continue;
+    tried.add(key);
+    const now = { ...await rateTeam(roomId, team, mine, FINAL_SEEDS, floor, min), from };
+    if (percentOf(now) >= Math.max(min, KNOWN_GOOD)) return now;
+    if (percentOf(now) >= min && (!best || now.vitoria > best.vitoria)) best = now;
+    if (tried.size >= MOST_KNOWN) break;
+  }
+  return best;
 }
-// O melhor time guardado, posto à prova de novo. null = nenhum serve mais.
-export async function bestSaved(roomId, mine) {
-  const teams = [];
-  for (const team of savedTeams(roomId, player())) teams.push(await rateTeam(roomId, team, mine));
-  teams.sort((a, b) => b.vitoria - a.vitoria || (a.ticks ?? Infinity) - (b.ticks ?? Infinity));
-  return teams[0] ?? null;
-}
+// Já foi procurado com a conta deste tamanho e nem chegou perto: procurar de novo daria no mesmo.
+export const hopeless = (roomId, min) => settled(roomId) && loadMaps()[roomId].v < min - 10;
 
 // Procura o melhor time lutando de verdade no motor do jogo: muda criatura, item e casa e guarda o que melhora.
 // learners: ids das que precisam de XP; aí vale o time que vence levando o máximo delas.
 // deck: { monsters, equips } imaginados, para saber o que mudaria o resultado; nada disso é guardado.
 // starts: times já conhecidos, de onde a procura também parte.
 // floor: andar do mapa. O que se acha acima do primeiro não entra nos times guardados do mapa.
-// must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem.
+// must: criatura obrigatória no time. quick: para assim que um time vencer todas as batalhas de triagem; 'calma' ainda procura um mais rápido, e para quando deixa de melhorar.
 export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must = null, quick = false, learners = null, deck = null, starts = [], floor = 0 } = {}) {
   const sim = engine();
   const p = deck ? { ...player(), ...deck } : player();
@@ -146,6 +167,7 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
 
   const KEEP = 12;
   let best = []; // os melhores, um por combinação de espécies
+  let improved = Date.now(); // última vez que o primeiro lugar melhorou
   const group = (t) => t.map((x) => x.m.id).sort().join('+');
   const keyOf = (t) => t.map((x) => x.m.id + '/' + (x.e?.id ?? '') + '/' + x.tile).sort().join('+');
   const tried = new Set();
@@ -159,19 +181,22 @@ export async function searchTeams(roomId, goal, onProgress, mine, { seconds = cf
     if (points <= bar - 60) return;
     if (all.every((f) => f.won)) ({ points } = await score(team, seeds));
     if (points <= bar) return;
+    if (!(points <= best[0]?.points)) improved = Date.now();
     best = [...best.filter((x) => x.group !== group(team)), { team, points, group: group(team) }].sort((a, b) => b.points - a.points).slice(0, KEEP);
   }
   // Começa também pelos times que já existem: o que está no mapa, o que você salvou e os que o bot já achou aqui.
   const byId = (list, id) => list.find((x) => String(x.id) === String(id));
-  const onBoard = roomNow()?.id === roomId ? (contextOf('board').boardConfig || []).filter((b) => b.type === 'player').map((b) => ({ monsterId: b.databaseId, equipId: b.equipId, tileIndex: b.tileIndex })) : [];
-  for (const setup of [onBoard, p.boardConfigs?.[roomId + '-0'] || [], ...(loadTeams()[roomId] || []), ...starts]) {
+  for (const setup of [roomNow()?.id === roomId ? boardSetup() : [], ...knownSetups(roomId, floor).map((x) => x.setup), ...starts]) {
     const team = setup.map((b) => ({ m: byId(p.monsters, b.monsterId), e: b.equipId ? byId(p.equips, b.equipId) ?? null : null, tile: b.tileIndex }));
     if (team.length && team.every((x) => x.m && !inDaycare.has(String(x.m.id)) && place.tiles.includes(x.tile))) await consider(team);
   }
 
   const begin = Date.now();
   const limit = seconds * 1000;
-  while (Date.now() - begin < limit && !(quick && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place.maxTeam) : 1000))) {
+  // quick também para quando já há um time que vence e faz tempo que nada melhora: o resto da espera não mudaria quase nada.
+  const winning = learners ? 200 : 1000;
+  const settledDown = () => best[0]?.points >= winning && Date.now() - improved > limit * STALE;
+  while (Date.now() - begin < limit && !(quick && settledDown()) && !(quick === true && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place.maxTeam) : 1000))) {
     // No começo sorteia mais; depois refina os melhores.
     const wild = !best.length || Math.random() < (Date.now() - begin < limit / 5 ? 0.6 : 0.08);
     const team = wild ? Array.from({ length: Math.min(place.maxTeam, creatures.length) }, (_, i) => (must && !i ? { ...fresh(), m: must } : fresh())) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);

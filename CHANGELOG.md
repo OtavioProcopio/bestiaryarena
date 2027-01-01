@@ -1,5 +1,14 @@
 # Versões
 
+## 0.29.0
+- **Muito menos espera:** se a sala já tem uma formação que ganha, ela entra direto, sem calcular. Vale a que você salvou no jogo, a última que venceu ali e a que o bot já calculou. Upar e masterizar partem dela e só trocam quem não ganha XP.
+- Subir a porcentagem usa o time que venceu o andar de baixo, em vez de procurar dois times por andar.
+- Quando precisa procurar, para assim que o time deixa de melhorar. Mapa em que já se viu que não dá não é procurado de novo a toda hora.
+- O treino não é mais interrompido para trocar por um time só um pouco diferente: a troca precisa render 15% a mais.
+- **Creche com prioridade:** entra a de cor mais alta que ainda não está no nível máximo, e a shiny conta como amarela. Antes entrava a que faltava menos XP.
+- **Espremer:** com o bestiário cheio, só vira poeira a amarela de espécie que já está no tier máximo. Todas as outras amarelas ficam guardadas. Dá para desligar em Configurações > O bot pode.
+
+
 ## 0.28.0
 - **O plano é seu.** A tela inicial agora é uma lista de passos. Dá para arrastar, tirar, incluir, trocar a criatura, o mapa e onde parar, com Desfazer, mesmo com o bot rodando. Na primeira vez ela já vem montada, e quando acaba o bot segue com o que mais rende.
 - **Masterizar é um passo só, em ciclo:** caçar, upar, subir o tier e repetir. A linha do passo mostra em que ponto está.

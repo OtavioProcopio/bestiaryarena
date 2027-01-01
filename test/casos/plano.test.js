@@ -62,7 +62,7 @@ test('plano: caçada longa de sugestão dá a vez aos outros e volta; a que é s
   await useEngine(h); await three(h); await idle(h); await h.page.evaluate(() => { game.ctx.player.monsters[0].exp = 30;
 setInterval(() => { const a = game.ctx.board.autoplay; if (a.state === 'running') game.ctx.board.autoplay = { ...a, session: { ...a.session, completedRuns: a.session.completedRuns + 3 } }; }, 400); });
   await plano(h, [master('rato'), up('urso', { until: 29 })]); await h.says('Plano: Masterizar Rat', 20000); await h.says('Adianto os outros passos e volto', 90000); await h.says('Plano: Upar Bear', 20000);
-  assert(/^Volto já/.test(await h.page.locator('.pc .sub').first().innerText())); await h.click('STOP');
+  await h.page.locator('.pc .sub', { hasText: /^Volto já/ }).first().waitFor(); await h.click('STOP');
 }, { teamSeconds: 1 });
 test('plano: para no limite de batalhas e continua de onde parou', {}, async (h) => {
   await useEngine(h); await three(h); await idle(h);

@@ -2,8 +2,8 @@
 import { Halt, Stuck } from '../nucleo/erros.js';
 import { startBattle } from '../batalha/autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from '../batalha/preparo.js';
-import { recall, remember, world } from '../batalha/memoria.js';
-import { percentOf, searchTeams } from '../batalha/times.js';
+import { recall, remember } from '../batalha/memoria.js';
+import { hopeless, percentOf, readyTeam, searchTeams } from '../batalha/times.js';
 import { tally } from '../historico/batalhas.js';
 import { dropSpots } from '../historico/chances.js';
 import { bodiesMissing, copyTiers, diceCloses, diceFits, rollCopies } from '../inventario/dados-stats.js';
@@ -17,6 +17,7 @@ import { log } from '../nucleo/registro.js';
 import { battleCap, checkEpoch, exclusive } from '../nucleo/tarefas.js';
 import { lockedText } from './copias.js';
 import { masteryList, missingText, planOf, upgradeTier } from './maestria.js';
+import { fillGaps, seat } from './grupo.js';
 import { learnerWorth, pickedTeam, roomFor, tooWeak } from './escolhido.js';
 import { sequence } from './ranking.js';
 import { xpOf } from './xp.js';
@@ -37,14 +38,15 @@ function trainingRooms(plan) {
   return rooms.filter((x) => Number.isFinite(x.total)).sort((a, b) => a.total - b.total || b.same - a.same).slice(0, 15);
 }
 
-// A conta vale enquanto a meta e os mapas abertos forem os mesmos.
+// A conta vale por um dia enquanto a meta for a mesma. Mapa novo aberto entra na próxima.
+const DAY = 86400000;
 const keyOf = (plan) => 'criatura:' + plan.m.id + (plan.expLeft ? ':xp' : ':copias');
-const signOf = (plan) => '2/' + world() + '/' + plan.tier + '/' + (copyTiers().length > 0);
+const signOf = (plan) => '3/' + (plan.expLeft ? '' : plan.rarity + '/' + (copyTiers().length > 0));
 async function lastTraining(plan, mine) {
   const forExp = plan.expLeft > 0;
   if (forExp ? inDaycareNow(plan.m.id) : bestiary()?.full) return null;
   const old = await recall(keyOf(plan), forExp ? cfg.masterChance : cfg.copyChance, mine);
-  if (!old || old.sign !== signOf(plan) || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
+  if (!old || old.sign !== signOf(plan) || Date.now() - (old.info.since ?? 0) > DAY || (forExp && !old.team.criaturas.some((c) => c.id === plan.m.id))) return null;
   const needy = new Set(masteryList({ shinies: true }).filter((x) => x.expLeft).map((x) => x.m.id));
   log('Time guardado para ' + speciesName(plan.m) + ' em ' + roomName(old.room.id) + ', sem recalcular.');
   return { room: old.room, team: old.team, forExp, same: old.info.same, along: old.team.criaturas.filter((c) => c.id !== plan.m.id && needy.has(c.id)).map((c) => c.nome) };
@@ -73,8 +75,14 @@ async function pickTraining(plan, status, mine, where) {
   const old = await lastTraining(plan, mine);
   if (old) return old;
   const spot = await findTraining(plan, status, mine);
-  remember(keyOf(plan), spot.room.id, spot.team, signOf(plan), { same: spot.same });
+  remember(keyOf(plan), spot.room.id, spot.team, signOf(plan), { same: spot.same, since: Date.now() });
   return spot;
+}
+// A formação que já ganha neste mapa, com a fixa dentro e quem ganha XP nas outras vagas. null = precisa procurar.
+async function readyFor(room, m, learners, mine) {
+  const base = await readyTeam(room.id, mine, { min: m ? cfg.masterChance : cfg.copyChance });
+  const team = base && (m ? await seat(room, base, m, mine) : base);
+  return team && percentOf(team) >= cfg.masterChance ? fillGaps(room, team, new Set([...learners.keys(), m?.id]), mine) : team;
 }
 async function findTraining(plan, status, mine) {
   const { m } = plan;
@@ -90,6 +98,9 @@ async function findTraining(plan, status, mine) {
   for (const [i, { room, same }] of rooms.entries()) {
     estado.doing = 'treino: testando ' + roomName(room.id);
     status('Testando ' + roomName(room.id) + ' (' + (i + 1) + ' de ' + rooms.length + ')...');
+    const ready = await readyFor(room, forExp ? m : null, learners, mine);
+    if (ready) return { room, team: ready, forExp, same, along: ready.criaturas.filter((c) => c.id !== m.id && learners.has(c.id)).map((c) => c.nome) };
+    if (hopeless(room.id, forExp ? cfg.masterChance : cfg.copyChance)) continue;
     // Mapa onde a espécie cai merece mais tempo de procura: costuma ser o único.
     const seconds = Math.max(5, Math.round(cfg.teamSeconds / (same || !forExp ? 1 : 4)));
     // O time leva junto quem ainda precisa de XP, se continuar vencendo com folga. Treinando, a escolhida é fixa.

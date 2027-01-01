@@ -29,7 +29,7 @@ test('fases: não gasta stamina na que não dá', {}, async (h) => {
   await useEngine(h, true); await plano(h, [{ do: 'zerar' }]); await h.says('Travou em: Sewers (0%)'); assert.equal((await board(h)).starts, 0);
 }, { teamSeconds: 1 });
 test('fases: STOP para tudo', {}, async (h) => {
-  await useEngine(h); await plano(h, [{ do: 'zerar' }]); await h.click('STOP'); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
+  await useEngine(h); await h.page.evaluate(() => { game.vence = () => Math.random() < 0.5; }); await plano(h, [{ do: 'zerar' }]); await h.click('STOP'); await h.page.waitForTimeout(1500); assert.equal((await board(h)).starts, 0);
 }, { teamSeconds: 1 });
 test('fases: desiste após as tentativas e respeita a falta de stamina', { lose: true, stamina: 5 }, async (h) => {
   await useEngine(h); await plano(h, [{ do: 'zerar' }]); await h.says('Stamina insuficiente (2)', 15000); assert.equal((await board(h)).starts, 1);
@@ -60,5 +60,19 @@ test('iniciar: time que perde não gasta stamina', {}, async (h) => {
 test('iniciar: trocar de mapa durante a procura cancela', {}, async (h) => {
   await useEngine(h); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.page.getByText('Procurando o melhor time').waitFor(); await h.page.evaluate(() => { game.ctx.board.selectedMap.selectedRoom.id = 'boo'; });
   await h.says('Você trocou de mapa'); assert.equal((await board(h)).starts, 0);
+}, { teamSeconds: 2 });
+test('formação: a que você salvou no jogo e vence entra direto, sem procurar', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => { game.ctx.player.boardConfigs = { 'r-0': [{ monsterId: 'boa', equipId: null, tileIndex: 5 }] }; });
+  await plano(h, [{ do: 'zerar' }]); await h.says('tentativa 1', 5000);
+  assert.deepEqual((await board(h)).allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 5]]);
+}, { teamSeconds: 60 });
+test('formação: o time que venceu de verdade é lembrado e volta; quando para de vencer, procura outro', {}, async (h) => {
+  await useEngine(h); const reset = () => h.page.evaluate(() => { const c = game.ctx; c.board.autoplay = { state: 'initial', session: { completedRuns: 0 } }; c.board.gameStarted = false; c.board.openRewards = false; c.board.serverResults = undefined; c.gameTimer = { state: 'initial' }; c.board.boardConfig = []; });
+  await h.page.evaluate(() => { const b = game.ctx.board; b.boardConfig = [{ type: 'player', databaseId: 'boa', equipId: null, tileIndex: 7 }]; b.serverResults = { seed: 9, rewardScreen: { victory: true, roomId: 'r', floor: 0, gameTicks: 90, expReward: 1, loot: {} } }; b.openRewards = true; });
+  await h.page.waitForFunction(() => JSON.parse(localStorage.getItem('bestiarybot-ng-vitorias') || '{}').r?.[0]?.s[0].monsterId === 'boa');
+  await reset(); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.says('formação que já venceu aqui', 5000);
+  assert.deepEqual((await board(h)).allies.map((a) => [a.databaseId, a.tileIndex]), [['boa', 7]]);
+  await h.click('STOP'); await h.page.waitForTimeout(2500); await reset(); await h.page.evaluate(() => { game.vence = (t) => t.length > 1; });
+  await h.load(); await h.menu('Iniciar batalha'); await h.click('Começar'); await h.says('Melhor time em Sewers', 9000); assert.equal((await board(h)).allies.length, 2);
 }, { teamSeconds: 2 });
 };

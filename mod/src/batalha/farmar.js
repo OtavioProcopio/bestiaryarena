@@ -2,7 +2,7 @@
 import { Halt } from '../nucleo/erros.js';
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight, sessionEnd } from './preparo.js';
-import { bestSaved, percentOf, searchTeams, settled } from './times.js';
+import { percentOf, readyTeam, searchTeams, settled } from './times.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { tally } from '../historico/batalhas.js';
 import { cfg } from '../nucleo/config.js';
@@ -12,10 +12,10 @@ import { log } from '../nucleo/registro.js';
 import { battleCap } from '../nucleo/tarefas.js';
 
 const TRIES = 6;
-const KNOWN_GOOD = 90; // abaixo disto, só procura de novo se a conta ficou mais forte desde a última vez
+// Formação que já ganha entra direto. Só procura quando não há nenhuma.
 async function knownTeam(roomId, mine) {
-  const saved = await bestSaved(roomId, mine);
-  if (saved && (settled(roomId) || percentOf(saved) >= Math.max(KNOWN_GOOD, cfg.copyChance))) return saved;
+  const saved = await readyTeam(roomId, mine, { min: cfg.copyChance }) ?? (settled(roomId) ? await readyTeam(roomId, mine) : null);
+  if (saved) return saved;
   return (await searchTeams(roomId, 'velocidade', () => {}, mine, { quick: true })).teams[0];
 }
 // Testa os mapas do melhor para o pior e luta no primeiro em que um time vence. max: para sem erro ao chegar neste número.
@@ -28,7 +28,7 @@ export async function farmBest({ spots, done, what, status, mine, max, picker = 
     estado.doing = what + ': testando ' + roomName(room.id);
     const team = await picker?.next(room) ?? await knownTeam(room.id, mine);
     const chance = team ? percentOf(team) : 0;
-    if (chance >= cfg.copyChance) { log(what[0].toUpperCase() + what.slice(1) + ' em ' + roomName(room.id) + ' (vence ' + chance + '%): ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good'); return fightUntil({ room, team, done, what, status, mine, max, picker }); }
+    if (chance >= cfg.copyChance) { log(what[0].toUpperCase() + what.slice(1) + ' em ' + roomName(room.id) + ' (vence ' + chance + '%' + (team.from ? ', formação ' + team.from : '') + '): ' + team.criaturas.map((c) => c.nome).join(', ') + '.', 'good'); return fightUntil({ room, team, done, what, status, mine, max, picker }); }
     if (!closest || chance > closest.chance) closest = { chance, name: roomName(room.id) };
   }
   throw new Halt(closest ? 'O melhor time vence só ' + closest.chance + '% em ' + closest.name + ' e o mínimo é ' + cfg.copyChance + '%. Não vou gastar stamina.' : 'Nenhum mapa aberto dá isto hoje.');

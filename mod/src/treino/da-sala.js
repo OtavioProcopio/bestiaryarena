@@ -1,6 +1,6 @@
 // Farmar levando no time as criaturas que caem no próprio mapa: elas ganham XP enquanto as cópias caem.
-import { percentOf, searchTeams } from '../batalha/times.js';
-import { recall, remember, world } from '../batalha/memoria.js';
+import { percentOf, readyTeam, searchTeams } from '../batalha/times.js';
+import { gaveUp, giveUp, recall, remember, world } from '../batalha/memoria.js';
 import { speciesIn } from '../historico/chances.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
@@ -27,13 +27,19 @@ async function localTeam(room, status, mine, closest = () => {}) {
   const count = (t) => t.criaturas.reduce((sum, c) => sum + (ids.has(c.id) ? worth.get(c.id) || 0 : 0), 0);
   const key = 'sala:' + room.id;
   const sign = world() + '/' + whoOf(room.id);
+  const growing = new Set(learnersNow(true).map((x) => x.m.id));
   const old = await recall(key, cfg.masterChance, mine);
-  if (old && old.sign === sign && count(old.team)) return old.team;
+  if (old && count(old.team)) return fillGaps(room, old.team, growing, mine, ids);
+  if (gaveUp(key, sign)) return null;
+  // A formação que já ganha aqui, trocando quem não aprende por quem cai neste mapa.
+  const base = await readyTeam(room.id, mine, { min: cfg.masterChance });
+  const swapped = base && await fillGaps(room, base, ids, mine, ids);
+  if (swapped && count(swapped)) { remember(key, room.id, swapped, sign); return swapped; }
   status('Procurando um time em ' + roomName(room.id) + ' com ' + mates.map(speciesName).join(' e ') + '...');
   const { teams } = await searchTeams(room.id, 'velocidade', () => {}, mine, { seconds: Math.max(2, Math.round(cfg.teamSeconds / 2)), quick: true, learners: new Map(mates.map((m) => [m.id, worth.get(m.id) || 0])) });
   const [best] = teams.filter((t) => percentOf(t) >= cfg.masterChance && count(t)).sort((a, b) => count(b) - count(a) || b.vitoria - a.vitoria);
-  if (!best) { closest(Math.max(0, ...teams.filter(count).map(percentOf))); return null; }
-  const team = await fillGaps(room, best, new Set(learnersNow(true).map((x) => x.m.id)), mine, ids);
+  if (!best) { giveUp(key, room.id, sign); closest(Math.max(0, ...teams.filter(count).map(percentOf))); return null; }
+  const team = await fillGaps(room, best, growing, mine, ids);
   remember(key, room.id, team, sign);
   return team;
 }

@@ -3,7 +3,7 @@ import { Halt } from '../nucleo/erros.js';
 import { startBattle } from './autoplay.js';
 import { ensureStamina, placeTeam, readyToFight } from './preparo.js';
 import { TEST_TIMEOUT_MS } from './sandbox.js';
-import { bestSaved, percentOf, searchTeams, settled } from './times.js';
+import { percentOf, readyTeam, searchTeams, settled } from './times.js';
 import { cfg } from '../nucleo/config.js';
 import { estado, run } from '../nucleo/estado.js';
 import { gotoRoom, openRooms, player, roomName } from '../nucleo/jogo.js';
@@ -51,9 +51,8 @@ export async function clearRooms(mine, enough = null) {
       if (battles >= limit) throw new Halt('Limite de ' + cfg.clearBattles + ' batalhas atingido.');
       gotoRoom(room.id);
       log('Fase ' + roomName(room.id) + ': conferindo o time...');
-      const saved = await bestSaved(room.id, mine);
-      const team = saved && (settled(room.id) || percentOf(saved) >= Math.max(90, cfg.clearChance)) ? saved
-        : (await searchTeams(room.id, 'seguranca', (percent) => { estado.doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine)).teams[0];
+      const team = await readyTeam(room.id, mine, { min: cfg.clearChance }) ?? (settled(room.id) ? await readyTeam(room.id, mine) : null)
+        ?? (await searchTeams(room.id, 'seguranca', (percent) => { estado.doing = 'fase ' + roomName(room.id) + ': time ' + percent + '%'; }, mine, { quick: true })).teams[0];
       if (percentOf(team) < cfg.clearChance) {
         stuck.set(room.id, percentOf(team));
         tooHard.add(room.id);

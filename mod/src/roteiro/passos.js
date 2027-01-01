@@ -5,7 +5,8 @@ import { itemSpots, disenchant, dustOf, forge, forgeCost, forgePair, spareEquips
 import { bodiesMissing } from '../inventario/dados-stats.js';
 import { makeRoom, roomPlan, slotsFree } from '../inventario/espaco.js';
 import { pendingRooms } from '../batalha/fases.js';
-import { loadMaps, loadTeams } from '../batalha/times.js';
+import { loadTeams } from '../batalha/formacoes.js';
+import { loadMaps } from '../batalha/times.js';
 import { cfg } from '../nucleo/config.js';
 import { big } from '../nucleo/formato.js';
 import { contextOf, genesOf, hasFlag, hasFlagB, itemName, player, roomName, speciesName, stock } from '../nucleo/jogo.js';

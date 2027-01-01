@@ -2,7 +2,7 @@
 import { RED, ceiling, floorName, hasFloors, reached, sealedChance } from '../batalha/andares.js';
 import { fightUntil } from '../batalha/farmar.js';
 import { recall, remember, world } from '../batalha/memoria.js';
-import { percentOf, rateTeam, searchTeams } from '../batalha/times.js';
+import { percentOf, rateTeam, readyTeam, searchTeams } from '../batalha/times.js';
 import { dropSpots } from '../historico/chances.js';
 import { ensureRoom } from '../inventario/espaco.js';
 import { cfg } from '../nucleo/config.js';
@@ -49,6 +49,8 @@ async function teamOn(room, floor, known, mine, seconds = Math.max(1, Math.round
     const again = await rateTeam(room.id, known.pecas, mine, undefined, floor);
     if (percentOf(again) >= cfg.copyChance) return again;
   }
+  const ready = await readyTeam(room.id, mine, { floor, min: cfg.copyChance });
+  if (ready) return ready;
   return (await searchTeams(room.id, 'seguranca', () => {}, mine, { seconds, quick: true, floor, starts: known ? [setupOf(known)] : [] })).teams[0] ?? null;
 }
 
