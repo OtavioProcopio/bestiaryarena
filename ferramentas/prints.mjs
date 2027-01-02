@@ -136,6 +136,23 @@ async function tour({ page, main }, prefix, shoot) {
     await shoot('melhor-time', 'Melhor time');
     await close('Melhor time');
   }
+  if (prefix) {
+    await menu('Melhor time');
+    const team = page.getByRole('dialog', { name: 'Melhor time', exact: true });
+    await team.getByRole('button', { name: 'Mapa atual' }).click();
+    await wait(4000);
+    await shoot(prefix + 'melhor-time');
+    await team.getByRole('button', { name: 'Minimizar' }).click();
+    await wait(400);
+    await shoot(prefix + 'minimizado');
+    await page.locator('.corner').click();
+    await team.getByRole('button', { name: /^Parar/ }).click();
+    await page.getByText('no motor do jogo').waitFor({ timeout: 90000 });
+    await wait(300);
+    await shoot(prefix + 'achou');
+    await team.getByRole('button', { name: 'Fechar' }).click();
+    if (await page.locator('.nubopen').isVisible()) await page.locator('.nubopen').click();
+  }
   await main.locator('.now .go').click();
   await page.waitForFunction(() => window.__bestiaryBotNG.registro.some((l) => l.text.includes('Autoplay iniciado')), null, { timeout: 30000 }).catch(() => {});
   await wait(1200);
@@ -167,7 +184,7 @@ async function desktop() {
 async function phone() {
   const it = await open(browser, devices['Pixel 7']);
   // Do celular bastam estas telas; as outras são iguais às do computador.
-  await tour(it, 'celular-', (file) => /cacar|escolher|criaturas|configuracoes|rodando|registro|encolhido|deitado/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
+  await tour(it, 'celular-', (file) => /cacar|escolher|criaturas|configuracoes|rodando|registro|encolhido|deitado|melhor-time|minimizado|achou/.test(file) && it.page.screenshot({ path: out + file + '.jpg', type: 'jpeg', quality: 82 }));
 }
 await Promise.all([desktop(), phone()]);
 await browser.close();

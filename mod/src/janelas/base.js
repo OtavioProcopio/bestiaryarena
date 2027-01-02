@@ -69,6 +69,19 @@ export function closeMenu() {
   estado.openMenu = null;
 }
 
+// Minimizar só esconde: a conta segue, e a janela volta como estava. waiting: o toque na faixa do topo traz de volta.
+export function minimize(key, waiting = true) {
+  windows[key]?.classList.add('mini');
+  windows[key]?.classList.toggle('waiting', waiting);
+  if (waiting && small()) windows.main?.setRolled(true); // no celular, é para ver o jogo
+}
+export function restore(key = Object.keys(windows).find((k) => windows[k].matches('.mini.waiting'))) {
+  const win = windows[key];
+  if (!win?.classList.contains('mini')) return false;
+  win.classList.remove('mini', 'waiting');
+  raise(win);
+  return true;
+}
 export function closeWindow(key) { windows[key]?.remove(); delete windows[key]; }
 
 // A janela em que você clica vem para a frente das outras do bot.
@@ -124,11 +137,14 @@ export function openWindow(key, title, onClose = () => closeWindow(key)) {
 }
 
 // Abre uma janela secundária com um corpo e a posiciona ao lado da principal.
-export function openPanel(key, title, build, onClosed) {
-  const win = openWindow(key, title, () => { onClosed?.(); closeWindow(key); });
+// calc: a janela tem conta demorada. Ganha o minimizar, e fechar chama onClosed para parar a conta, sem perder o que está nela.
+export function openPanel(key, title, build, onClosed, { calc = false } = {}) {
+  const win = openWindow(key, title, () => { onClosed?.(); if (calc) minimize(key, false); else closeWindow(key); });
+  if (calc) { const b = make('button', '', '–', () => minimize(key)); b.setAttribute('aria-label', 'Minimizar'); win.querySelector('.bar').lastChild.before(b); }
   const body = make('div', 'body');
   build(body);
   win.appendChild(body);
+  if (!body.classList.contains('logpage')) win.classList.add('fit');
   beside(win);
   // Se o conteúdo crescer depois, o botão do fim não pode sair da tela.
   new ResizeObserver(() => { if (win.isConnected && win.offsetTop + win.offsetHeight > innerHeight) place(win, win.offsetLeft, win.offsetTop); }).observe(win);

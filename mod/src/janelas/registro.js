@@ -1,5 +1,5 @@
 // O registro: numa faixa no topo da tela, a última ação ou o que está sendo calculado. Um toque abre a lista, com a mais nova em cima.
-import { closeWindow, ico, make, openPanel, root, windows } from './base.js';
+import { closeWindow, ico, make, openPanel, restore, root, windows } from './base.js';
 import { calcNow } from '../nucleo/conta.js';
 import { logLines } from '../nucleo/registro.js';
 
@@ -37,16 +37,21 @@ export function drawLog(toTop = false) {
 
 let corner = null;
 // O jogo desce a altura da faixa. Se uma janela do próprio jogo tem botão ali no topo, a faixa some até ela fechar.
+const fits = document.createElement('style');
+export function giveRoomBack() { fits.remove(); document.body.style.paddingTop = ''; }
 export function makeRoom() {
   if (!corner) return;
   corner.style.display = '';
   const height = corner.offsetHeight;
   document.body.style.paddingTop = height + 'px';
+  // O jogo pede a altura da tela inteira; com a faixa, sobraria um pedacinho para rolar, que cortava o cabeçalho.
+  if (!fits.isConnected) document.head.append(fits);
+  fits.textContent = '.min-h-screen { min-height: calc(100dvh - ' + height + 'px) !important; }';
   if ([...document.querySelectorAll('[role="dialog"] :is(button, a, input)')].some((d) => { const r = d.getBoundingClientRect(); return r.height > 0 && r.top < height; })) corner.style.display = 'none';
 }
 export function buildCorner() {
   corner?.remove();
-  corner = make('button', 'corner', null, openLog);
+  corner = make('button', 'corner', null, () => restore() || openLog());
   corner.setAttribute('aria-label', 'Abrir o registro');
   corner.append(ico('monster-list'), make('span'), make('b'), make('i'));
   root.append(corner);

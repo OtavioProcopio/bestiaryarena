@@ -2,7 +2,7 @@
 import { inSeries } from '../nucleo/conta.js';
 import { whatIsMissing } from '../batalha/analise.js';
 import { loadMaps, searchTeams } from '../batalha/times.js';
-import { button, closeWindow, goTab, ico, make, openPanel, windows } from './base.js';
+import { button, closeWindow, goTab, ico, make, openPanel, restore, windows } from './base.js';
 import { cfg } from '../nucleo/config.js';
 import { Halt } from '../nucleo/erros.js';
 import { gotoRoom, openRooms, player, roomName } from '../nucleo/jogo.js';
@@ -25,8 +25,10 @@ function goFight(room) {
   goTab('cacar');
 }
 
+let quit = false; // fechou a janela: termina o mapa de agora e para
 export function openMaps() {
   if (!player()) return log('Estado do jogo indisponível.', 'bad');
+  if (restore('maps')) return;
   openPanel('maps', 'Meus mapas', (body) => {
     const maps = loadMaps();
     // Primeiro os que travam, depois os que faltam calcular, e por fim os que já vencem.
@@ -36,7 +38,7 @@ export function openMaps() {
     const hard = rooms.filter((room) => order(room) === 0).length;
     const status = make('p', '', (rooms.length - missing.length) + ' de ' + rooms.length + ' mapas calculados.' + (hard ? ' Em ' + hard + ' você ainda não vence ' + cfg.clearChance + '%.' : ''));
     const box = make('div', 'list steps');
-    const redraw = () => { if (windows.maps) openMaps(); };
+    const redraw = () => { if (!windows.maps) return; const away = windows.maps.classList.contains('mini'); closeWindow('maps'); if (!away) openMaps(); };
     const analyse = (room) => runTask('O que falta em ' + roomName(room.id), async (mine) => {
       const r = await whatIsMissing(room.id, (text) => { status.textContent = roomName(room.id) + ': ' + text; }, mine);
       for (const line of resultText(r)) log(roomName(room.id) + ': ' + line, r.falta?.length === 0 ? 'good' : 'warn');
@@ -54,8 +56,9 @@ export function openMaps() {
     }
     const all = button('btn', 'refresh', missing.length ? 'Calcular os ' + missing.length + ' que faltam' : 'Calcular todos de novo', () => {
       const list = missing.length ? missing : rooms;
+      quit = false;
       runTask('Calcular mapas', async (mine) => {
-        for (const [i, room] of inSeries(list)) await searchTeams(room.id, 'seguranca', (percent) => { status.textContent = (i + 1) + ' de ' + list.length + ', ' + roomName(room.id) + ': ' + percent + '%. STOP para, e o que já foi fica guardado.'; }, mine, { seconds: EACH_SECONDS });
+        for (const [i, room] of inSeries(list)) { if (quit) return; await searchTeams(room.id, 'seguranca', () => { status.textContent = (i + 1) + ' de ' + list.length + ', ' + roomName(room.id) + '. STOP para, e o que já foi fica guardado.'; }, mine, { seconds: EACH_SECONDS, enough: () => quit }); }
         log(list.length + ' mapa(s) calculado(s).', 'good');
       }).then(redraw);
     });
@@ -63,5 +66,5 @@ export function openMaps() {
     end.append(make('span', 'off grow', 'Cerca de ' + Math.max(1, Math.ceil((missing.length || rooms.length) * (EACH_SECONDS + 1) / 60)) + ' min. Não gasta stamina.'), all);
     body.append(status, box, end);
     if (!rooms.length) box.append(ico('map'), 'Nenhum mapa aberto.');
-  });
+  }, () => { quit = true; }, { calc: true });
 }

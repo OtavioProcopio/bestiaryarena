@@ -1,5 +1,12 @@
 # Versões
 
+## 0.36.1
+- **Melhor time não perde mais nada:** o **–** minimiza e a conta segue; a faixa do topo mostra a porcentagem, e um toque nela traz a janela de volta. Reabriu, está tudo lá: o andamento ou o time achado. Depois de recarregar a página, o mesmo cálculo responde na hora.
+- **Fechar para de verdade:** o × encerra a conta e guarda o melhor time até ali. Há também o botão **Parar e ver o melhor até aqui**.
+- **Mais curto:** a procura para sozinha quando já vence e faz tempo que nada melhora.
+- **Meus mapas** e **Melhorar itens** ganharam o mesmo minimizar.
+- **Celular:** a janela ocupa só o tamanho do que tem dentro, uma de cada vez, e a faixa do topo não corta mais o cabeçalho do jogo. A porcentagem é a mesma na faixa e na janela.
+
 ## 0.36.0
 - **Última ação no topo:** saiu de cima do inventário e das quests. Agora é uma faixa no alto da tela, e o jogo desce para dar lugar a ela.
 - **Porcentagem do nível no slot:** nas telas do próprio jogo, ao lado do nível da criatura, aparece quanto já andou para o próximo. Dá para desligar em Tamanho da tela.

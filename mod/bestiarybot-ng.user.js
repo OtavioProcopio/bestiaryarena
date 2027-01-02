@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.36.0
+// @version      0.36.1
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.36.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.36.1. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -85,7 +85,7 @@ function ligar() {
   var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, LEVEL_CAPS, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.36.0";
+      VERSION = "0.36.1";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -967,7 +967,7 @@ function ligar() {
     keepNote(key, { ...tallyOf(all), at: now2, ...all.length < fights && { min } });
     return summary(team, all);
   }
-  async function search(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must: wanted = null, only: only2 = false, quick = false, learners = null, deck = null, starts = [], floor = 0 }, report) {
+  async function search(roomId, goal, onProgress, mine, { seconds = cfg.teamSeconds, must: wanted = null, only: only2 = false, quick = false, learners = null, deck = null, starts = [], floor = 0, enough: enough2 = null }, report) {
     const musts = [].concat(wanted ?? []);
     const must = musts.length > 0;
     const sim = engine();
@@ -1071,7 +1071,11 @@ function ligar() {
     const limit2 = seconds * 1e3;
     const winning = learners ? 200 : 1e3;
     const settledDown = () => best[0]?.points >= winning && Date.now() - improved > limit2 * STALE;
-    while (Date.now() - begin < limit2 && !(quick && settledDown()) && !(quick === true && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place2.maxTeam) : 1e3))) {
+    const tell2 = (part) => {
+      report(part);
+      onProgress(Math.min(99, Math.floor(100 * part)), fights);
+    };
+    while (Date.now() - begin < limit2 && !(best.length && enough2?.()) && !(quick && settledDown()) && !(quick === true && best[0]?.points >= (learners ? 200 + 800 * Math.min(1, students.length / place2.maxTeam) : 1e3))) {
       const wild = !best.length || Math.random() < (Date.now() - begin < limit2 / 5 ? 0.6 : 0.08);
       const team = wild ? Array.from({ length: Math.min(place2.maxTeam, creatures.length) }, (_, i) => musts[i] ? { ...fresh(), m: musts[i] } : fresh()) : mutate(best[Math.floor(Math.random() ** 2 * best.length)].team);
       await consider(team);
@@ -1080,14 +1084,13 @@ function ligar() {
         checkEpoch(mine);
         sliceEnd = performance.now() + 12;
       }
-      report(PROOF_FROM * (Date.now() - begin) / limit2);
-      onProgress(Math.min(99, Math.round((Date.now() - begin) / limit2 * 100)), fights);
+      tell2(PROOF_FROM * Math.min(1, (Date.now() - begin) / limit2));
     }
     const finalSeeds = Array.from({ length: FINAL_SEEDS }, randomSeed);
     const checked = [];
     const last5 = [...best.slice(0, floor ? 12 : 6), ...given.filter((x) => !best.some((y) => keyOf4(y.team) === keyOf4(x.team)))];
     for (const { team } of last5) {
-      report(PROOF_FROM + (1 - PROOF_FROM) * checked.length / last5.length);
+      tell2(PROOF_FROM + (1 - PROOF_FROM) * checked.length / last5.length);
       checked.push({ team, ...await score(team, finalSeeds) });
     }
     checked.sort((a, b) => b.points - a.points);
@@ -1195,14 +1198,14 @@ function ligar() {
       hopeless = (roomId, min) => settled(roomId) && loadMaps()[roomId].v < min - 10;
       onFloor = (floor) => floor ? ", dificuldade " + (100 + 20 * floor) + "%" : "";
       searchTeams = (roomId, goal, onProgress, mine, opts = {}) => counting(opts.label ?? "Procurando time em " + roomName(roomId) + onFloor(opts.floor), async (report) => {
-        const key = opts.quick && !opts.deck && !opts.again ? askedOf(roomId, goal, opts) : null;
+        const key = opts.quick && !opts.deck ? askedOf(roomId, goal, opts) : null;
         const old = key && searchOf(key, power() - STRONGER);
         const teams = [];
         for (const setup of old?.teams ?? []) {
           const team = rebuild(setup, true);
           if (team) teams.push(await rateTeam(roomId, team, mine, FINAL_SEEDS, opts.floor));
         }
-        if (teams.length && (old.fresh || percentOf(teams[0]) >= KNOWN_GOOD)) return { fights: 0, maxRank: 2 * engine().arena(roomId, opts.floor).maxTeam - 1, teams };
+        if (!opts.again && teams.length && (old.fresh || percentOf(teams[0]) >= KNOWN_GOOD)) return { fights: 0, maxRank: 2 * engine().arena(roomId, opts.floor).maxTeam - 1, teams };
         const found = await search(roomId, goal, onProgress, mine, { ...opts, starts: [...opts.starts ?? [], ...teams.map(setupOf)] }, report);
         if (key) keepSearch(key, found.teams.map(setupOf), power());
         return found;
@@ -3370,13 +3373,13 @@ function ligar() {
     });
     return reply;
   }
-  async function huntTask(status, mine, picker2 = null, enough = () => false) {
+  async function huntTask(status, mine, picker2 = null, enough2 = () => false) {
     const task2 = taskState();
     if (!task2?.gameId) throw new Halt("Você não tem task de caça agora.");
     const spot = huntSpot(task2.gameId);
     if (!spot) throw new Halt("Nenhum mapa aberto tem " + task2.name + ".");
     const done = () => taskState()?.done !== false;
-    if (!done()) await farmBest({ spots: huntSpots(task2.gameId), done: () => done() || enough(), what: "task de " + task2.name, status, mine, picker: picker2 });
+    if (!done()) await farmBest({ spots: huntSpots(task2.gameId), done: () => done() || enough2(), what: "task de " + task2.name, status, mine, picker: picker2 });
     if (!done()) return;
     const got = gains(await finishTask(mine));
     act("recompensa", "Task de " + task2.name + " entregue!" + (got ? " Ganhou " + got + "." : ""));
@@ -3659,6 +3662,18 @@ function ligar() {
     root.querySelectorAll(".bar .open").forEach((b) => b.classList.remove("open"));
     estado.openMenu = null;
   }
+  function minimize(key, waiting2 = true) {
+    windows[key]?.classList.add("mini");
+    windows[key]?.classList.toggle("waiting", waiting2);
+    if (waiting2 && small()) windows.main?.setRolled(true);
+  }
+  function restore(key = Object.keys(windows).find((k) => windows[k].matches(".mini.waiting"))) {
+    const win = windows[key];
+    if (!win?.classList.contains("mini")) return false;
+    win.classList.remove("mini", "waiting");
+    raise(win);
+    return true;
+  }
   function closeWindow(key) {
     windows[key]?.remove();
     delete windows[key];
@@ -3723,14 +3738,21 @@ function ligar() {
     setRolled(key === "main" && !!cfg.rolled);
     return win;
   }
-  function openPanel(key, title2, build, onClosed) {
+  function openPanel(key, title2, build, onClosed, { calc = false } = {}) {
     const win = openWindow(key, title2, () => {
       onClosed?.();
-      closeWindow(key);
+      if (calc) minimize(key, false);
+      else closeWindow(key);
     });
+    if (calc) {
+      const b = make("button", "", "–", () => minimize(key));
+      b.setAttribute("aria-label", "Minimizar");
+      win.querySelector(".bar").lastChild.before(b);
+    }
     const body = make("div", "body");
     build(body);
     win.appendChild(body);
+    if (!body.classList.contains("logpage")) win.classList.add("fit");
     beside(win);
     new ResizeObserver(() => {
       if (win.isConnected && win.offsetTop + win.offsetHeight > innerHeight) place(win, win.offsetLeft, win.offsetTop);
@@ -3981,15 +4003,15 @@ function ligar() {
     globalThis.state.board.send({ type: "closeRewards" });
     return run.last === "victory";
   }
-  async function clearRooms(mine, enough = null) {
+  async function clearRooms(mine, enough2 = null) {
     const stuck2 = /* @__PURE__ */ new Map();
     let battles2 = 0;
     let cleared = 0;
-    const limit2 = enough ? Infinity : cfg.clearBattles;
+    const limit2 = enough2 ? Infinity : cfg.clearBattles;
     try {
       for (; ; ) {
         checkEpoch(mine);
-        if (enough?.()) return;
+        if (enough2?.()) return;
         const room = pendingRooms().find((x) => !stuck2.has(x.id));
         if (!room) return;
         if (battles2 >= limit2) throw new Halt("Limite de " + cfg.clearBattles + " batalhas atingido.");
@@ -4008,14 +4030,14 @@ function ligar() {
         const next = pendingRooms().find((x) => x.id !== room.id && !stuck2.has(x.id));
         if (next) ahead("fase:" + next.id, () => teamFor(next, mine), mine);
         let won = false;
-        for (let n = 1; n <= cfg.clearTries && !won && !enough?.(); n++) {
+        for (let n = 1; n <= cfg.clearTries && !won && !enough2?.(); n++) {
           if (battles2 >= limit2) throw new Halt("Limite de " + cfg.clearBattles + " batalhas atingido.");
           log(roomName(room.id) + ", tentativa " + n + " (" + percentOf(team) + "%): " + team.criaturas.map((c) => c.nome).join(", ") + ".");
           battles2++;
           estado.doing = "fase " + roomName(room.id) + ": lutando";
           won = await fightOnce(room, team, mine);
         }
-        if (!won && enough?.()) return;
+        if (!won && enough2?.()) return;
         if (won && !await waitFor(() => player().rooms?.[room.id], 1e4, mine)) throw new Halt("Venci, mas o jogo não registrou a fase. Recarregue a página.");
         if (won) {
           cleared++;
@@ -4136,11 +4158,11 @@ function ligar() {
       const base = await readyTeam(x.room.id, mine, { min: cfg.masterChance });
       const filled = base && await fillGaps(x.room, base, ids, mine, ids);
       const learning = filled ? filled.criaturas.filter((c) => ids.has(c.id)).length : 0;
-      const enough = learning >= Math.min(list2.length, Math.max(1, filled?.criaturas.length - 1));
-      const { teams } = enough ? { teams: [filled] } : await searchTeams(x.room.id, "velocidade", () => {
+      const enough2 = learning >= Math.min(list2.length, Math.max(1, filled?.criaturas.length - 1));
+      const { teams } = enough2 ? { teams: [filled] } : await searchTeams(x.room.id, "velocidade", () => {
       }, mine, { seconds: Math.max(1, Math.round(cfg.teamSeconds / 5)), quick: true, learners: ids, starts: setupsOf("grupo:" + x.room.id).map((s) => s.setup) });
       if (teams[0] && percentOf(teams[0]) >= cfg.masterChance) remember("grupo:" + x.room.id, x.room.id, teams[0], "");
-      if (learning && !enough) teams.push(filled);
+      if (learning && !enough2) teams.push(filled);
       for (const team of teams) {
         const count2 = team.criaturas.filter((c) => ids.has(c.id)).length;
         const value = team.criaturas.reduce((sum, c) => sum + (ids.has(c.id) ? (ready.has(c.id) ? 1.5 : 1) * (before.has(c.id) ? 1.3 : 1) : 0), 0);
@@ -4183,7 +4205,7 @@ function ligar() {
     });
     return later;
   }
-  async function trainGroup(status, mine, enough = () => false, pick = {}) {
+  async function trainGroup(status, mine, enough2 = () => false, pick = {}) {
     let later = null;
     let again = false;
     const better = () => {
@@ -4202,7 +4224,7 @@ function ligar() {
         estado.chosen.add(id);
         if (planOf(id)?.expLeft) await takeOut(id, mine);
       }
-      while (!enough()) {
+      while (!enough2()) {
         const left = battleCap() - battles2;
         if (left <= 0) throw new Halt("Limite de " + battleCap() + " batalhas atingido.");
         await ensureRoom(mine);
@@ -4212,7 +4234,7 @@ function ligar() {
         tellChanges(training, spot.ids);
         training = new Set(spot.ids);
         const missing2 = () => spot.ids.filter((id) => planOf(id)?.expLeft > 0).length;
-        while (missing2() === spot.ids.length && battles2 < battleCap() && !enough()) {
+        while (missing2() === spot.ids.length && battles2 < battleCap() && !enough2()) {
           if (!skipping()) await ensureStamina(spot.room.staminaCost, mine, true);
           await quiet(mine);
           const gone2 = spot.team.criaturas.some((c) => !player().monsters.some((m) => m.id === c.id) || inDaycareNow(c.id));
@@ -4243,7 +4265,7 @@ function ligar() {
             gotoRoom(spot.room.id, at2.floor);
             placeTeam(at2.team, "autoplay", at2.floor);
             await readyToFight(spot.room.id, at2.team, mine, at2.floor);
-            await startBattle(() => skipping() || missing2() < spot.ids.length || at2.floor < at2.goal && reached(spot.room.id) >= at2.floor || worse() || enough() || !!later?.next, battleCap() - battles2);
+            await startBattle(() => skipping() || missing2() < spot.ids.length || at2.floor < at2.goal && reached(spot.room.id) >= at2.floor || worse() || enough2() || !!later?.next, battleCap() - battles2);
             if (run.phase === "idle") throw new Halt("O treino não começou.");
             await sessionEnd(spot.room.staminaCost, mine);
           }
@@ -4325,7 +4347,7 @@ function ligar() {
     if (!team || percentOf(team) < cfg.masterChance || !learners.size || team.criaturas.some((c) => learners.has(c.id))) return team;
     return fillGaps(room, team, learners, mine, learners, floor);
   }
-  async function climbOnce(room, status, mine, enough = () => false, pick = {}) {
+  async function climbOnce(room, status, mine, enough2 = () => false, pick = {}) {
     const floor = reached(room.id) + 1;
     status("Testando " + roomName(room.id) + " no " + floorName(floor) + "...");
     await joined("andar:" + room.id + ":" + floor);
@@ -4341,21 +4363,21 @@ function ligar() {
     const after = climbable(pick).find((x) => x.id !== room.id);
     const next = after && reached(after.id) <= floor ? { room: after, floor: reached(after.id) + 1 } : floor < (pick.top ?? limit()) ? { room, floor: floor + 1 } : null;
     if (next) ahead("andar:" + next.room.id + ":" + next.floor, () => teamFor2(next.room, next.floor, mine), mine);
-    await fightUntil({ room, floor, team, done: () => up() || enough(), what: "subir ao " + floorName(floor), status, mine, max: cfg.clearTries, min: cfg.clearChance });
+    await fightUntil({ room, floor, team, done: () => up() || enough2(), what: "subir ao " + floorName(floor), status, mine, max: cfg.clearTries, min: cfg.clearChance });
     if (up()) {
       log(roomName(room.id) + ": venci o " + floorName(floor) + "!", "good");
       return true;
     }
-    if (!enough()) {
+    if (!enough2()) {
       hard.set(room.id, floor);
       log(roomName(room.id) + ": não venci o " + floorName(floor) + " em " + (estado.battles - from) + " batalha(s). Vou para o próximo mapa.", "warn");
     }
     return false;
   }
-  async function climbRooms(status, mine, enough = null, pick = {}) {
+  async function climbRooms(status, mine, enough2 = null, pick = {}) {
     if (!hasFloors()) throw new Halt("Para passar de 100%, compre antes a melhoria Andares: menu ⋯, Loja de melhorias.");
     const from = estado.battles;
-    const over = () => enough ? enough() : estado.battles - from >= cfg.clearBattles;
+    const over = () => enough2 ? enough2() : estado.battles - from >= cfg.clearBattles;
     let up = 0;
     try {
       for (let room; !over() && ([room] = climbable(pick)) && room; ) {
@@ -4554,11 +4576,11 @@ function ligar() {
   });
 
   // mod/src/objetivos/task.js
-  async function huntAndClimb(status, mine, enough = () => false) {
+  async function huntAndClimb(status, mine, enough2 = () => false) {
     const task2 = taskState();
     if (!task2?.gameId) throw new Halt("Você não tem task de caça agora.");
     const over = () => taskState()?.done !== false;
-    const done = () => over() || enough();
+    const done = () => over() || enough2();
     if (topped(task2.gameId) && !done()) {
       log("Você já masterizou " + task2.name + ". Vou aproveitar a task para subir a porcentagem do mapa.");
       for (; ; ) {
@@ -4567,7 +4589,7 @@ function ligar() {
         if (done() || !room || !climbable().some((r) => r.id === room.id) || !await climbOnce(room, status, mine, done)) break;
       }
     }
-    if (over() || !enough()) await huntTask(status, mine, localPicker(status, mine), enough);
+    if (over() || !enough2()) await huntTask(status, mine, localPicker(status, mine), enough2);
   }
   var topped;
   var init_task = __esm({
@@ -4657,10 +4679,10 @@ function ligar() {
     if (t?.gameId) return { text: "Task de " + t.name + ": " + t.kills + " de " + t.need + ", vale 1 poção " + POTION_NAMES[t.potion], part: t.kills / t.need };
     return t ? { text: t.canStart ? "Pegando a próxima task" : "Próxima task em " + inTime(t.resetAt) } : null;
   }
-  async function farmPotions(status, mine, enough = () => false) {
+  async function farmPotions(status, mine, enough2 = () => false) {
     const from = tally.fights;
     const fought = () => tally.fights - from;
-    const over = () => enough() || fought() >= battleCap();
+    const over = () => enough2() || fought() >= battleCap();
     const tooHard2 = /* @__PURE__ */ new Set();
     const huntable = () => {
       const t = taskState();
@@ -4910,7 +4932,7 @@ function ligar() {
     const spot = sealedSpots(gameId).find((x) => x.room.id === old.room.id);
     return spot && old.info.floor <= ceiling(spot) ? { ...spot, floor: old.info.floor, team: old.team, win: percentOf(old.team) } : null;
   }
-  async function farmSealed({ gameId, amount, status, mine, enough = () => false }) {
+  async function farmSealed({ gameId, amount, status, mine, enough: enough2 = () => false }) {
     const before = new Set(sealedOf(gameId).map((m) => m.id));
     const got = () => sealedOf(gameId).filter((m) => !before.has(m.id)).length;
     const name = speciesName({ gameId });
@@ -4936,8 +4958,8 @@ function ligar() {
       const floor = reached(room.id) + 1;
       const team = floor === x.floor ? x.team : await teamOn(room, floor, x.team, mine, { min: climbMin() });
       if (!team || percentOf(team) < climbMin()) throw new Halt("Na subida, o melhor time vence só " + (team ? percentOf(team) : 0) + "% no " + floorName(floor) + " de " + roomName(room.id) + ". Não vou gastar stamina.");
-      battles2 += await fightUntil({ room, floor, team, done: () => reached(room.id) >= floor || enough(), what: "subir ao " + floorName(floor), status, mine, min: climbMin(), losses: CLIMB_TRIES, max: Math.min(CLIMB_TRIES, Math.max(1, battleCap() - battles2)) });
-      if (enough()) return;
+      battles2 += await fightUntil({ room, floor, team, done: () => reached(room.id) >= floor || enough2(), what: "subir ao " + floorName(floor), status, mine, min: climbMin(), losses: CLIMB_TRIES, max: Math.min(CLIMB_TRIES, Math.max(1, battleCap() - battles2)) });
+      if (enough2()) return;
       if (reached(room.id) < floor) throw new Halt("Não passei do " + floorName(floor) + " de " + roomName(room.id) + ". Parei para não gastar mais stamina.");
       log(roomName(room.id) + ": venci o " + floorName(floor) + ".", "good");
       if (battles2 >= battleCap()) throw new Halt("Limite de " + battleCap() + " batalhas atingido na subida. Comece de novo para continuar daqui.");
@@ -4946,8 +4968,8 @@ function ligar() {
       giveUp("semselada:" + gameId, "", world() + "/" + forceNow());
       throw new Halt("Abri o " + floorName(x.floor) + " de " + roomName(room.id) + ". Para caçar a selada lá o time ainda vence só " + x.win + "%, e o mínimo é " + cfg.copyChance + "%. Volto quando a conta crescer.");
     }
-    battles2 += await fightUntil({ room, floor: x.floor, team: x.team, done: () => got() >= amount || enough(), what: "selada de " + name, status, mine, max: battleCap() - battles2 });
-    if (got() < amount && enough()) return;
+    battles2 += await fightUntil({ room, floor: x.floor, team: x.team, done: () => got() >= amount || enough2(), what: "selada de " + name, status, mine, max: battleCap() - battles2 });
+    if (got() < amount && enough2()) return;
     if (got() < amount) throw new Halt("Limite de " + battles2 + " batalhas: caíram " + got() + " de " + amount + " selada(s) de " + name + ". Comece de novo para continuar.");
     log("Você conseguiu " + got() + " selada(s) de " + name + " em " + battles2 + " batalha(s).", "good");
   }
@@ -5357,6 +5379,7 @@ function ligar() {
   function stopOptimizer() {
     worker?.terminate();
     worker = null;
+    working(false);
     unlock();
   }
   function showTeams(list2, r) {
@@ -5373,7 +5396,9 @@ function ligar() {
       if (team.presas) list2.append(make("div", "off", "Corredor: " + team.presas + " criatura(s) não alcançam o inimigo. O cálculo está otimista."));
       if (team.casas && suggested?.teams === r.times) {
         const acts2 = make("div", "pickteam");
-        acts2.append(make("button", "btn", "Usar este time", () => useTeam(team, "manual")), make("button", "btn", "Lutar com este", () => {
+        acts2.append(make("button", "btn", "Usar este time", () => {
+          if (useTeam(team, "manual") && small()) minimize("team", false);
+        }), make("button", "btn", "Lutar com este", () => {
           if (useTeam(team, "autoplay")) {
             Object.assign(cfg, { huntRoom: "", huntTeam: "mapa" });
             goTab("cacar");
@@ -5395,6 +5420,8 @@ function ligar() {
     if (!deck) return log("Não consegui ler suas criaturas e equipamentos.", "bad");
     suggested = null;
     stopOptimizer();
+    answered = "";
+    working(true);
     list2.replaceChildren();
     status.textContent = "Calculando...";
     root.querySelectorAll(".calc").forEach((b) => {
@@ -5453,9 +5480,15 @@ function ligar() {
       calculate(s.map, goal, list2, status);
       return false;
     }
+    const asked = s.map + "|" + goal;
+    const again = answered === asked;
     stopOptimizer();
     suggested = null;
+    answered = "";
+    enough = false;
+    working(true);
     list2.replaceChildren();
+    status.textContent = "Procurando o melhor time em " + s.map + "...";
     root.querySelectorAll(".calc").forEach((b) => {
       b.disabled = true;
     });
@@ -5463,18 +5496,20 @@ function ligar() {
     const ok = await runTask("Melhor time", async (mine) => {
       const learners = goal === "xp" ? learnerWorth() : null;
       if (learners && !learners.size) throw new Halt("Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.");
-      const r = await searchTeams(room.id, goal, (percent2, fights) => {
+      const r = await searchTeams(room.id, goal, (percent2) => {
         if (percent2 === shown2) return;
         shown2 = percent2;
-        status.textContent = "Lutando em memória... " + percent2 + "% (" + fights + " batalhas)";
-      }, mine, { learners });
+        status.textContent = "Procurando o melhor time em " + s.map + "... " + percent2 + "%";
+      }, mine, { learners, quick: "calma", again, enough: () => enough });
       if (learners) for (const t of r.teams) t.ganham = t.criaturas.filter((c) => learners.has(c.id)).length;
       suggested = { map: s.map, teams: r.teams };
       showTeams(list2, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === "multi" });
-      status.textContent = "Pronto: " + r.fights + " batalhas no motor do jogo.";
+      answered = asked;
+      status.textContent = r.fights ? "Pronto: " + r.fights + " batalhas no motor do jogo." : "Já estava calculado. Mapa atual outra vez procura mais.";
       log("Melhor time, " + s.map + ": vence " + Math.round(r.teams[0].vitoria * 100) + "%.", r.teams[0].vitoria > 0 ? "good" : "warn");
     });
     if (!ok) status.textContent = "Cálculo interrompido.";
+    working(false);
     unlock();
     return ok;
   }
@@ -5519,9 +5554,10 @@ function ligar() {
     status.textContent = ok ? "Teste terminado. Seu mapa voltou como estava." : "Teste interrompido. Veja o log.";
   }
   function openTeams(initialGoal) {
-    const ui = {};
+    if (restore("team")) return;
     if (estado.testing) return log("Aguarde o fim do teste no sandbox.", "warn");
     suggested = null;
+    answered = "";
     openPanel("team", "Melhor time", (body) => {
       const row = make("label", "row", "Objetivo");
       const goal = make("select");
@@ -5534,20 +5570,27 @@ function ligar() {
       if (typeof initialGoal === "string") goal.value = initialGoal;
       const status = make("p", "", "Com todas as suas criaturas e itens.");
       const list2 = make("div", "list teams");
-      Object.assign(ui, { list: list2, status });
       const end = make("div", "end");
       const tryIt = make("button", "btn calc try", "Testar no sandbox", () => trySandbox(list2, status));
       tryIt.disabled = true;
+      const halt = () => {
+        enough = true;
+        if (worker) {
+          stopOptimizer();
+          status.textContent = "Cálculo parado.";
+        }
+      };
+      onHalt = halt;
       end.append(
+        make("button", "btn stop halt", "Parar e ver o melhor até aqui", halt),
         tryIt,
         make("button", "btn calc", "Todos os mapas", () => calculate(null, goal.value, list2, status)),
         make("button", "btn go calc", "Mapa atual", () => searchCurrent(goal.value, list2, status))
       );
       body.append(row, status, list2, make("p", "off", "Todos os mapas é só uma estimativa."), end);
-    }, stopOptimizer);
-    return ui;
+    }, () => onHalt?.(), { calc: true });
   }
-  var worker, suggested, unlock, describe2;
+  var worker, suggested, enough, answered, working, unlock, describe2, onHalt;
   var init_melhor_time = __esm({
     "mod/src/janelas/melhor-time.js"() {
       init_avisos();
@@ -5567,10 +5610,14 @@ function ligar() {
       init_escolhido();
       worker = null;
       suggested = null;
+      enough = false;
+      answered = "";
+      working = (on) => windows.team?.classList.toggle("busy", on);
       unlock = () => root.querySelectorAll(".calc").forEach((b) => {
         b.disabled = estado.busy || b.classList.contains("try") && !suggested;
       });
       describe2 = (c) => c.nome + " nv " + c.nivel + " (" + c.genes + "%)" + (c.item ? " + " + c.item.nome + " T" + c.item.tier + " " + STAT_NAMES[c.item.atributo] : "");
+      onHalt = null;
     }
   });
 
@@ -5684,13 +5731,15 @@ function ligar() {
   .meter, .pc .track { background: #000; } .meter i, .pc .track i, .pc.on .track i { background: #eab308; } .meter.calc { height: 6px; margin: 5px 0 0; }
   .drop { padding: 6px; border: 4px solid #2c2c2c; border-image: var(--f4); background: var(--s) var(--bg); } .drop .head { color: #a8a8a8; } .drop button:hover { background: var(--sd) var(--raise); }
   .face { background: var(--sk) var(--deep); } .badge { background: var(--sblue) var(--blueline); } .badge.warn { background: #5b4c17; } .toast { background: var(--sblue) var(--blueline); } .result.good, .tested.good { background: var(--sgreen) var(--green); color: #fff; } .result.bad, .tested.bad { background: var(--sred) var(--red); color: #fff; } .tested { padding: 7px 10px; }
+  .win.mini, .halt, .busy .calc { display: none !important; } .busy .halt { display: inline-flex !important; }
   /* Faixa no topo. O jogo desce a altura dela (registro.js), então ela não cobre nada. */
   .corner { position: fixed; top: 0; left: 0; right: 0; z-index: 99880; display: flex; align-items: center; justify-content: center; gap: 7px; height: 26px; padding: 0 9px; border: 0; border-bottom: 1px solid #000; background: #161616; text-align: left; } .corner .ico { width: 14px; height: 14px; } .corner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #c0c0c0; } .corner b { font-size: 14px; } .corner b:empty { display: none; } .corner > i { position: absolute; bottom: 0; left: 0; height: 3px; background: #eab308; } .corner.good span { color: var(--greentext); } .corner.warn span { color: var(--amber); } .corner.bad span { color: var(--redtext); } .corner.calc span { color: #fff; }
   .logpage { width: 460px; max-width: 100%; } .logpage .chips { padding-bottom: 9px; } .diary { height: 380px; overflow: auto; border: 1px solid #1a1a1a; border-image: var(--fp); background: var(--sk) var(--deep); user-select: text; overscroll-behavior: contain; }
   .diary > div { display: flex; gap: 9px; padding: 7px 9px; border-bottom: 1px solid #353535; } .diary > div * { color: inherit; } .diary span { min-width: 0; overflow-wrap: anywhere; } .diary > div > time { flex: none; color: #808080; font-size: 14px; line-height: 20px; }
   @media (max-width: 640px), (max-height: 500px) {
-    .win, .win.main { top: auto !important; bottom: 0; left: 0 !important; width: 100% !important; min-width: 0; height: var(--tall); max-height: 100dvh; border-width: 1px 0 0; } .win.ask { height: auto; max-height: var(--tall); }
-    .win.main.rolled { display: none; } .win .bar { cursor: default; }
+    .win, .win.main { top: auto !important; bottom: 0; left: 0 !important; width: 100% !important; min-width: 0; height: var(--tall); max-height: 100dvh; border-width: 1px 0 0; } .win.ask, .win.fit { height: auto; max-height: var(--tall); }
+    /* Uma janela por vez: com outra aberta, a principal espera escondida. */
+    .win.main.rolled, .win.main:has(~ .win:not(.mini)) { display: none; } .win .bar { cursor: default; }
     .win.main .bar { position: absolute; top: 0; right: 0; z-index: 1; gap: 0; padding: 5px 5px 0 0; border: 0; } .win.main .bar b { display: none; } .win.main .tabrow { padding: 4px 130px 0 4px; gap: 0; } .win.main .bar .roll { min-width: 46px; color: #fff; font-size: 0; } .win.main .bar .roll::after { content: '»'; font-size: 22px; }
     .win.main.rolled ~ .nub { position: fixed; z-index: 99890; right: 0; display: flex; flex-direction: column; width: 46px; border: 2px solid #1c1c1c; border-right: 0; background: var(--s) var(--bg); box-shadow: 0 4px 16px #000a; overflow: hidden; touch-action: none; user-select: none; } .nub.left { right: auto !important; left: 0; border-width: 1px 1px 1px 0 !important; border-right: 1px solid #1c1c1c !important; } .nub.on { border-color: var(--green) !important; } .nub.bad { border-color: var(--red) !important; }
     .nub button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-height: 52px; padding: 4px 0; border: 0; background: none; touch-action: none; } .nub .ico { width: 22px; height: 22px; } .nub b { color: var(--soft); font-size: 14px; line-height: 1; } .nub.on b { color: var(--greentext); } .nub.bad b { color: var(--redtext); font-size: 16px; } .nub .nubstop { min-height: 44px; background: var(--red); color: #fff; font-size: 16px; }
@@ -5701,7 +5750,7 @@ function ligar() {
     .drop { top: auto !important; bottom: 0; left: 0 !important; width: 100vw; max-height: 80dvh; } .drop button { min-height: 44px; padding: 8px; } .cycle { flex-wrap: wrap; padding-left: 40px; } .cycle em { display: none; }
     /* Uma rolagem só por janela, e o botão sempre à vista no pé. */
     .body { flex: 1; max-width: none; max-height: none; min-height: 0; overscroll-behavior: contain; } .body > p { max-width: none; } .list, .list.wide, .list.steps, .list.teams, .list.rolls, .genes, .dice, .result, .switches { width: 100%; min-width: 0; height: auto; max-height: none; } .list .row, th { position: static; }
-    .body > .end { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--bg); } .body > .end .btn { flex: 1; padding: 5px 8px; } .end .grow { flex: 1 1 100%; }  .end { flex-wrap: wrap; } .ed .end { flex-wrap: wrap; }
+    .body > .end { position: sticky; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--s) var(--bg); } .body > .end .btn { flex: 1; padding: 5px 8px; } .end .grow { flex: 1 1 100%; }  .end { flex-wrap: wrap; } .ed .end { flex-wrap: wrap; }
     .opts { flex: 1; flex-direction: column; min-height: 0; } .opts nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 12px; background: none; } .opts nav button, .opts nav [aria-selected=true] { min-height: 46px; padding: 6px 10px; background: var(--raise); color: var(--text); font-size: 16px; white-space: normal; line-height: 1.2; } .opts section { width: 100%; max-height: none; flex: 1; min-height: 0; overscroll-behavior: contain; } .opts:not(.inside) section, .opts.inside nav, .opts:not(.inside) + .foot { display: none; }
     .opts section > b { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 8px; padding: 6px 14px 6px 6px; background: var(--raise); font-size: 16px; } .opts .back { display: inline-block !important; width: 42px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; }
     .gene { grid-template-columns: 16px minmax(0, 84px) minmax(20px, 1fr) 20px 20px auto; gap: 5px; padding: 10px 6px; } .gene span { min-width: 0; overflow-wrap: anywhere; } .dice { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } .sum { grid-template-columns: 1fr 1fr; } .bars div { grid-template-columns: 62px 1fr; } .bars div > span:last-child { grid-column: 1 / -1; }
@@ -5710,7 +5759,7 @@ function ligar() {
   }
   /* Deitado: o painel fica na direita, na altura toda, e o jogo à esquerda. */
   @media (max-height: 500px) and (min-width: 560px) {
-    .win, .win.main, .win.ask { top: 0 !important; left: auto !important; right: 0; width: var(--side) !important; min-width: 330px; max-height: none; height: 100dvh; border-width: 0 0 0 1px; } .drop { left: auto !important; right: 0; width: max(330px, var(--side)); max-height: 100dvh; }
+    .win, .win.main, .win.ask, .win.fit { top: 0 !important; left: auto !important; right: 0; width: var(--side) !important; min-width: 330px; max-height: none; height: 100dvh; border-width: 0 0 0 1px; } .drop { left: auto !important; right: 0; width: max(330px, var(--side)); max-height: 100dvh; }
     .win.main:not(.rolled) ~ .corner { right: max(330px, var(--side)); } .win.main .tab { min-height: 38px; } .now { padding: 6px 10px; } .now .btn { min-height: 38px; }
   }`;
     }
@@ -6656,7 +6705,7 @@ function ligar() {
     }
     throw new Stuck("Nenhum time vence com segurança para " + (forExp ? "treinar " : "juntar cópias de ") + name + (closest ? ". O mais perto foi " + closest.name + ", com " + percentOf(closest) + "%." : "."));
   }
-  async function beginTraining(id, { room, team: base, forExp, same: same2, along, alongIds = [] }, status, mine, max, enough = () => false) {
+  async function beginTraining(id, { room, team: base, forExp, same: same2, along, alongIds = [] }, status, mine, max, enough2 = () => false) {
     const latest = planOf(id);
     if (!latest || (forExp ? !latest.expLeft : !latest.missing)) return false;
     const name = speciesName(latest.m);
@@ -6678,16 +6727,16 @@ function ligar() {
     placeTeam(team, "autoplay", at2.floor);
     await readyToFight(room.id, team, mine, at2.floor);
     await startBattle(() => {
-      if (skipping() || enough() || at2.floor < at2.goal && reached(room.id) >= at2.floor) return true;
+      if (skipping() || enough2() || at2.floor < at2.goal && reached(room.id) >= at2.floor) return true;
       const now2 = planOf(id);
       if (alongIds.some((x) => !(planOf(x)?.expLeft > 0))) return true;
       return !now2 || (forExp ? now2.expLeft === 0 : bodiesMissing(now2) === 0 || bestiary()?.full);
     }, max);
     return at2;
   }
-  async function masterFully(id, status, mine, where2 = "", { enough = () => false, max = battleCap() } = {}) {
+  async function masterFully(id, status, mine, where2 = "", { enough: enough2 = () => false, max = battleCap() } = {}) {
     try {
-      await masterLoop(id, status, mine, where2, enough, max);
+      await masterLoop(id, status, mine, where2, enough2, max);
     } finally {
       estado.farming = null;
       estado.diceOver = false;
@@ -6697,7 +6746,7 @@ function ligar() {
     const list2 = masteryList({ shinies: true }).filter((x) => !skipped.has(x.m.id));
     return list2.find((x) => x.ready) ?? sequence().find((x) => x.plan && !x.blocked && !skipped.has(x.plan.m.id))?.plan ?? list2[0];
   }
-  async function masterLoop(id, status, mine, where2, enough, max) {
+  async function masterLoop(id, status, mine, where2, enough2, max) {
     estado.farming = id;
     if (id !== null && planOf(id)?.expLeft) await takeOut(id, mine);
     const skipped = /* @__PURE__ */ new Set();
@@ -6707,7 +6756,7 @@ function ligar() {
     let spot = null;
     for (; ; ) {
       checkEpoch(mine);
-      if (enough()) return;
+      if (enough2()) return;
       const plan3 = id === null ? nextInLine(skipped) : planOf(id);
       if (!plan3) throw new Halt(id === null ? "Nenhuma outra criatura tem como avançar agora." : "Criatura não encontrada.");
       const name = speciesName(plan3.m);
@@ -6752,7 +6801,7 @@ function ligar() {
         continue;
       }
       const before = { ...tally };
-      const at2 = await beginTraining(plan3.m.id, spot, status, mine, max - battles2, enough);
+      const at2 = await beginTraining(plan3.m.id, spot, status, mine, max - battles2, enough2);
       if (!at2) {
         spot = null;
         continue;
@@ -6809,7 +6858,7 @@ function ligar() {
   });
 
   // mod/src/plano/tipos.js
-  async function collect(step, own, enough, run2, seen = () => 0) {
+  async function collect(step, own, enough2, run2, seen = () => 0) {
     const base = step.got;
     const start = own();
     const since = Date.now();
@@ -6819,7 +6868,7 @@ function ligar() {
         step.got = n;
         savePlan();
       }
-      return n >= step.amount || enough();
+      return n >= step.amount || enough2();
     };
     try {
       await run2(done);
@@ -6872,7 +6921,7 @@ function ligar() {
       goalOf = (step, x) => Math.min(step.until || x.cap, x.cap);
       growing = (step) => step.who.map(planOf).filter((x) => x && x.expLeft > 0 && x.level < goalOf(step, x));
       kept = (step) => ({ text: Math.min(step.got, step.amount) + " de " + step.amount, part: step.got / step.amount, done: step.got >= step.amount });
-      farm = (what, name) => (step, { status, mine, enough }) => collect(step, () => estado.battles, enough, (done) => farmBest({ spots: spotsFor({ what }), done, what: name, status, mine, max: Infinity }));
+      farm = (what, name) => (step, { status, mine, enough: enough2 }) => collect(step, () => estado.battles, enough2, (done) => farmBest({ spots: spotsFor({ what }), done, what: name, status, mine, max: Infinity }));
       battles = (step) => ({ ...kept(step), text: Math.min(step.got, step.amount) + " de " + step.amount + " batalhas" });
       TYPES = {
         masterizar: {
@@ -6900,10 +6949,10 @@ function ligar() {
               ]
             };
           },
-          async run(s, { status, mine, enough }) {
+          async run(s, { status, mine, enough: enough2 }) {
             estado.dice = !!s.dice;
             try {
-              await masterFully(s.who[0], status, mine, s.room, { enough, max: Infinity });
+              await masterFully(s.who[0], status, mine, s.room, { enough: enough2, max: Infinity });
             } finally {
               estado.dice = false;
             }
@@ -6924,11 +6973,11 @@ function ligar() {
             const part = list2.length ? list2.reduce((sum, x) => sum + Math.min(1, x.level / goalOf(s, x)), 0) / list2.length : 1;
             return { text: join(near ? speciesName(near.m) + " " + near.level + "/" + goalOf(s, near) : "todas no nível", s.until ? "até o nível " + s.until + (over ? " ou o máximo do tier" : "") : "até o máximo do tier", where(s)), done: !left.length, part };
           },
-          async run(s, { status, mine, enough }) {
+          async run(s, { status, mine, enough: enough2 }) {
             const only2 = new Set(growing(s).map((x) => x.m.id));
             const reached2 = () => !!s.until && [...only2].map(planOf).some((x) => x?.expLeft > 0 && x.level >= goalOf(s, x));
             const over = new Set(s.who.filter((id) => !only2.has(id)));
-            await trainGroup(status, mine, () => enough() || reached2(), { only: only2, over, room: roomFor(s.room), key: "passo:" + [...s.who].sort().join("+") + ":" + s.room });
+            await trainGroup(status, mine, () => enough2() || reached2(), { only: only2, over, room: roomFor(s.room), key: "passo:" + [...s.who].sort().join("+") + ":" + s.room });
           }
         },
         mapa: {
@@ -6940,7 +6989,7 @@ function ligar() {
           unit: "batalhas",
           title: (s) => "Caçar em " + (s.room ? roomName(s.room) : "...") + (s.at > 0 ? " " + (100 + 20 * s.at) + "%" : "") + (s.who.length ? " com " + names2(s) : ""),
           view: (s) => !s.room ? { wait: "escolha o mapa" } : !roomOf(s.room) ? { wait: "este mapa não está aberto" } : battles(s),
-          run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who }, status, mine, done))
+          run: (s, { status, mine, enough: enough2 }) => collect(s, () => estado.battles, enough2, (done) => huntMap({ room: s.room, at: s.at, team: s.team, who: s.who }, status, mine, done))
         },
         cacar: {
           icon: "creature",
@@ -6955,12 +7004,12 @@ function ligar() {
             const [spot] = spotsFor({ what: "criatura", id: s.game, room: real(s.room) });
             return { ...kept(s), ...!spot && { wait: "nenhum mapa aberto dá" }, text: join(Math.min(s.got, s.amount) + " de " + s.amount, spot && "em " + roomName(spot.room.id)) };
           },
-          async run(s, { status, mine, enough }) {
+          async run(s, { status, mine, enough: enough2 }) {
             const id = s.game;
             estado.hunting = id;
             const own = () => player().monsters.filter((m) => m.gameId === id).length;
             try {
-              await collect(s, own, enough, (done) => farmBest({ spots: spotsFor({ what: "criatura", id, room: real(s.room) }), picker: localPicker(status, mine), done, what: "caçar " + speciesName({ gameId: id }), status, mine, max: Infinity }), (since) => data.batalhas.filter((b) => b.t >= since && b.d?.g === id).length);
+              await collect(s, own, enough2, (done) => farmBest({ spots: spotsFor({ what: "criatura", id, room: real(s.room) }), picker: localPicker(status, mine), done, what: "caçar " + speciesName({ gameId: id }), status, mine, max: Infinity }), (since) => data.batalhas.filter((b) => b.t >= since && b.d?.g === id).length);
             } finally {
               estado.hunting = null;
             }
@@ -6975,7 +7024,7 @@ function ligar() {
           unit: "caírem",
           title: (s) => "Selada de " + (s.game ? speciesName({ gameId: s.game }) : "criatura"),
           view: (s) => !s.game ? { wait: "escolha a espécie" } : !hasFloors() ? { wait: "falta comprar a melhoria Andares" } : !spotsFor({ what: "selada", id: s.game }).length ? { wait: "nenhum mapa aberto dá" } : kept(s),
-          run: (s, { status, mine, enough }) => collect(s, () => sealedOf(s.game).length, enough, (done) => farmSealed({ gameId: s.game, amount: s.amount - s.got, status, mine, enough: done }))
+          run: (s, { status, mine, enough: enough2 }) => collect(s, () => sealedOf(s.game).length, enough2, (done) => farmSealed({ gameId: s.game, amount: s.amount - s.got, status, mine, enough: done }))
         },
         item: {
           icon: "equips",
@@ -6986,7 +7035,7 @@ function ligar() {
           unit: "caírem",
           title: (s) => "Farmar " + (s.game ? itemTitle(s.game) : "item"),
           view: (s) => !s.game ? { wait: "escolha o item" } : { ...kept(s), ...!spotsFor({ what: "item", id: s.game }).length && { wait: "nenhum mapa aberto dá hoje" } },
-          run: (s, { status, mine, enough }) => collect(s, () => player().equips.filter((e) => e.gameId === s.game).length, enough, (done) => farmBest({ spots: spotsFor({ what: "item", id: s.game, room: real(s.room) }), done, what: "farmar " + itemTitle(s.game), status, mine, max: Infinity }))
+          run: (s, { status, mine, enough: enough2 }) => collect(s, () => player().equips.filter((e) => e.gameId === s.game).length, enough2, (done) => farmBest({ spots: spotsFor({ what: "item", id: s.game, room: real(s.room) }), done, what: "farmar " + itemTitle(s.game), status, mine, max: Infinity }))
         },
         task: {
           icon: "quest",
@@ -7004,7 +7053,7 @@ function ligar() {
             const spot = huntSpot(t.gameId);
             return { text: join(t.kills + " de " + t.need, spot && "em " + roomName(spot.room.id)), part: t.kills / t.need, ...!spot && { wait: "nenhum mapa aberto tem " + t.name } };
           },
-          run: (s, { status, mine, enough }) => huntAndClimb(status, mine, enough)
+          run: (s, { status, mine, enough: enough2 }) => huntAndClimb(status, mine, enough2)
         },
         zerar: {
           icon: "map",
@@ -7017,7 +7066,7 @@ function ligar() {
             const [next] = list2;
             return next ? { text: list2.length + " por zerar · próximo: " + roomName(next.id), ...list2.every((r) => tooHard.has(r.id)) && { wait: "falta força para " + roomName(next.id) } } : { text: "nenhum por zerar", done: true };
           },
-          run: (s, { mine, enough }) => clearRooms(mine, enough)
+          run: (s, { mine, enough: enough2 }) => clearRooms(mine, enough2)
         },
         subir: {
           icon: "floors",
@@ -7034,9 +7083,9 @@ function ligar() {
             const [next] = climbable({ room: s.room, top });
             return { text: next ? join(roomName(next.id) + " no " + floorName(reached(next.id) + 1), "até o " + top) : "", part: all.reduce((sum, r) => sum + Math.min(top, reached(r.id)), 0) / (all.length * top), ...!next && { wait: "nenhum time aguenta o próximo andar" } };
           },
-          run: (s, { status, mine, enough }) => climbRooms(status, mine, enough, { room: s.room, top: s.until || void 0 })
+          run: (s, { status, mine, enough: enough2 }) => climbRooms(status, mine, enough2, { room: s.room, top: s.until || void 0 })
         },
-        pocoes: { icon: "stamina3", name: "Farmar poções", why: "Alterna task de caça e treino, que é o que mais devolve stamina.", fields: ["amount"], amount: 50, unit: "batalhas", title: () => "Farmar poções", view: (s) => ({ ...battles(s), text: join(battles(s).text, potionLeft()?.text) }), run: (s, { status, mine, enough }) => collect(s, () => estado.battles, enough, (done) => farmPotions(status, mine, done)) },
+        pocoes: { icon: "stamina3", name: "Farmar poções", why: "Alterna task de caça e treino, que é o que mais devolve stamina.", fields: ["amount"], amount: 50, unit: "batalhas", title: () => "Farmar poções", view: (s) => ({ ...battles(s), text: join(battles(s).text, potionLeft()?.text) }), run: (s, { status, mine, enough: enough2 }) => collect(s, () => estado.battles, enough2, (done) => farmPotions(status, mine, done)) },
         gold: { icon: "goldpile", name: "Farmar gold", why: "No mapa que mais rende para você, contando a venda do que cai.", fields: ["amount"], amount: 50, unit: "batalhas", title: () => "Farmar gold", view: battles, run: farm("gold", "farmar gold") },
         poeira: { icon: "dust", name: "Farmar poeira", why: "Para melhorar os itens.", fields: ["amount"], amount: 50, unit: "batalhas", title: () => "Farmar poeira", view: battles, run: farm("poeira", "farmar poeira") },
         boosted: { icon: "boosted-map", name: "Mapa boosted", why: "O boosted do dia dá genes melhores.", fields: ["amount"], amount: 30, unit: "batalhas", title: () => "Mapa boosted do dia", view: (s) => ({ ...battles(s), ...!spotsFor({ what: "boosted" }).length && { wait: "o boosted de hoje não está aberto" } }), run: farm("boosted", "mapa boosted") }
@@ -7085,7 +7134,7 @@ function ligar() {
     const first = wants.filter((x) => x.step === main);
     if (!first.length || main.dice && !planOf(main.who[0])?.expLeft) return null;
     const only2 = main.room ? roomFor(main.room) : null;
-    const fits = (step, room) => step === main || !step.room || roomFor(step.room)?.id === room.id;
+    const fits2 = (step, room) => step === main || !step.room || roomFor(step.room)?.id === room.id;
     const rooms = (only2 ? [only2] : huntRooms()).filter((r) => !banned2.has(r.id));
     const ids = new Set(wants.flatMap((x) => x.ids ?? []));
     const mine1 = first.find((x) => x.ids);
@@ -7096,7 +7145,7 @@ function ligar() {
     const seats = (r) => Math.min(r.maxTeamSize || 4, ids.size);
     const manyTop = Math.max(0, ...rooms.map((r) => (xpRate.get(r.id) || 0) * seats(r)));
     const tops = new Map(wants.filter((x) => x.rate).map((x) => [x, topOf(x.rate)]));
-    const share = (x, r) => tops.get(x) && fits(x.step, r) ? (x.rate.get(r.id) || 0) / tops.get(x) : 0;
+    const share = (x, r) => tops.get(x) && fits2(x.step, r) ? (x.rate.get(r.id) || 0) / tops.get(x) : 0;
     const worth = (r, learning) => wants.reduce((sum, x) => sum + (x.rate ? x.w * share(x, r) : 0), 0) + (ids.size && manyTop ? xpRate.get(r.id) * learning / manyTop : 0);
     const mainPart = (r) => Math.max(...first.map((x) => x.rate ? share(x, r) : xpTop ? xpRate.get(r.id) / xpTop : 0));
     const key = "junta:" + main.id;
@@ -7137,7 +7186,7 @@ function ligar() {
   function textOf({ served, learning, climbing, floor }) {
     return list([...new Set(served.filter((x) => x.text).map((x) => x.text)), ...learning ? ["a XP de " + learning + (learning > 1 ? " criaturas" : " criatura")] : [], ...climbing ? ["o " + floorName(floor)] : []]);
   }
-  async function runCombined(x, status, mine, enough) {
+  async function runCombined(x, status, mine, enough2) {
     const { room, floor, team, main, steps, ends } = x;
     const text = textOf(x);
     const stage = stageOf(steps);
@@ -7162,7 +7211,7 @@ function ligar() {
         count2();
         over = stageOf(steps) !== stage || floor > 0 && reached(room.id) >= floor && !!x.climbing;
       }
-      return over || enough();
+      return over || enough2();
     };
     last3 = room.id;
     log("Caçada combinada em " + roomName(room.id) + (floor ? " no " + floorName(floor) : "") + " (vence " + percentOf(team) + "%): adianta " + text + ". Time: " + team.criaturas.map((c) => c.nome).join(", ") + ".", "good");
@@ -7435,17 +7484,17 @@ function ligar() {
       dropStep(s.id);
     }
   }
-  async function together(step, status, mine, enough) {
+  async function together(step, status, mine, enough2) {
     if (planOf(step.who[0])?.ready && step.do === "masterizar") return false;
     const others = plan2.steps.filter((s) => s !== step && runnable(s));
     if (!others.length) return false;
     await joined("passo:" + step.id);
     await freeForMain(step, mine);
     const hunt = await combine(step, others, status, mine);
-    if (!hunt || enough()) return !!hunt;
+    if (!hunt || enough2()) return !!hunt;
     const from = estado.battles;
     try {
-      await runCombined(hunt, status, mine, enough);
+      await runCombined(hunt, status, mine, enough2);
     } catch (error) {
       checkEpoch(mine);
       if (!(error instanceof Halt)) throw error;
@@ -7498,7 +7547,7 @@ function ligar() {
       let asked = 0;
       let stop = false;
       let later = false;
-      const enough = () => {
+      const enough2 = () => {
         if (stop || Date.now() - asked < PAUSE) return stop;
         asked = Date.now();
         later = longHunt(step, start);
@@ -7512,7 +7561,7 @@ function ligar() {
       }, mine);
       try {
         estado.floorPick = step.at >= 0 ? step.at : null;
-        if (step.at >= 0 || !await together(step, status, mine, enough)) await type.run(step, { status, mine, enough });
+        if (step.at >= 0 || !await together(step, status, mine, enough2)) await type.run(step, { status, mine, enough: enough2 });
       } catch (error) {
         checkEpoch(mine);
         if (!(error instanceof Halt)) throw error;
@@ -8610,13 +8659,13 @@ function ligar() {
       const y = planOf(better.id);
       box.append(make("p", "hint good", "A de " + genesOf(better) + "% é melhor para o longo prazo: faltam " + (100 - genesOf(better)) + " ponto(s) de gene para despertar, contra " + (100 - genesOf(m)) + " desta. Em troca, " + (y ? "faltam " + shortExp(Math.max(0, globalThis.state.utils.expAtLevel(50) - better.exp)) + " de XP e " + copiesToTop(y) + " cópia(s) até o tier 4 nível 50." : "ela recomeça de trás.")));
     }
-    const fits = (y) => x && x.tier <= rarityOf(genesOf(y)) - 2;
+    const fits2 = (y) => x && x.tier <= rarityOf(genesOf(y)) - 2;
     for (const y of others.slice(0, MOST3)) {
       const row = make("div", "twin");
       const text = make("span", "grow", genesOf(y) + "% · nível " + levelOf2(y) + " · tier " + (y.tier ?? 0) + (y.shiny ? " · shiny" : "") + (y.locked ? " · trancada" : ""));
       row.append(face(y.gameId, genesOf(y), y.shiny), text, button("btn" + (better?.id === y.id ? " go" : ""), null, "Tornar principal", () => pickMain(y)));
       const free = copiesOf(m, rarityOf(genesOf(y))).some((c) => c.id === y.id);
-      if (fits(y) && !y.shiny && !y.locked && !y.equipId && (isSpare(y) || !free)) {
+      if (fits2(y) && !y.shiny && !y.locked && !y.equipId && (isSpare(y) || !free)) {
         const label = make("label", "ban");
         const check = make("input");
         Object.assign(check, { type: "checkbox", checked: isSpare(y), name: "gastar" });
@@ -8888,6 +8937,7 @@ function ligar() {
   // mod/src/janelas/itens.js
   function openItems() {
     if (!Array.isArray(player()?.equips)) return log("Não consegui ler seus itens.", "bad");
+    if (restore("items")) return;
     openPanel("items", "Melhorar itens", (body) => {
       const status = make("p", "", "Qual item, um tier acima, mais ajuda os seus times? Testo todos sem gastar nada.");
       const box = make("div", "list teams");
@@ -8906,7 +8956,10 @@ function ligar() {
           [itemName(e), itemName(pair)],
           "Juntar os 2",
           () => runQuick("Melhorar item", (mine) => forge(e.id, pair.id, mine)).then((ok) => {
-            if (ok) openItems();
+            if (ok) {
+              closeWindow("items");
+              openItems();
+            }
           })
         );
       });
@@ -8948,7 +9001,7 @@ function ligar() {
       const end = make("div", "end");
       end.append(farm2, up, go);
       body.append(status, box, info, end);
-    });
+    }, null, { calc: true });
   }
   var init_itens2 = __esm({
     "mod/src/janelas/itens.js"() {
@@ -9063,11 +9116,17 @@ function ligar() {
     list2.replaceChildren(...shown2.length ? shown2.map(logLine) : [make("p", "empty", "Nada ainda.")]);
     list2.scrollTop = toTop || at2 < 5 ? 0 : at2 + list2.scrollHeight - before;
   }
+  function giveRoomBack() {
+    fits.remove();
+    document.body.style.paddingTop = "";
+  }
   function makeRoom2() {
     if (!corner) return;
     corner.style.display = "";
     const height = corner.offsetHeight;
     document.body.style.paddingTop = height + "px";
+    if (!fits.isConnected) document.head.append(fits);
+    fits.textContent = ".min-h-screen { min-height: calc(100dvh - " + height + "px) !important; }";
     if ([...document.querySelectorAll('[role="dialog"] :is(button, a, input)')].some((d) => {
       const r = d.getBoundingClientRect();
       return r.height > 0 && r.top < height;
@@ -9075,7 +9134,7 @@ function ligar() {
   }
   function buildCorner() {
     corner?.remove();
-    corner = make("button", "corner", null, openLog);
+    corner = make("button", "corner", null, () => restore() || openLog());
     corner.setAttribute("aria-label", "Abrir o registro");
     corner.append(ico("monster-list"), make("span"), make("b"), make("i"));
     root.append(corner);
@@ -9092,7 +9151,7 @@ function ligar() {
     percent2.textContent = calc ? calc.percent + "%" : "";
     fill.style.width = (calc?.percent ?? 0) + "%";
   }
-  var only, visible2, corner;
+  var only, visible2, corner, fits;
   var init_registro2 = __esm({
     "mod/src/janelas/registro.js"() {
       init_base();
@@ -9101,6 +9160,7 @@ function ligar() {
       only = false;
       visible2 = () => logLines.filter((l) => !l.quiet);
       corner = null;
+      fits = document.createElement("style");
     }
   });
 
@@ -9122,6 +9182,7 @@ function ligar() {
   }
   function openMaps() {
     if (!player()) return log("Estado do jogo indisponível.", "bad");
+    if (restore("maps")) return;
     openPanel("maps", "Meus mapas", (body) => {
       const maps = loadMaps();
       const order2 = (room) => {
@@ -9134,7 +9195,10 @@ function ligar() {
       const status = make("p", "", rooms.length - missing2.length + " de " + rooms.length + " mapas calculados." + (hard2 ? " Em " + hard2 + " você ainda não vence " + cfg.clearChance + "%." : ""));
       const box = make("div", "list steps");
       const redraw = () => {
-        if (windows.maps) openMaps();
+        if (!windows.maps) return;
+        const away = windows.maps.classList.contains("mini");
+        closeWindow("maps");
+        if (!away) openMaps();
       };
       const analyse = (room) => runTask("O que falta em " + roomName(room.id), async (mine) => {
         const r = await whatIsMissing(room.id, (text) => {
@@ -9157,10 +9221,14 @@ function ligar() {
       }
       const all = button("btn", "refresh", missing2.length ? "Calcular os " + missing2.length + " que faltam" : "Calcular todos de novo", () => {
         const list2 = missing2.length ? missing2 : rooms;
+        quit = false;
         runTask("Calcular mapas", async (mine) => {
-          for (const [i, room] of inSeries(list2)) await searchTeams(room.id, "seguranca", (percent2) => {
-            status.textContent = i + 1 + " de " + list2.length + ", " + roomName(room.id) + ": " + percent2 + "%. STOP para, e o que já foi fica guardado.";
-          }, mine, { seconds: EACH_SECONDS });
+          for (const [i, room] of inSeries(list2)) {
+            if (quit) return;
+            await searchTeams(room.id, "seguranca", () => {
+              status.textContent = i + 1 + " de " + list2.length + ", " + roomName(room.id) + ". STOP para, e o que já foi fica guardado.";
+            }, mine, { seconds: EACH_SECONDS, enough: () => quit });
+          }
           log(list2.length + " mapa(s) calculado(s).", "good");
         }).then(redraw);
       });
@@ -9168,9 +9236,11 @@ function ligar() {
       end.append(make("span", "off grow", "Cerca de " + Math.max(1, Math.ceil((missing2.length || rooms.length) * (EACH_SECONDS + 1) / 60)) + " min. Não gasta stamina."), all);
       body.append(status, box, end);
       if (!rooms.length) box.append(ico("map"), "Nenhum mapa aberto.");
-    });
+    }, () => {
+      quit = true;
+    }, { calc: true });
   }
-  var EACH_SECONDS, known;
+  var EACH_SECONDS, known, quit;
   var init_mapas2 = __esm({
     "mod/src/janelas/mapas.js"() {
       init_conta();
@@ -9184,6 +9254,7 @@ function ligar() {
       init_tarefas();
       EACH_SECONDS = 8;
       known = (room, maps) => maps[room.id]?.v ?? null;
+      quit = false;
     }
   });
 
@@ -9869,7 +9940,7 @@ function ligar() {
         for (const type of ["scroll", "pointerup"]) document.removeEventListener(type, redraw, true);
         clearTimeout(soon);
         clearLevels();
-        document.body.style.paddingTop = "";
+        giveRoomBack();
         host.remove();
         if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
       }

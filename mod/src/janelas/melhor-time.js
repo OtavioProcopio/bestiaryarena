@@ -6,7 +6,7 @@ import { engine } from '../batalha/motor.js';
 import { setupTeam, testTeams } from '../batalha/sandbox.js';
 import { searchTeams } from '../batalha/times.js';
 import { buildDeck } from '../historico/exportar.js';
-import { goTab, make, openPanel, root } from './base.js';
+import { goTab, make, minimize, openPanel, restore, root, small, windows } from './base.js';
 import { cfg } from '../nucleo/config.js';
 import { STAT_NAMES, TEAM_GOALS } from '../nucleo/constantes.js';
 import { estado, run } from '../nucleo/estado.js';
@@ -18,11 +18,15 @@ import { learnerWorth } from '../treino/escolhido.js';
 export let worker = null;
 export let suggested = null; // últimas sugestões do mapa calculado sozinho, com casas
 
+let enough = false; // pediu para parar: vale o melhor achado até ali
+let answered = ''; // mapa e objetivo do resultado que está na janela
+const working = (on) => windows.team?.classList.toggle('busy', on);
 const unlock = () => root.querySelectorAll('.calc').forEach((b) => { b.disabled = estado.busy || (b.classList.contains('try') && !suggested); });
 
 export function stopOptimizer() {
   worker?.terminate();
   worker = null;
+  working(false);
   unlock();
 }
 
@@ -41,7 +45,7 @@ function showTeams(list, r) {
     // Só o cálculo do mapa aberto tem as casas certas para pôr o time no lugar.
     if (team.casas && suggested?.teams === r.times) {
       const acts = make('div', 'pickteam');
-      acts.append(make('button', 'btn', 'Usar este time', () => useTeam(team, 'manual')), make('button', 'btn', 'Lutar com este', () => { if (useTeam(team, 'autoplay')) { Object.assign(cfg, { huntRoom: '', huntTeam: 'mapa' }); goTab('cacar'); } }));
+      acts.append(make('button', 'btn', 'Usar este time', () => { if (useTeam(team, 'manual') && small()) minimize('team', false); }), make('button', 'btn', 'Lutar com este', () => { if (useTeam(team, 'autoplay')) { Object.assign(cfg, { huntRoom: '', huntTeam: 'mapa' }); goTab('cacar'); } }));
       list.append(acts);
     }
     list.append(make('div', 'test'));
@@ -56,6 +60,8 @@ function calculate(mapName, goal, list, status) {
   if (!deck) return log('Não consegui ler suas criaturas e equipamentos.', 'bad');
   suggested = null;
   stopOptimizer();
+  answered = '';
+  working(true);
   list.replaceChildren();
   status.textContent = 'Calculando...';
   root.querySelectorAll('.calc').forEach((b) => { b.disabled = true; });
@@ -96,26 +102,34 @@ export async function searchCurrent(goal, list, status) {
     calculate(s.map, goal, list, status);
     return false;
   }
+  const asked = s.map + '|' + goal;
+  const again = answered === asked; // o resultado já está na tela: apertar outra vez é pedir outra procura
   stopOptimizer();
   suggested = null;
+  answered = '';
+  enough = false;
+  working(true);
   list.replaceChildren();
+  status.textContent = 'Procurando o melhor time em ' + s.map + '...';
   root.querySelectorAll('.calc').forEach((b) => { b.disabled = true; });
   let shown = -1;
   const ok = await runTask('Melhor time', async (mine) => {
     const learners = goal === 'xp' ? learnerWorth() : null;
     if (learners && !learners.size) throw new Halt('Nenhuma criatura precisa de XP: todas estão no nível máximo do tier delas.');
-    const r = await searchTeams(room.id, goal, (percent, fights) => {
+    const r = await searchTeams(room.id, goal, (percent) => {
       if (percent === shown) return;
       shown = percent;
-      status.textContent = 'Lutando em memória... ' + percent + '% (' + fights + ' batalhas)';
-    }, mine, { learners });
+      status.textContent = 'Procurando o melhor time em ' + s.map + '... ' + percent + '%';
+    }, mine, { learners, quick: 'calma', again, enough: () => enough });
     if (learners) for (const t of r.teams) t.ganham = t.criaturas.filter((c) => learners.has(c.id)).length;
     suggested = { map: s.map, teams: r.teams };
     showTeams(list, { nome: s.map, maxRank: r.maxRank, times: r.teams, foraDoCalculo: [], soPrimeiroAndar: room.type === 'multi' });
-    status.textContent = 'Pronto: ' + r.fights + ' batalhas no motor do jogo.';
+    answered = asked;
+    status.textContent = r.fights ? 'Pronto: ' + r.fights + ' batalhas no motor do jogo.' : 'Já estava calculado. Mapa atual outra vez procura mais.';
     log('Melhor time, ' + s.map + ': vence ' + Math.round(r.teams[0].vitoria * 100) + '%.', r.teams[0].vitoria > 0 ? 'good' : 'warn');
   });
   if (!ok) status.textContent = 'Cálculo interrompido.';
+  working(false);
   unlock();
   return ok;
 }
@@ -147,10 +161,12 @@ async function trySandbox(list, status) {
   status.textContent = ok ? 'Teste terminado. Seu mapa voltou como estava.' : 'Teste interrompido. Veja o log.';
 }
 
+let onHalt = null;
 export function openTeams(initialGoal) {
-  const ui = {};
+  if (restore('team')) return;
   if (estado.testing) return log('Aguarde o fim do teste no sandbox.', 'warn');
   suggested = null;
+  answered = '';
   openPanel('team', 'Melhor time', (body) => {
     const row = make('label', 'row', 'Objetivo');
     const goal = make('select');
@@ -159,16 +175,17 @@ export function openTeams(initialGoal) {
     if (typeof initialGoal === 'string') goal.value = initialGoal;
     const status = make('p', '', 'Com todas as suas criaturas e itens.');
     const list = make('div', 'list teams');
-    Object.assign(ui, { list, status });
     const end = make('div', 'end');
     const tryIt = make('button', 'btn calc try', 'Testar no sandbox', () => trySandbox(list, status));
     tryIt.disabled = true;
+    const halt = () => { enough = true; if (worker) { stopOptimizer(); status.textContent = 'Cálculo parado.'; } };
+    onHalt = halt;
     end.append(
+      make('button', 'btn stop halt', 'Parar e ver o melhor até aqui', halt),
       tryIt,
       make('button', 'btn calc', 'Todos os mapas', () => calculate(null, goal.value, list, status)),
       make('button', 'btn go calc', 'Mapa atual', () => searchCurrent(goal.value, list, status))
     );
     body.append(row, status, list, make('p', 'off', 'Todos os mapas é só uma estimativa.'), end);
-  }, stopOptimizer);
-  return ui;
+  }, () => onHalt?.(), { calc: true });
 }

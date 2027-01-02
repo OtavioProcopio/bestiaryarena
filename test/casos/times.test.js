@@ -52,8 +52,20 @@ test('King of the Hill: calcula contra o time do rei atual', {}, async (h) => {
 test('King of the Hill sem rei: explica em vez de dar erro', {}, async (h) => {
   await useEngine(h); await h.page.evaluate(() => { game.rei = true; state.utils.getBoardMonstersFromRoomId = () => []; }); await h.menu('Melhor time'); await h.click('Mapa atual'); await h.says('sem inimigos agora');
 });
+test('Melhor time: minimizar segue a conta, a faixa traz de volta com o andamento, e parar fica com o melhor até ali', {}, async (h) => {
+  await useEngine(h); await h.menu('Melhor time'); const win = h.page.getByRole('dialog', { name: 'Melhor time' }); const line = h.page.locator('.corner'); await h.click('Mapa atual'); await win.getByText(/\.\.\. \d+%/).waitFor();
+  const same = await h.page.evaluate(async () => { const r = document.querySelector('.corner') ? document : [...document.querySelectorAll('*')].find((e) => e.shadowRoot).shadowRoot; for (let i = 0; i < 40; i++) { const [a, b] = [/(\d+)%/.exec(r.querySelector('.team, [aria-label="Melhor time"] .body p').textContent)?.[1], /(\d+)%/.exec(r.querySelector('.corner').textContent)?.[1]]; if (a && b && Math.abs(a - b) > 1) return a + ' x ' + b; await new Promise((ok) => setTimeout(ok, 50)); } return 'igual'; }); assert.equal(same, 'igual');
+  await win.getByRole('button', { name: 'Minimizar' }).click(); await win.waitFor({ state: 'hidden' }); await h.page.waitForTimeout(900); assert.match(await line.textContent(), /\d+%/, 'parou a conta');
+  await line.click(); await win.waitFor(); await win.getByText(/\.\.\. \d+%/).waitFor(); await win.getByRole('button', { name: /^Parar/ }).click(); await win.getByText('no motor do jogo').waitFor(); await win.getByRole('button', { name: 'Usar este time' }).first().waitFor();
+  const text = await win.locator('.teams').textContent(); await win.getByRole('button', { name: 'Fechar' }).click(); await win.waitFor({ state: 'hidden' }); await h.menu('Melhor time'); assert.equal(await win.locator('.teams').textContent(), text);
+  await h.page.waitForTimeout(500); await h.load(); await h.menu('Melhor time'); await h.click('Mapa atual'); await win.getByText('Já estava calculado').waitFor();
+}, { teamSeconds: 60 });
+test('Melhor time: fechar no meio para a conta, e reabrir mostra o que já tinha achado', {}, async (h) => {
+  await useEngine(h); await h.menu('Melhor time'); const win = h.page.getByRole('dialog', { name: 'Melhor time' }); await h.click('Mapa atual'); await win.getByText(/\.\.\. \d+%/).waitFor(); await win.getByRole('button', { name: 'Fechar' }).click();
+  await h.says('vence 100%'); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(400); assert.equal(await h.page.evaluate(() => lutas), n); await h.menu('Melhor time'); await win.getByRole('button', { name: 'Usar este time' }).first().waitFor();
+}, { teamSeconds: 60 });
 test('motor: STOP cancela a procura', {}, async (h) => {
-  await useEngine(h); await h.menu('Melhor time'); await h.click('Mapa atual'); await h.page.getByText('Lutando em memória').waitFor(); await h.click('STOP');
+  await useEngine(h); await h.menu('Melhor time'); await h.click('Mapa atual'); await h.page.getByText('Procurando o melhor time').waitFor(); await h.click('STOP');
   await h.page.getByText('Cálculo interrompido').waitFor(); const n = await h.page.evaluate(() => lutas); await h.page.waitForTimeout(500); assert.equal(await h.page.evaluate(() => lutas), n);
 }, { teamSeconds: 60 });
 test('boosted: monta o melhor time e farma', {}, async (h) => {

@@ -102,6 +102,11 @@ Letra ou painel pequenos demais? **Tamanho da tela** tem três tamanhos de paine
 
 ![Melhor time](tutorial/melhor-time.jpg)
 
+Não precisa esperar com a janela aberta. O **–** minimiza e a conta segue: a faixa do topo mostra a porcentagem, e um toque nela traz a janela de volta. O **×** para a conta e guarda o melhor time até ali. Reabriu, está tudo lá. **Mapa atual** outra vez procura mais.
+
+| ![Procurando](tutorial/celular-melhor-time.jpg) | ![Minimizado](tutorial/celular-minimizado.jpg) | ![Achou](tutorial/celular-achou.jpg) |
+|---|---|---|
+
 **Despertar e seladas** diz o que falta para passar do nível 50. O bot não desperta nem injeta sozinho:
 
 ![Despertar e seladas](tutorial/despertar.jpg)

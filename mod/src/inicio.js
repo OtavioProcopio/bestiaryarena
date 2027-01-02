@@ -11,7 +11,7 @@ import { applySize } from './janelas/tamanho.js';
 import { buildMain, drawCalc, refresh } from './janelas/principal.js';
 import { wearGame } from './janelas/pele.js';
 import { clearLevels, drawLevels } from './janelas/nivel-no-slot.js';
-import { drawLog, makeRoom } from './janelas/registro.js';
+import { drawLog, giveRoomBack, makeRoom } from './janelas/registro.js';
 import { listen } from './nucleo/avisos.js';
 import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
 import { auto, estado, run, testResults } from './nucleo/estado.js';
@@ -56,7 +56,7 @@ function cleanup() {
   for (const type of ['scroll', 'pointerup']) document.removeEventListener(type, redraw, true);
   clearTimeout(soon);
   clearLevels();
-  document.body.style.paddingTop = '';
+  giveRoomBack();
   host.remove();
   if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
 }

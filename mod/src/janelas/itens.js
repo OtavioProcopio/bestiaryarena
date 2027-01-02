@@ -1,6 +1,6 @@
 // Janela Melhorar itens.
 import { farmItem, forge, forgeCost, forgePair, itemSpots, rankItems } from '../inventario/itens.js';
-import { button, confirmAction, ico, make, openPanel } from './base.js';
+import { button, closeWindow, confirmAction, ico, make, openPanel, restore } from './base.js';
 import { STAT_NAMES } from '../nucleo/constantes.js';
 import { big, pct } from '../nucleo/formato.js';
 import { hasFlag, itemName, player, roomName } from '../nucleo/jogo.js';
@@ -9,6 +9,7 @@ import { runQuick, runTask } from '../nucleo/tarefas.js';
 
 export function openItems() {
   if (!Array.isArray(player()?.equips)) return log('Não consegui ler seus itens.', 'bad');
+  if (restore('items')) return;
   openPanel('items', 'Melhorar itens', (body) => {
     const status = make('p', '', 'Qual item, um tier acima, mais ajuda os seus times? Testo todos sem gastar nada.');
     const box = make('div', 'list teams');
@@ -21,7 +22,7 @@ export function openItems() {
       const pair = forgePair(e);
       confirmAction('Melhorar item', 'Os dois itens somem e viram um T' + (e.tier + 1) + ', por ' + forgeCost(e.tier) + ' de poeira (você tem ' + (player().dust || 0) + '). Não dá para desfazer.' +
         (pair.stat !== e.stat ? ' ATENÇÃO: os atributos são diferentes, então o jogo sorteia qual dos dois fica.' : ''), [itemName(e), itemName(pair)], 'Juntar os 2',
-        () => runQuick('Melhorar item', (mine) => forge(e.id, pair.id, mine)).then((ok) => { if (ok) openItems(); }));
+        () => runQuick('Melhorar item', (mine) => forge(e.id, pair.id, mine)).then((ok) => { if (ok) { closeWindow('items'); openItems(); } }));
     });
     const farm = button('btn', 'fight', 'Buscar o par', () => runTask('Buscar item', (mine) => farmItem(current.e.gameId, say, mine), { mode: 'farmar' }).then((ok) => say(ok ? 'Pronto. Analise de novo.' : 'Parou. Veja o log.')));
     const pick = (item) => {
@@ -59,5 +60,5 @@ export function openItems() {
     const end = make('div', 'end');
     end.append(farm, up, go);
     body.append(status, box, info, end);
-  });
+  }, null, { calc: true });
 }
