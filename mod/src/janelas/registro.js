@@ -1,4 +1,4 @@
-// O registro: no canto da tela, a última ação ou o que está sendo calculado. Um toque abre a lista, com a mais nova em cima.
+// O registro: numa faixa no topo da tela, a última ação ou o que está sendo calculado. Um toque abre a lista, com a mais nova em cima.
 import { closeWindow, ico, make, openPanel, root, windows } from './base.js';
 import { calcNow } from '../nucleo/conta.js';
 import { logLines } from '../nucleo/registro.js';
@@ -36,6 +36,14 @@ export function drawLog(toTop = false) {
 }
 
 let corner = null;
+// O jogo desce a altura da faixa. Se uma janela do próprio jogo tem botão ali no topo, a faixa some até ela fechar.
+export function makeRoom() {
+  if (!corner) return;
+  corner.style.display = '';
+  const height = corner.offsetHeight;
+  document.body.style.paddingTop = height + 'px';
+  if ([...document.querySelectorAll('[role="dialog"] :is(button, a, input)')].some((d) => { const r = d.getBoundingClientRect(); return r.height > 0 && r.top < height; })) corner.style.display = 'none';
+}
 export function buildCorner() {
   corner?.remove();
   corner = make('button', 'corner', null, openLog);
@@ -43,6 +51,7 @@ export function buildCorner() {
   corner.append(ico('monster-list'), make('span'), make('b'), make('i'));
   root.append(corner);
   drawCorner();
+  makeRoom();
 }
 export function drawCorner() {
   if (!corner) return;

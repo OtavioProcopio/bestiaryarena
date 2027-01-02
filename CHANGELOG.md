@@ -1,5 +1,9 @@
 # Versões
 
+## 0.36.0
+- **Última ação no topo:** saiu de cima do inventário e das quests. Agora é uma faixa no alto da tela, e o jogo desce para dar lugar a ela.
+- **Porcentagem do nível no slot:** nas telas do próprio jogo, ao lado do nível da criatura, aparece quanto já andou para o próximo. Dá para desligar em Tamanho da tela.
+
 ## 0.35.0
 - **Pular batalha:** em Caçar e na Fila, **Ritmo > Pular** usa o botão Pular do próprio jogo. Custa 2 de stamina a mais por batalha e o prêmio é o mesmo. Você diz quantas poções pode beber cada vez que começa; acabou, ele segue assistindo, sem beber mais. Vem desligado.
 - **Próxima batalha adiantada:** enquanto uma batalha roda, o bot já calcula o próximo andar, a próxima fase ou o próximo passo da fila.

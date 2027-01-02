@@ -53,6 +53,25 @@ test('celular: o registro abre numa tela só dele, com a mais nova em cima, e de
   await h.page.setViewportSize({ width: 800, height: 340 }); const b = await h.page.locator('.win').boundingBox(); assert(b.x > 400 && b.x + b.width === 800 && b.y === 0 && b.height === 340, JSON.stringify(b));
   const go = await h.page.locator('.now .btn:visible').first().boundingBox(); assert(go.y + go.height < 340); await h.page.getByRole('button', { name: 'Recolher' }).first().click(); const n = await h.page.locator('.nub').boundingBox(); assert(n.x + n.width === 800 && n.y + n.height <= 340, JSON.stringify(n));
 });
+test('registro no topo: o jogo desce a altura da faixa, e ela some quando uma janela do jogo tem botão ali', {}, async (h) => {
+  await useEngine(h); await phone(h); const line = h.page.locator('.corner'); const b = await line.boundingBox(); assert(b.y === 0 && b.width === 360 && b.height <= 28, JSON.stringify(b));
+  const top = () => h.page.evaluate(() => Math.min(...[...document.querySelectorAll('button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().top))); assert(await top() >= b.height, 'cobre um botão do jogo');
+  await h.page.evaluate(() => { const d = document.createElement('div'); d.id = 'tela'; d.setAttribute('role', 'dialog'); d.style.cssText = 'position:fixed;inset:0'; d.innerHTML = '<button>x</button>'; document.body.append(d); }); await line.waitFor({ state: 'hidden' });
+  await h.page.evaluate(() => document.getElementById('tela').remove()); await line.waitFor({ state: 'visible' });
+  await h.page.evaluate(() => window.__bestiaryBotNG.cleanup()); assert.equal(await h.page.evaluate(() => document.body.style.paddingTop), '');
+});
+test('porcentagem do nível no slot do jogo: certa pela identidade, calada na dúvida e no nível máximo, e dá para desligar', {}, async (h) => {
+  await useEngine(h); await h.page.evaluate(() => {
+    const u = state.utils; u.expAtLevel = (l) => l * 100; u.expToCurrentLevel = (exp) => Math.min(50, Math.floor(exp / 100));
+    game.ctx.player.monsters = [mon('a', 1, 17, { exp: 1245, tier: 0 }), mon('b', 1, 17, { exp: 1280, tier: 0 }), mon('c', 1, 17, { exp: 3000, tier: 0 }), mon('d', 2, 17, { exp: 707, tier: 0 })];
+    const slot = (name, level, fiber) => { const s = document.createElement('div'); s.className = 'container-slot'; s.id = name; s.innerHTML = '<div class="absolute bottom-0 left-0"><span>' + level + '<canvas></canvas></span></div>'; s.__reactFiber$x = fiber; document.body.append(s); };
+    slot('porChave', 12, { memoizedProps: {}, return: { key: 'a', memoizedProps: {} } }); slot('porDono', 12, { memoizedProps: {}, return: { memoizedProps: { monster: { id: 'b' } } } });
+    slot('maximo', 30, { key: 'c', memoizedProps: {} }); slot('duvida', 12, { memoizedProps: { gameId: 1, counter: 12, stars: 0 } }); slot('unica', 7, { memoizedProps: { gameId: 2, counter: 7, stars: 0 } }); slot('nivelVelho', 11, { key: 'a', memoizedProps: {} });
+  });
+  const all = () => h.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.container-slot')].map((s) => [s.id, s.firstChild.getAttribute('data-bbng-xp')]))); await h.page.waitForFunction(() => document.querySelector('#porChave [data-bbng-xp]'));
+  assert.deepEqual(await all(), { porChave: '45%', porDono: '80%', maximo: null, duvida: null, unica: '7%', nivelVelho: null });
+  await h.menu('Tamanho da tela'); await h.page.locator('select[name=slotPercent]').selectOption('0'); await h.page.waitForFunction(() => !document.querySelector('[data-bbng-xp]'));
+});
 test('gerenciador de scripts: espera a conta carregar e liga uma vez só', {}, async (h) => {
   const text = fs.readFileSync(path.join(__dirname, '../../mod/bestiarybot-ng.user.js'), 'utf8'); assert(text.startsWith('// ==UserScript=='));
   await h.page.evaluate(() => window.__bestiaryBotNG.cleanup()); await h.page.addScriptTag({ content: text }); await h.page.waitForTimeout(1500); assert.equal(await h.page.locator('.win').count(), 0);

@@ -72,7 +72,9 @@ Passo pronto sai da lista. Passo que não dá agora é pulado, com o motivo em a
 
 ![Rodando](tutorial/rodando.jpg)
 
-Em cima aparecem o que ele está fazendo e o que já rendeu. Num canto da tela fica a **última ação**, em uma linha. Quando ele faz uma conta demorada, a linha diz qual é e a **porcentagem** dela. Clique na linha para abrir o registro inteiro, do mais novo para o mais antigo.
+Em cima aparecem o que ele está fazendo e o que já rendeu. Numa faixa no topo da tela fica a **última ação**, em uma linha. O jogo desce um pouco para dar lugar a ela, então ela não cobre nenhum botão. Quando ele faz uma conta demorada, a linha diz qual é e a **porcentagem** dela. Clique na linha para abrir o registro inteiro, do mais novo para o mais antigo.
+
+Nos slots do próprio jogo, ao lado do nível, aparece a **porcentagem** já feita para o próximo nível. Quem está no nível máximo do tier fica sem número. Para desligar: Configurações, Tamanho da tela.
 
 O time que já venceu num mapa volta direto, mesmo depois de recarregar a página. O bot só procura outro quando ele deixa de vencer ou a sua conta fica bem mais forte.
 

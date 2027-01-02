@@ -64,6 +64,9 @@ export const FIELDS = {
     ['diceCopyTier', 'Nas cópias, gastar dados até o tipo', 1, 1, 5],
     ['diceMax', 'Máximo de dados por ativação', 100, 1, 5000]
   ],
+  screen: [
+    ['slotPercent', 'Mostrar no slot a porcentagem do nível', 1, 0, 1]
+  ],
   care: [
     ['careSwap', 'Trocar por outra quando chegar ao máximo', 1, 0, 1]
   ],
@@ -72,7 +75,7 @@ export const FIELDS = {
   ]
 };
 // Campos que viram uma lista com os nomes do jogo, em vez de um número solto.
-export const CHOICES = { skip: YES_NO, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
+export const CHOICES = { skip: YES_NO, slotPercent: YES_NO, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
 export const defaults = { sellNever: '', bans: '', mains: '', spares: '', noRooms: '', scrollWanted: '', left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), panel: 1, nubLeft: 0, nubY: 620, tab: 'cacar', huntRoom: '', huntAt: -1, huntTeam: 'xp', huntWho: '', huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, herdShow: 'evoluindo' };
 for (const list of Object.values(FIELDS)) for (const [key, , value] of list) defaults[key] = value;
 

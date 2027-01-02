@@ -10,7 +10,8 @@ import { stopOptimizer } from './janelas/melhor-time.js';
 import { applySize } from './janelas/tamanho.js';
 import { buildMain, drawCalc, refresh } from './janelas/principal.js';
 import { wearGame } from './janelas/pele.js';
-import { drawLog } from './janelas/registro.js';
+import { clearLevels, drawLevels } from './janelas/nivel-no-slot.js';
+import { drawLog, makeRoom } from './janelas/registro.js';
 import { listen } from './nucleo/avisos.js';
 import { OWNER, TICK_MS, VERSION } from './nucleo/constantes.js';
 import { auto, estado, run, testResults } from './nucleo/estado.js';
@@ -21,8 +22,11 @@ import { startPlan } from './plano/rodar.js';
 
 const onOutside = (e) => { if (estado.openMenu && !e.composedPath().some((n) => n.classList?.contains('drop') || n.classList?.contains('dots'))) closeMenu(); };
 // Se a janela do navegador encolher, nenhuma janela do bot pode ficar fora da tela.
-const onResize = () => { applySize(); for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
+const onResize = () => { applySize(); makeRoom(); for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop); };
 let timer = null;
+// Rolou a lista ou abriu uma tela do jogo: os slots novos não esperam o próximo segundo.
+let soon = null;
+const redraw = () => { soon ??= setTimeout(() => { soon = null; drawLevels(); }, 120); };
 
 function tick() {
   if ((Object.values(auto).some(Boolean) || estado.busy || run.phase === 'watching') && humanCheckVisible()) stopAll('Verificação humana na tela. Tudo desligado; resolva você mesmo.');
@@ -33,6 +37,8 @@ function tick() {
   runCare();
   runAutos(s);
   refresh();
+  makeRoom();
+  drawLevels();
 }
 
 function cleanup() {
@@ -47,6 +53,10 @@ function cleanup() {
   Object.assign(run, { phase: 'idle', control: false });
   document.removeEventListener('pointerdown', onOutside, true);
   removeEventListener('resize', onResize);
+  for (const type of ['scroll', 'pointerup']) document.removeEventListener(type, redraw, true);
+  clearTimeout(soon);
+  clearLevels();
+  document.body.style.paddingTop = '';
   host.remove();
   if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
 }
@@ -67,11 +77,13 @@ window.__bestiaryBotNG = handle;
 document.body.append(host);
 document.addEventListener('pointerdown', onOutside, true);
 addEventListener('resize', onResize);
+for (const type of ['scroll', 'pointerup']) document.addEventListener(type, redraw, true);
 wearGame();
 buildMain();
 log('BestiaryBot NG ' + VERSION + ' pronto. Tudo começa desligado.');
 timer = setInterval(tick, TICK_MS);
 refresh();
+drawLevels();
 // O mod loader chama cleanup() ao desativar; colado no console, "context" não existe.
 /* global context */
 if (typeof context !== 'undefined' && context) context.exports = { cleanup };

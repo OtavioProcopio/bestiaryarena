@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         BestiaryBot NG
 // @namespace    https://github.com/OtavioProcopio/bestiaryarena
-// @version      0.35.0
+// @version      0.36.0
 // @description  Mod para o Bestiary Arena com a cara do antigo TibiaBot NG
 // @match        https://bestiaryarena.com/*
 // @icon         https://bestiaryarena.com/favicon.ico
@@ -18,7 +18,7 @@ const esperar = setInterval(() => {
   if (!window.__bestiaryBotNG) ligar();
 }, 500);
 function ligar() {
-// BestiaryBot NG 0.35.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
+// BestiaryBot NG 0.36.0. ARQUIVO GERADO por ferramentas/empacotar.mjs: edite mod/src/ e rode npm run build.
 //
 // O uso de poções, a fusão e o uso de pergaminhos e a venda foram adaptados do
 // Bestiary Arena Mod Loader (TheMegafuji, MathiasBynens) e do SuperMod Loader (Muhamad),
@@ -82,10 +82,10 @@ function ligar() {
   });
 
   // mod/src/nucleo/constantes.js
-  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
+  var VERSION, HOST_ID, OWNER, STORE_KEY, TICK_MS, WAIT_MS, API_GAP_MS, POTION_GAP_MS, FUSE_RATIO, SCROLL_NAMES, DICE_NAMES, TEAM_GOALS, YES_NO, POTION_NAMES, POTION_POINTS, MAX_SELL_EXP, GENES, GENE_NAMES, GENE_ICONS, AUTO_NAMES, STOCK_NAMES, RUNE_NAMES, STAT_NAMES, LEVEL_CAPS, RARITY_NAMES, RARITY_MANY, RARITY_FROM;
   var init_constantes = __esm({
     "mod/src/nucleo/constantes.js"() {
-      VERSION = "0.35.0";
+      VERSION = "0.36.0";
       HOST_ID = "bestiarybot-ng";
       OWNER = "BestiaryBot NG";
       STORE_KEY = "bestiarybot-ng";
@@ -108,6 +108,7 @@ function ligar() {
       STOCK_NAMES = { stamina: "poção", summonScroll: "pergaminho", diceManipulator: "dado", insightStone: "pedra do saber", surpriseCube: "cubo surpresa" };
       RUNE_NAMES = { runeAvarice: "runa Avarenta", runeBlank: "runa em branco", runeHp: "runa de vida", runeAd: "runa de ataque", runeAp: "runa de habilidade", runeAr: "runa de armadura", runeMr: "runa de resist. mágica", xmasTokens: "tokens de Natal" };
       STAT_NAMES = { ad: "ataque", hp: "vida", ap: "habilidade" };
+      LEVEL_CAPS = [30, 35, 40, 45, 50, 50, 99];
       RARITY_NAMES = ["", "cinza", "verde", "azul", "roxa", "amarela"];
       RARITY_MANY = ["", "cinzas", "verdes", "azuis", "roxas", "amarelas"];
       RARITY_FROM = [0, 40, 50, 60, 70, 80];
@@ -773,6 +774,9 @@ function ligar() {
           ["diceCopyTier", "Nas cópias, gastar dados até o tipo", 1, 1, 5],
           ["diceMax", "Máximo de dados por ativação", 100, 1, 5e3]
         ],
+        screen: [
+          ["slotPercent", "Mostrar no slot a porcentagem do nível", 1, 0, 1]
+        ],
         care: [
           ["careSwap", "Trocar por outra quando chegar ao máximo", 1, 0, 1]
         ],
@@ -780,7 +784,7 @@ function ligar() {
           ["teamSeconds", "Segundos procurando o melhor time", PHONE ? 90 : 40, 1, 600]
         ]
       };
-      CHOICES = { skip: YES_NO, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
+      CHOICES = { skip: YES_NO, slotPercent: YES_NO, scrollTier: SCROLL_NAMES, allowSell: YES_NO, allowEvolve: YES_NO, allowPotion: YES_NO, allowFuse: YES_NO, allowOpen: YES_NO, allowCare: YES_NO, queueRefill: YES_NO, careSwap: YES_NO, squeezeAuto: YES_NO, diceCopyTier: DICE_NAMES, accountRarity: RARITY_MANY };
       defaults = { sellNever: "", bans: "", mains: "", spares: "", noRooms: "", scrollWanted: "", left: 80, top: PHONE ? 99999 : 80, rolled: Number(PHONE), panel: 1, nubLeft: 0, nubY: 620, tab: "cacar", huntRoom: "", huntAt: -1, huntTeam: "xp", huntWho: "", huntOnly: 0, huntAmount: 0, textSize: 0, planDice: 0, herdShow: "evoluindo" };
       for (const list2 of Object.values(FIELDS)) for (const [key, , value] of list2) defaults[key] = value;
       cfg = loadConfig();
@@ -5680,7 +5684,8 @@ function ligar() {
   .meter, .pc .track { background: #000; } .meter i, .pc .track i, .pc.on .track i { background: #eab308; } .meter.calc { height: 6px; margin: 5px 0 0; }
   .drop { padding: 6px; border: 4px solid #2c2c2c; border-image: var(--f4); background: var(--s) var(--bg); } .drop .head { color: #a8a8a8; } .drop button:hover { background: var(--sd) var(--raise); }
   .face { background: var(--sk) var(--deep); } .badge { background: var(--sblue) var(--blueline); } .badge.warn { background: #5b4c17; } .toast { background: var(--sblue) var(--blueline); } .result.good, .tested.good { background: var(--sgreen) var(--green); color: #fff; } .result.bad, .tested.bad { background: var(--sred) var(--red); color: #fff; } .tested { padding: 7px 10px; }
-  .corner { position: fixed; bottom: 6px; right: 6px; z-index: 99880; display: flex; align-items: center; gap: 7px; max-width: min(460px, 46vw); padding: 5px 9px; border: 1px solid #1a1a1a; border-image: var(--f1); background: #161616e0; text-align: left; } .corner .ico { width: 14px; height: 14px; } .corner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #c0c0c0; } .corner b { font-size: 14px; } .corner b:empty { display: none; } .corner > i { position: absolute; bottom: 0; left: 0; height: 3px; background: #eab308; } .corner.good span { color: var(--greentext); } .corner.warn span { color: var(--amber); } .corner.bad span { color: var(--redtext); } .corner.calc span { color: #fff; }
+  /* Faixa no topo. O jogo desce a altura dela (registro.js), então ela não cobre nada. */
+  .corner { position: fixed; top: 0; left: 0; right: 0; z-index: 99880; display: flex; align-items: center; justify-content: center; gap: 7px; height: 26px; padding: 0 9px; border: 0; border-bottom: 1px solid #000; background: #161616; text-align: left; } .corner .ico { width: 14px; height: 14px; } .corner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: #c0c0c0; } .corner b { font-size: 14px; } .corner b:empty { display: none; } .corner > i { position: absolute; bottom: 0; left: 0; height: 3px; background: #eab308; } .corner.good span { color: var(--greentext); } .corner.warn span { color: var(--amber); } .corner.bad span { color: var(--redtext); } .corner.calc span { color: #fff; }
   .logpage { width: 460px; max-width: 100%; } .logpage .chips { padding-bottom: 9px; } .diary { height: 380px; overflow: auto; border: 1px solid #1a1a1a; border-image: var(--fp); background: var(--sk) var(--deep); user-select: text; overscroll-behavior: contain; }
   .diary > div { display: flex; gap: 9px; padding: 7px 9px; border-bottom: 1px solid #353535; } .diary > div * { color: inherit; } .diary span { min-width: 0; overflow-wrap: anywhere; } .diary > div > time { flex: none; color: #808080; font-size: 14px; line-height: 20px; }
   @media (max-width: 640px), (max-height: 500px) {
@@ -5701,12 +5706,12 @@ function ligar() {
     .opts section > b { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 8px; padding: 6px 14px 6px 6px; background: var(--raise); font-size: 16px; } .opts .back { display: inline-block !important; width: 42px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; }
     .gene { grid-template-columns: 16px minmax(0, 84px) minmax(20px, 1fr) 20px 20px auto; gap: 5px; padding: 10px 6px; } .gene span { min-width: 0; overflow-wrap: anywhere; } .dice { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); } .sum { grid-template-columns: 1fr 1fr; } .bars div { grid-template-columns: 62px 1fr; } .bars div > span:last-child { grid-column: 1 / -1; }
     .logpage { display: flex; flex-direction: column; width: 100%; padding: 8px 6px 6px !important; } .logpage .chips { flex: none; } .logpage .diary { flex: 1; height: auto; min-height: 0; }
-    .corner { bottom: 4px; left: 4px; right: auto; max-width: calc(100vw - 8px); min-height: 34px; } .corner span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } .win.main:not(.rolled) ~ .corner { bottom: calc(var(--tall) + 4px); }
+    .corner { justify-content: flex-start; }
   }
   /* Deitado: o painel fica na direita, na altura toda, e o jogo à esquerda. */
   @media (max-height: 500px) and (min-width: 560px) {
     .win, .win.main, .win.ask { top: 0 !important; left: auto !important; right: 0; width: var(--side) !important; min-width: 330px; max-height: none; height: 100dvh; border-width: 0 0 0 1px; } .drop { left: auto !important; right: 0; width: max(330px, var(--side)); max-height: 100dvh; }
-    .win.main:not(.rolled) ~ .corner { bottom: 4px; max-width: calc(100vw - max(330px, var(--side)) - 10px); } .win.main .tab { min-height: 38px; } .now { padding: 6px 10px; } .now .btn { min-height: 38px; }
+    .win.main:not(.rolled) ~ .corner { right: max(330px, var(--side)); } .win.main .tab { min-height: 38px; } .now { padding: 6px 10px; } .now .btn { min-height: 38px; }
   }`;
     }
   });
@@ -9058,6 +9063,16 @@ function ligar() {
     list2.replaceChildren(...shown2.length ? shown2.map(logLine) : [make("p", "empty", "Nada ainda.")]);
     list2.scrollTop = toTop || at2 < 5 ? 0 : at2 + list2.scrollHeight - before;
   }
+  function makeRoom2() {
+    if (!corner) return;
+    corner.style.display = "";
+    const height = corner.offsetHeight;
+    document.body.style.paddingTop = height + "px";
+    if ([...document.querySelectorAll('[role="dialog"] :is(button, a, input)')].some((d) => {
+      const r = d.getBoundingClientRect();
+      return r.height > 0 && r.top < height;
+    })) corner.style.display = "none";
+  }
   function buildCorner() {
     corner?.remove();
     corner = make("button", "corner", null, openLog);
@@ -9065,6 +9080,7 @@ function ligar() {
     corner.append(ico("monster-list"), make("span"), make("b"), make("i"));
     root.append(corner);
     drawCorner();
+    makeRoom2();
   }
   function drawCorner() {
     if (!corner) return;
@@ -9726,6 +9742,64 @@ function ligar() {
     }
   });
 
+  // mod/src/janelas/nivel-no-slot.js
+  function ownerOf(slot, byId, level2) {
+    const key = Object.keys(slot).find((k) => k.startsWith("__reactFiber$"));
+    let drawn4 = null;
+    for (let f = slot[key], i = 0; f && i < 14; f = f.return, i++) {
+      const p = f.memoizedProps ?? {};
+      if (!drawn4 && p.gameId != null && "counter" in p) drawn4 = p;
+      for (const id of [f.key, p.monsterId, p.databaseId, p.monster?.id ?? p.monster, p.id]) {
+        const m = (typeof id === "string" || typeof id === "number") && byId.get(String(id));
+        if (m && m.level === level2) return m;
+      }
+    }
+    if (!drawn4) return null;
+    const like = [...byId.values()].filter(({ m, level: l }) => m.gameId === drawn4.gameId && l === level2 && (m.tier ?? 0) === (drawn4.stars ?? 0) && !!m.shiny === !!drawn4.shiny);
+    return like.length && like.every((x) => x.text === like[0].text) ? like[0] : null;
+  }
+  function drawLevels() {
+    const monsters = cfg.slotPercent ? player()?.monsters : null;
+    if (!monsters || !globalThis.state?.utils?.expAtLevel) return clearLevels();
+    if (!style2.isConnected) document.head.append(style2);
+    let byId = null;
+    for (const slot of document.querySelectorAll(".container-slot")) {
+      const place2 = slot.querySelector(":scope > .bottom-0.left-0");
+      const level2 = Number(place2?.querySelector("span")?.firstChild?.textContent);
+      if (!(level2 > 0)) {
+        place2?.removeAttribute(NAME);
+        continue;
+      }
+      byId ??= new Map(monsters.map((m) => [String(m.id), { m, ...percentOf2(m) }]));
+      const text = ownerOf(slot, byId, level2)?.text;
+      if (!text) place2.removeAttribute(NAME);
+      else if (place2.getAttribute(NAME) !== text) place2.setAttribute(NAME, text);
+    }
+  }
+  function clearLevels() {
+    style2.remove();
+    document.querySelectorAll("[" + NAME + "]").forEach((e) => e.removeAttribute(NAME));
+  }
+  var NAME, style2, percentOf2;
+  var init_nivel_no_slot = __esm({
+    "mod/src/janelas/nivel-no-slot.js"() {
+      init_config();
+      init_constantes();
+      init_jogo();
+      NAME = "data-bbng-xp";
+      style2 = document.createElement("style");
+      style2.textContent = `.container-slot [${NAME}]::after { content: attr(${NAME}); margin-bottom: 1px; font: bold 8px/1 Arial, sans-serif; letter-spacing: -0.4px; color: #ffd75e; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }`;
+      percentOf2 = (m) => {
+        const { expToCurrentLevel, expAtLevel } = globalThis.state.utils;
+        const level2 = expToCurrentLevel(m.exp);
+        const base = expAtLevel(level2);
+        const size = expAtLevel(level2 + 1) - base;
+        if (level2 >= (LEVEL_CAPS[m.tier ?? 0] ?? 50) || !(size > 0)) return { level: level2, text: "" };
+        return { level: level2, text: Math.min(99, Math.max(0, Math.floor((m.exp - base) / size * 100))) + "%" };
+      };
+    }
+  });
+
   // mod/src/inicio.js
   var require_inicio = __commonJS({
     "mod/src/inicio.js"() {
@@ -9739,6 +9813,7 @@ function ligar() {
       init_tamanho();
       init_principal();
       init_pele();
+      init_nivel_no_slot();
       init_registro2();
       init_avisos();
       init_constantes();
@@ -9752,9 +9827,17 @@ function ligar() {
       };
       var onResize = () => {
         applySize();
+        makeRoom2();
         for (const win of Object.values(windows)) place(win, win.offsetLeft, win.offsetTop);
       };
       var timer = null;
+      var soon = null;
+      var redraw = () => {
+        soon ??= setTimeout(() => {
+          soon = null;
+          drawLevels();
+        }, 120);
+      };
       function tick() {
         if ((Object.values(auto).some(Boolean) || estado.busy || run.phase === "watching") && humanCheckVisible()) stopAll("Verificação humana na tela. Tudo desligado; resolva você mesmo.");
         const s = readState();
@@ -9769,6 +9852,8 @@ function ligar() {
         runCare();
         runAutos(s);
         refresh();
+        makeRoom2();
+        drawLevels();
       }
       function cleanup() {
         clearInterval(timer);
@@ -9781,6 +9866,10 @@ function ligar() {
         Object.assign(run, { phase: "idle", control: false });
         document.removeEventListener("pointerdown", onOutside, true);
         removeEventListener("resize", onResize);
+        for (const type of ["scroll", "pointerup"]) document.removeEventListener(type, redraw, true);
+        clearTimeout(soon);
+        clearLevels();
+        document.body.style.paddingTop = "";
         host.remove();
         if (window.__bestiaryBotNG === handle) delete window.__bestiaryBotNG;
       }
@@ -9808,11 +9897,13 @@ function ligar() {
       document.body.append(host);
       document.addEventListener("pointerdown", onOutside, true);
       addEventListener("resize", onResize);
+      for (const type of ["scroll", "pointerup"]) document.addEventListener(type, redraw, true);
       wearGame();
       buildMain();
       log("BestiaryBot NG " + VERSION + " pronto. Tudo começa desligado.");
       timer = setInterval(tick, TICK_MS);
       refresh();
+      drawLevels();
       if (typeof context !== "undefined" && context) context.exports = { cleanup };
     }
   });

@@ -35,7 +35,7 @@ function fakeAccount(names) {
   const mon = (id, name, gene, tier, exp) => ({ id, gameId: ids[name], hp: gene, ad: gene, ap: gene, armor: gene, magicResist: gene, tier, exp, locked: false, shiny: false, createdAt: 0 });
   const have = names.filter((n) => ids[n]);
   const list = have.map((n, i) => mon('m' + i, n, 14 + i % 6, i % 3, state.utils.expAtLevel(30 + (i % 3) * 5) - (n === 'Wolf' ? 3 : i % 4) * 9000));
-  for (let i = 0; i < 9; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, state.utils.expAtLevel(5)));
+  for (let i = 0; i < 9; i++) list.push(mon('c' + i, have[i % have.length], 9 + i % 6, 0, Math.floor(state.utils.expAtLevel(5) + (state.utils.expAtLevel(6) - state.utils.expAtLevel(5)) * (i * 11 + 4) / 100)));
   list.push(mon('w2', 'Wolf', 19, 0, state.utils.expAtLevel(20))); // a de genes melhores, para mostrar a escolha da principal
   Object.assign(list[2], { shiny: true });
   for (const m of list) if (['m0', 'm9', 'm7'].includes(m.id)) Object.assign(m, { tier: 4, exp: state.utils.expAtLevel(50) }); // três fortes, já masterizadas
